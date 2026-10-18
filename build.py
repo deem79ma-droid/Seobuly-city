@@ -198,6 +198,16 @@ for _dn, _ext in (('models', '.glb'), ('music', '.mp3')):  # 3D 모델 · 배경
         for _r, _ds, _fs in os.walk(_md):  # 하위 폴더에 들어가 있어도 찾아서 music/ 바로 아래로 모은다
             for f in _fs:
                 if f.endswith(_ext): shutil.copyfile(os.path.join(_r, f), os.path.join(out_dir, _dn, f))
+
+if os.environ.get('SKIPCHECK') != '1':  # 선언 안 된 대문자 전역(파일 누락 등) 차단
+    _decl = set(re.findall(r'\b(?:const|let|var|class|function)\s+([A-Za-z_$][\w$]*)', js))
+    _decl |= set(re.findall(r'[,;]\s*([A-Z][A-Z0-9_]{2,})\s*=(?!=)', js))
+    _decl |= set(re.findall(r'\bimport\s*\{([^}]*)\}', js) and [x.strip().split(' as ')[-1] for g in re.findall(r'\bimport\s*\{([^}]*)\}', js) for x in g.split(',')])
+    _decl |= set(re.findall(r'\bimport\s+\*\s+as\s+(\w+)', js)) | set(re.findall(r'\bimport\s+(\w+)\s+from', js))
+    _use = set(re.findall(r'(?<![\w$.\'"`])([A-Z][A-Z0-9_]{2,})\.(?=[A-Za-z_])', re.sub(r'//[^\n]*|/\*.*?\*/', '', js, flags=re.S)))
+    _ok = {'JSON','Math','Object','Array','Number','String','Promise','Date','Map','Set','INFINITY','NaN','Peer','WebGL2RenderingContext','URLSearchParams'}
+    _miss = sorted(x for x in _use if x not in _decl and x not in _ok)
+    if _miss: print('❌ 선언 안 된 전역(파일 누락?):', ', '.join(_miss)); raise SystemExit(1)
 import shutil as _sh, subprocess as _sp
 if os.environ.get('SKIPCHECK') != '1' and _sh.which('node'):  # 문법 검사 (배포 전에 깨진 파일 차단)
     _r = _sp.run(['node', '--check', os.path.join(out_dir, 'game.mjs')], capture_output=True, text=True)
