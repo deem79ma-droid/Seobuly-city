@@ -221,36 +221,58 @@ function loop() {
   try { frame(dt); } catch (e) { console.error(e); if (!G._errShown) { G._errShown = true; toast('⚠ 오류: ' + e.message, 6000); } }
 }
 function simulate(n, dt = 1 / 30) { for (let i = 0; i < n; i++) { G.dt = dt; G.t += dt; frame(dt, true); } }
+const _fe = {}; function _guard(k, fn) { try { fn(); } catch (e) { if (!_fe[k]) { _fe[k] = 1; console.error('frame#' + k, e); if (window.__showErr) window.__showErr('[frame#' + k + '] ' + (e && e.message) + ' | ' + String(e && e.stack || '').split('\n').slice(1, 3).join(' ').replace(/https?:[^ )]*\//g, '')); } } } // 한 구역이 오류를 내도 나머지와 화면 그리기는 계속 (검은 화면 방지)
 function frame(dt, noRender) {
-  if (winOpen()) { INP.mx = INP.mz = 0; INP.joyMag = 0; INP.fire = false; if (UI.joyReset) UI.joyReset(); }
-  if (!UI.menuOpen || G.online) updatePlayer(dt); else { ME.char.update(dt, { speed: 0, grounded: true, state: ME.vehicle ? 'drive' : ME.sleep ? 'sleep' : ME.sitBench ? 'sit' : 'normal', dance: ME.dance }); }
-  INTERIOR.update(dt); LAW.tick(dt); POLICE.tick(dt); JOBS.tick(dt); SLEEP.tick(dt); HOUSE.tick(dt); NAV.tick(dt); ECON.hostTick(dt); ECON.dailyTick(); NPCMEM.hostTick(dt); COMFORT.tick(dt); TAXI.update(dt);
-  if (G.isHost) { hostUpdatePeds(dt); hostUpdateTraffic(dt); hostUpdateAnimals(dt); hostTrees(dt); }
+  _guard(1, () => { if (winOpen()) { INP.mx = INP.mz = 0; INP.joyMag = 0; INP.fire = false; if (UI.joyReset) UI.joyReset(); }; });
+  _guard(2, () => { if (!UI.menuOpen || G.online) updatePlayer(dt); else { ME.char.update(dt, { speed: 0, grounded: true, state: ME.vehicle ? 'drive' : ME.sleep ? 'sleep' : ME.sitBench ? 'sit' : 'normal', dance: ME.dance }); }; });
+  _guard(3, () => { INTERIOR.update(dt); });
+  _guard(4, () => { LAW.tick(dt); });
+  _guard(5, () => { POLICE.tick(dt); });
+  _guard(6, () => { JOBS.tick(dt); });
+  _guard(7, () => { SLEEP.tick(dt); });
+  _guard(8, () => { HOUSE.tick(dt); });
+  _guard(9, () => { NAV.tick(dt); });
+  _guard(10, () => { ECON.hostTick(dt); });
+  _guard(11, () => { ECON.dailyTick(); });
+  _guard(12, () => { NPCMEM.hostTick(dt); });
+  _guard(13, () => { COMFORT.tick(dt); });
+  _guard(14, () => { TAXI.update(dt); });
+  _guard(15, () => { if (G.isHost) { hostUpdatePeds(dt); hostUpdateTraffic(dt); hostUpdateAnimals(dt); hostTrees(dt); }; });
   _cam.copy(camera.position);
-  const vv = [240, 340, 460, 520][G.quality] || 520, view2 = vv * vv, lod2 = (G.quality >= 2 ? 90 : 55) ** 2; // 품질별 차량 표시 거리 + 디테일 LOD
+  _guard(16, () => { const vv = [240, 340, 460, 520][G.quality] || 520, view2 = vv * vv, lod2 = (G.quality >= 2 ? 90 : 55) ** 2; // 품질별 차량 표시 거리 + 디테일 LOD
   for (const v of vehicles.values()) {
     if (v.ctrl === 'remote') v.interp(dt);
     else if (!v.driver && !v.ai && (Math.abs(v.speed) > 0.05 || v.y > (v.groundY ?? v.y) + 0.05 || v.burnT > 0 || v.vy > 0.1)) v.drive(dt, { throttle: 0, steer: 0, brake: 1 });
     const d2 = dist2(v.x, v.z, _cam.x, _cam.z); let vis = d2 < view2; if (v.isTraffic && v.ai && v.ai.parked) vis = false; if (v.isTraffic && !v.ai && v.x === 0 && v.z < -2000) vis = false;
     v.mesh.visible = vis; if (vis && v.small) { const far = d2 > lod2; if (far !== v.lodFar) { v.lodFar = far; for (const m of v.small) m.visible = !far; } }
     if (vis) { v.visual(dt); if (v.npcDriver && v.npcDriver.root.visible && d2 < 80 * 80) v.npcDriver.update(dt, { state: 'drive', steer: v.steer / (v.M.steer || 0.5), speed: 0 }); }
-  }
-  renderPeds(dt, _cam); renderAnimals(dt, _cam); renderRemotes(dt);
-  updateConstruction(dt, _cam); updateFalling(dt);
-  for (const p of PICKUPS.values()) { p.mesh.rotation.y += dt * 2; p.mesh.position.y = p.y + Math.sin(G.t * 3) * 0.1; }
-  if (PHOTO.on) PHOTO.update(dt); else { updateCamera(dt); CINE.update(dt); } FISH.tick(dt); LAWX.tick(dt); CAREER.tick(dt); DRIVE.tick(); BREATH.tick(dt); LOOT.tick(); MISSILE.tick(dt); clubRoofTick(); GRENADE.update(dt); TRAFFIC_LAW.tick(dt); QUEST.tick(dt); // 컷신이 있으면 카메라를 덮어쓴다
-  const fx = ME.vehicle ? ME.vehicle : ME; updateEnv(dt, { x: fx.x, y: fx.y, z: fx.z }); updateGrass(camera.position.x, camera.position.z);
-  // headlight spot for my car
-  const cl = ENV.carLight; if (ME.vehicle && ENV.night > 0.3 && ME.vehicle.kind !== 'horse') { const v = ME.vehicle; cl.intensity = 220; cl.position.set(v.x + Math.sin(v.yaw) * 2, v.y + 1, v.z + Math.cos(v.yaw) * 2); cl.target.position.set(v.x + Math.sin(v.yaw) * 25, v.y - 1, v.z + Math.cos(v.yaw) * 25); } else cl.intensity = 0;
-  FX.update(dt);
-  _iT -= dt; if (_iT <= 0) { _iT = 0.15; curInteract = UI.menuOpen ? null : findInteract(); UI.setPrompt(curInteract); }
-  _mT -= dt; if (_mT <= 0) { _mT = 0.1; UI.drawMini(); if (UI.mapOpen && Math.floor(G.t * 2) % 2 === 0) UI.drawBigMap(); }
-  _tT -= dt; if (_tT <= 0) { _tT = 0.3; UI.updateTouch(); }
-  const dc = Math.hypot(ME.x - CLUB.x, ME.z - CLUB.z); MUSIC.vol = clamp(1 - dc / 130, 0, 1); if (BGM.tenseOn) MUSIC.vol *= 0.3; /* 긴박할 땐 클럽 음악을 줄인다 */ MUSIC.tick();
-  if (!ME.vehicle) ENG.set(false, 0);
-  NET.tick(dt);
+  }; });
+  _guard(17, () => { renderPeds(dt, _cam); renderAnimals(dt, _cam); renderRemotes(dt); });
+  _guard(18, () => { updateConstruction(dt, _cam); updateFalling(dt); });
+  _guard(19, () => { for (const p of PICKUPS.values()) { p.mesh.rotation.y += dt * 2; p.mesh.position.y = p.y + Math.sin(G.t * 3) * 0.1; }; });
+  _guard(20, () => { if (PHOTO.on) PHOTO.update(dt); else { updateCamera(dt); CINE.update(dt); }; });
+  _guard(21, () => { FISH.tick(dt); });
+  _guard(22, () => { LAWX.tick(dt); });
+  _guard(23, () => { CAREER.tick(dt); });
+  _guard(24, () => { DRIVE.tick(); });
+  _guard(25, () => { BREATH.tick(dt); });
+  _guard(26, () => { LOOT.tick(); });
+  _guard(27, () => { MISSILE.tick(dt); });
+  _guard(28, () => { clubRoofTick(); });
+  _guard(29, () => { GRENADE.update(dt); });
+  _guard(30, () => { TRAFFIC_LAW.tick(dt); });
+  _guard(31, () => { QUEST.tick(dt); });
+  _guard(32, () => { const fx = ME.vehicle ? ME.vehicle : ME; updateEnv(dt, { x: fx.x, y: fx.y, z: fx.z }); updateGrass(camera.position.x, camera.position.z); });
+  _guard(33, () => { const cl = ENV.carLight; if (ME.vehicle && ENV.night > 0.3 && ME.vehicle.kind !== 'horse') { const v = ME.vehicle; cl.intensity = 220; cl.position.set(v.x + Math.sin(v.yaw) * 2, v.y + 1, v.z + Math.cos(v.yaw) * 2); cl.target.position.set(v.x + Math.sin(v.yaw) * 25, v.y - 1, v.z + Math.cos(v.yaw) * 25); } else cl.intensity = 0; });
+  _guard(34, () => { FX.update(dt); });
+  _guard(35, () => { _iT -= dt; if (_iT <= 0) { _iT = 0.15; curInteract = UI.menuOpen ? null : findInteract(); UI.setPrompt(curInteract); }; });
+  _guard(36, () => { _mT -= dt; if (_mT <= 0) { _mT = 0.1; UI.drawMini(); if (UI.mapOpen && Math.floor(G.t * 2) % 2 === 0) UI.drawBigMap(); }; });
+  _guard(37, () => { _tT -= dt; if (_tT <= 0) { _tT = 0.3; UI.updateTouch(); }; });
+  _guard(38, () => { const dc = Math.hypot(ME.x - CLUB.x, ME.z - CLUB.z); MUSIC.vol = clamp(1 - dc / 130, 0, 1); if (BGM.tenseOn) MUSIC.vol *= 0.3;  MUSIC.tick(); });
+  _guard(39, () => { if (!ME.vehicle) ENG.set(false, 0); });
+  _guard(40, () => { NET.tick(dt); });
   if (noRender) return;
-  if (composer && Q().bloom) composer.render(); else renderer.render(scene, camera);
+  try { if (composer && Q().bloom) composer.render(); else renderer.render(scene, camera); } catch (e) { if (!_fe.r) { _fe.r = 1; console.error(e); if (window.__showErr) window.__showErr('[render] ' + e.message); } }
 }
 window.addEventListener('error', e => { if (G.started && !G._errShown) { G._errShown = true; toast('⚠ ' + e.message, 6000); } });
 initLobby();
