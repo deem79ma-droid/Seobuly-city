@@ -1,4 +1,4 @@
-// @v 2026101703
+// @v 2026101811
 // ================= 운전 · 헬기 · 수류탄 · 교통법규 =================
 
 // ---------- 좌석: 운전석 d · 조수석 p · 뒷좌석 b1(왼쪽) b2(오른쪽) ----------
@@ -52,13 +52,14 @@ const HELI = {
       const mb = new MB(); mb.cyl(p.x, y + 0.02, p.z, 7, 0.06, C(0x2a2c30), 32); mb.cyl(p.x, y + 0.03, p.z, 6.3, 0.06, C(0xf2c23a), 32); mb.cyl(p.x, y + 0.04, p.z, 5.9, 0.06, C(0x2a2c30), 32);
       mb.box(p.x - 1.5, y + 0.05, p.z, 0.6, 0.06, 4, C(0xffffff)); mb.box(p.x + 1.5, y + 0.05, p.z, 0.6, 0.06, 4, C(0xffffff)); mb.box(p.x, y + 0.05, p.z, 3, 0.06, 0.6, C(0xffffff));
       const m = new THREE.Mesh(mb.geo(), MAT.plain); m.receiveShadow = true; scene.add(m);
-      const v = new Vehicle('heli_pad' + i, 'heli', ['#c81a1a', '#1a3a8a', '#f2f2f2', '#2a2a2a'][i % 4], p.x, p.z, 0); v.y = y; v.spawn.y = y;
-      if (i === 1 || i === 3) { const jx = p.x + 22, jz = p.z, jy = groundHeight(jx, jz); const j = new Vehicle('jet_pad' + i, 'jet', '#6d7885', jx, jz, 0); j.y = jy; j.spawn.y = jy; } // ✈️ 공용 전투기
+      const v = new Vehicle('heli_pad' + i, 'heli', ['#c81a1a', '#1a3a8a', '#f2f2f2', '#2a2a2a'][i % 4], p.x, p.z, 0, { locked: true }); v.y = y; v.spawn.y = y; // 🚁 판매용 전시 헬기 (딜러에서 사야 탈 수 있다)
     });
+    // ✈️ 전투기: 군부대 안에만 있다 (군인·관리자만 탑승) — 동쪽으로 활주
+    for (const [i, jz] of [[0, ARMY.gz - 28], [1, ARMY.gz - 18]]) { const jx = ARMY.x0 + 14, jy = groundHeight(jx, jz); const j = new Vehicle('jet_pad' + i, 'jet', '#6d7885', jx, jz, Math.PI / 2); j.y = jy; j.spawn.y = jy; }
   },
   drive(v, dt, inp) {
     if (v.M.jet) return JET.drive(v, dt, inp);
-    const M = v.M, pilot = !!v.driver && !v.dead;
+    const M = v.M, pilot = !!v.driver && !v.dead && !v.noFuel; // 연료·엔진이 없으면 로터가 멈춰 추락한다
     v.rpm = damp(v.rpm || 0, pilot ? 1 : 0, pilot ? 0.9 : 0.35, dt); const lift = v.rpm > 0.82;
     let gy = floorAt(v.x, v.z, v.y + 0.3); const onG = v.y <= gy + 0.08;
     // 상승/하강
@@ -144,8 +145,7 @@ const MISSILE = {
   fire() {
     const v = this.jet(); if (!v || G.t < this.cool) return; if (v.mis === undefined) v.mis = 6;
     if (v.y - (v.groundY ?? v.y) < 3) { return; }
-    if (v.mis <= 0) { toast('🚀 미사일 없음 — 착륙해서 정지하면 보충된다'); this.cool = G.t + 1; sfx('error'); return; }
-    v.mis--; this.cool = G.t + 0.8; const sn = Math.sin(v.yaw), cs = Math.cos(v.yaw), pit = Math.atan2(v.vy || 0, Math.max(30, v.speed));
+    this.cool = G.t + 0.8; const sn = Math.sin(v.yaw), cs = Math.cos(v.yaw), pit = Math.atan2(v.vy || 0, Math.max(30, v.speed));
     const dirx = sn * Math.cos(pit), dirz = cs * Math.cos(pit), diry = Math.sin(pit); const side = (v.mis % 2 ? 1 : -1) * 2;
     let tg = null, best = 0.78; // 정면 ±38° 안에서 가장 가까운 방향의 차량을 추적한다
     for (const o of vehicles.values()) { if (o === v || o.dead) continue; const dx = o.x - v.x, dy = o.y - v.y, dz = o.z - v.z, d = Math.hypot(dx, dy, dz); if (d < 25 || d > 900) continue; const c = (dx * dirx + dy * diry + dz * dirz) / d; if (c > best) { best = c; tg = o; } }

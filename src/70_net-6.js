@@ -1,4 +1,4 @@
-// @v 2026101803
+// @v 2026101809
 
 // ================= NETWORK (PeerJS P2P · 방장 권한형 · 원클릭 초대 · 자동 재접속 · 관리자 방장 이전) =================
 const MAX_PLAYERS = 20;
@@ -377,9 +377,9 @@ const NET = {
   playerMsg() {
     const m = { t: 'p', n: ME.name, x: +ME.x.toFixed(2), y: +ME.y.toFixed(2), z: +ME.z.toFixed(2), yaw: +ME.yaw.toFixed(3), spd: +ME.spd.toFixed(2), gr: ME.grounded ? 1 : 0,
       st: ME.dead ? 'dead' : ME.sleep ? 'sleep' : ME.sitBench ? 'sit' : ME.swim ? 'swim' : ME.knockT > 0.6 ? 'knocked' : 'normal', aim: ME.aiming ? 1 : 0, ap: +(-CAM.pitch).toFixed(2), w: ME.weapon, dance: ME.dance, guard: ME.combatT > G.t ? 1 : 0,
-      veh: ME.vehicle ? ME.vehicle.id : null, seat: ME.seat, dead: ME.dead ? 1 : 0, j: ME.jail ? 1 : 0, bi: myBi(), rc: POLICE.rcOut(), wanted: ME.wanted, jb: JOBS.id, cr: JOBS.criminal() ? 1 : 0, hp: Math.round(ME.hp), g: { gangA: ME.grudge.gangA || 0, gangB: ME.grudge.gangB || 0 }, gt: G.t };
+      veh: ME.vehicle ? ME.vehicle.id : null, seat: ME.seat, dead: ME.dead ? 1 : 0, j: ME.jail ? 1 : 0, bi: myBi(), rc: POLICE.rcOut(), wanted: ME.wanted, jb: JOBS.id, cr: JOBS.criminal() ? 1 : 0, inm: INMATE.on ? 1 : 0, hp: Math.round(ME.hp), g: { gangA: ME.grudge.gangA || 0, gangB: ME.grudge.gangB || 0 }, gt: G.t };
     if (ME.vehicle && ME.seat === 'd') m.vs = ME.vehicle.state();
-    if (TAXI.cab) m.tc = TAXI.cab.state(); // 내가 부른 택시 (AI 운전) 위치 동기화
+    if (TAXI.cab) { m.tc = TAXI.cab.state(); m.tcn = TAXI.partyNow(); m.tcb = ME.vehicle === TAXI.cab ? 1 : 0; } // 내가 부른 택시 (AI 운전) 위치 동기화
     if (G.t > (HOUSE._hkT || 0)) { HOUSE._hkT = G.t + 2; m.hk = HOUSE.keys(); } // 내 집 열쇠 목록 (가끔)
     return m;
   },
@@ -440,6 +440,7 @@ const NET = {
         this.updateRoomInfo(); break;
       }
       case 'tc': TAXI.onNet(m, f); break;
+      case 'blast': DEMO.onNet(m, f); break;
       case 'taxiRm': TAXI.onRemove(m, f); break;
       case 'taxiHail': if (G.isHost) TAXI.parkTraffic(vehicles.get(m.v)); break;
       case 'welcome': {
@@ -472,13 +473,13 @@ const NET = {
       case 'p': {
         if (!f || f === ME.id) break; const rp = getRemote(f); const nbi = m.bi ?? -1; const jump = rp.first || nbi !== (rp.bi ?? -1) || Math.hypot(m.x - rp.x, m.z - rp.z) > 40; if (jump) { rp.first = false; rp.x = rp.tx = m.x; rp.y = rp.ty = m.y; rp.z = rp.tz = m.z; } rp.bi = nbi; // 건물 출입·순간이동은 미끄러지지 않고 바로 이동
         if (rp.name !== m.n) rp.name = m.n;
-        Object.assign(rp, { tx: m.x, ty: m.y, tz: m.z, tyaw: m.yaw, spd: m.spd, gr: m.gr, st: m.st, aim: m.aim, ap: m.ap, w: m.w, dance: m.dance, guard: m.guard, seat: m.seat, dead: !!m.dead, jail: !!m.j, wanted: m.wanted, jb: JOB_BY[m.jb] ? m.jb : 'none', cr: m.cr ? 1 : 0, hp: m.hp, grudge: m.g || {} });
+        Object.assign(rp, { tx: m.x, ty: m.y, tz: m.z, tyaw: m.yaw, spd: m.spd, gr: m.gr, st: m.st, aim: m.aim, ap: m.ap, w: m.w, dance: m.dance, guard: m.guard, seat: m.seat, dead: !!m.dead, jail: !!m.j, wanted: m.wanted, jb: JOB_BY[m.jb] ? m.jb : 'none', cr: m.cr ? 1 : 0, inm: m.inm ? 1 : 0, hp: m.hp, grudge: m.g || {} });
         if (Array.isArray(m.hk)) rp.keys = m.hk.slice(0, 40).map(Number);
         refreshRemoteName(rp); if (G.isHost) POLICE.observe(conn && conn.pid ? conn.pid : f, m.wanted, m.rc);
         // grudge times are sender-relative -> convert
         if (m.g) rp.grudge = { gangA: m.g.gangA ? G.t + (m.g.gangA - m.gt) : 0, gangB: m.g.gangB ? G.t + (m.g.gangB - m.gt) : 0 };
         if (rp.veh !== m.veh) { const old = rp.veh && vehicles.get(rp.veh); if (old) { if (old.driver === f) { old.driver = null; old.ctrl = G.isHost ? 'local' : 'remote'; } seatClear(old, f); } rp.veh = m.veh; }
-        if (m.tc) TAXI.onNet({ s: m.tc }, f);
+        if (m.tc) TAXI.onNet({ s: m.tc, n: m.tcn, b: m.tcb }, f);
         if (m.vs) { const v = vehicles.get(m.vs[0]); if (v) { if (v.driver !== f) { v.driver = f; } if (v.ai) { if (G.isHost) ejectNpcDriver(v); v.ai = null; if (v.npcDriver) v.npcDriver.root.visible = false; } v.ctrl = 'remote'; v.applyState(m.vs); v.mesh.visible = true; } }
         break;
       }
@@ -512,7 +513,7 @@ const NET = {
       case 'hitAck': { if (m.to !== ME.id || (m.a && m.a !== ME.id)) break; const rp = G.players.get(f); UI.hitMarker(); if (rp) { rp.act = 'hit'; rp.actT = 0; VOICE.pain(rp.char, rp.x, rp.z, !!m.dead); rp.hp = m.hp; if (m.d > 0) FX.emoji('💢', rp.x, rp.y + 2.1, rp.z); } ME.lastHit = { id: f, d: m.d, hp: m.hp, t: G.t }; if (m.dead && rp) toast(`💀 ${rp.name} 쓰러뜨렸다!`); break; }
       case 'pdmg': if (G.isHost) pedDamage(PEDS[m.id], m.amt, m.f, { kind: m.k }); break;
       case 'admg': if (G.isHost) animalDamage(ANIMALS[m.id], m.amt, m.f); break;
-      case 'wanted': case 'robRes': case 'pedTip': case 'grudge': case 'kill': case 'meat': case 'petDead': case 'adopted': case 'bounty': if (m.to === ME.id) handlePersonal(m); break;
+      case 'stun': case 'wanted': case 'robRes': case 'pedTip': case 'grudge': case 'kill': case 'meat': case 'petDead': case 'adopted': case 'bounty': if (m.to === ME.id) handlePersonal(m); break;
       case 'plotFail': if (m.to === ME.id) { ME.money += m.amt; toast('❌ ' + m.msg + ' (환불)'); } break;
       case 'income': if (m.to === ME.id) { const r = ECON.net(m.amt * ECON.rentMul(), 'rent'); ME.money += r.net; sfx('cash'); toast(`💰 임대 수익 ${fmtMoney(r.net)} 수령${r.tax ? ` (세금 -${fmtMoney(r.tax)})` : ''}`); } break;
       case 'nade': if (m.o && typeof m.o.x === 'number' && isFinite(m.o.x + m.o.y + m.o.z)) { const o = m.o; GRENADE.spawn({ id: String(o.id || '').slice(0, 40) || undefined, k: ['g', 'tb', 'mine'].includes(o.k) ? o.k : 'g', x: +o.x, y: +o.y, z: +o.z, vx: clamp(+o.vx || 0, -60, 60), vy: clamp(+o.vy || 0, -60, 60), vz: clamp(+o.vz || 0, -60, 60), by: f }); } break;

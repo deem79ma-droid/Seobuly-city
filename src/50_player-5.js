@@ -1,4 +1,4 @@
-// @v 2026101803
+// @v 2026101809
 
 // ================= PLAYER =================
 const ME = {
@@ -184,6 +184,7 @@ function dealDamage(tg, amt, from, opts = {}) {
 function sendDmg(msg) { NET.send(msg); if (G.isHost && typeof POLICE !== 'undefined') POLICE.hostSee(msg, ME.id); }
 function notifyPlayer(id, msg) { if (id === ME.id) handlePersonal(msg); else { msg.to = id; NET.send(msg); } }
 function handlePersonal(m) {
+  if (m.t === 'stun') { STUN.hit(m.k === 'taser' ? 'taser' : 'tranq'); return; }
   if (m.t === 'wanted') { addWanted(clamp(+m.add | 0, 0, 5)); if (m.c === 'assault') JOBS.crime('assault', true); else if (m.c === 'animal') { JOBS.crime('animal'); toast('🐾 목격자가 동물 학대로 신고했다', 3500); } } // 폭행은 범죄 기록도 남는다
   if (m.t === 'grudge') { ME.grudge[m.g] = G.t + 90; if (!ME._gT || G.t - ME._gT > 10) { toast(m.g === 'gangA' ? '🔴 레드 크루가 너를 노린다!' : '🔵 블루 독스가 너를 노린다!'); ME._gT = G.t; } }
   if (m.t === 'kill') { ME.kills++; JOBS.onKill(m.k); }
@@ -325,17 +326,14 @@ function toggleVehicle() {
   const v = nearestVehicle(); if (v) enterVehicle(v);
 }
 function enterVehicle(v) {
-  if (v.taxiCab) { if (v.taxiOwner === ME.id) TAXI.board(); else toast('🚕 다른 손님이 부른 택시다'); return; }
+  if (v.kind === 'horse' && !v._mounting) { VC.horseEnter(v); return; } // 🐎 체험 · 구입 · 먹이
+  if (v.taxiCab) { if (v.taxiOwner === ME.id) TAXI.board(); else TAXI.joinGuest(v); return; }
   if (v.locked) { toast('🚗 판매용 전시 차량 — 판매점에서 구매하세요'); return; }
+  if (!(v.driver && v.driver !== ME.id && G.players.has(v.driver)) && !CARKEY.canEnter(v)) return; // 🔑 열쇠 없으면 못 탄다 (친구가 운전 중인 차의 동승은 가능)
   if (v.driver && v.driver !== ME.id) {
     if (G.players.has(v.driver)) { const st = freeSeat(v); if (!st) { toast(`빈 자리가 없다 (${seatCount(v)}인승)`); return; } seatSet(v, st, ME.id); ME.vehicle = v; ME.seat = st; NET.send({ t: 'seat', v: v.id, s: st }); toast(`${st === 'p' ? '조수석' : '뒷좌석'}에 탔다 (${seatCount(v)}인승 · F 하차 · 클릭 사격 · B 수류탄 · N 시한폭탄 — 옆 차는 자동 조준)`); return; }
   }
-  if (v.ai) {
-    const cop = v.model === 'police'; if (G.isHost) ejectNpcDriver(v); else NET.send({ t: 'jack', v: v.id });
-    v.ai = null; if (v.npcDriver) v.npcDriver.root.visible = false;
-    if (cop) addWanted(2); else addWanted(1); // 끌려 나온 운전자가 바로 신고한다
-    toast(cop ? '🚓 경찰차 탈취!' : '🔑 차량 탈취!'); JOBS.crime('car');
-  } else if (v.owner && v.owner !== ME.id && !v.driver) { toast('🔑 남의 차를 훔쳤다!'); JOBS.crime('car'); } // 다른 사람 소유 차
+  if (v.owner !== ME.id && !ADMIN.on && !CARKEY.isPublic(v) && !v.driver && !(JOBS.id === 'police' && v.model === 'police')) CARKEY.onUseStolen(v);
   v.driver = ME.id; v.ctrl = 'local'; ME.vehicle = v; ME.seat = 'd'; ME.dance = -1; ME.sitBench = null; NET.send({ t: 'seat', v: v.id, s: 'd' }); sfx('door');
   if (!ME._drvTip || G.t - ME._drvTip > 300) { ME._drvTip = G.t; toast(v.M.jet ? '전투기: W 가속 · S 감속 · A/D 선회 · 속도 55↑에서 Space로 이륙 · 공중 Space 상승 · Shift 하강 · 좌클릭 미사일 · 너무 빠르게 착륙하면 추락' : v.kind === 'heli' ? '헬기: W/S 앞뒤 · A/D 회전 · Space(R) 상승 · Shift(X) 하강 · 오래 누를수록 빠름, 떼면 호버링 · F 내리기 (공중에서 내리면 떨어진다)' : v.kind === 'horse' ? '말: W 달리기 · Shift 전력질주 · Space 점프' : 'W 가속 · S 브레이크/후진 · Space 브레이크 · Shift 드리프트 · H 경적 · F 하차', 5000); }
   if (v.kind === 'horse') sfx('neigh', v.x, v.z);
@@ -378,7 +376,7 @@ function findInteract() {
   INTERIOR.interacts(cand); if (INTERIOR.cur) { for (const [id, rp] of G.players) { if (!sameSpace(rp)) continue; const d = Math.hypot(rp.x - ME.x, rp.z - ME.z); if (d < 2.2) cand(d + 0.2, { label: `🤝 ${rp.name}`, key: 'E', fn: () => UI.openPlayer(rp) }); } return best; }
   for (const f of FACILITIES) { const d = Math.hypot(f.x - ME.x, f.z - ME.z); if (d < 2.6) cand(d - 0.5, f.bld ? { label: `🚪 ${f.icon} ${f.name} 들어가기`, key: 'E', fn: () => INTERIOR.enter(f.bld) } : { label: `${f.icon} ${f.name}`, key: 'E', fn: () => UI.openFacility(f) }); }
   { const nd = INTERIOR.nearDoor(); if (nd && !nd.b.fac) cand(nd.d - 0.3, HOUSE.isHome(nd.b) && !ADMIN.on ? { label: HOUSE.label(nd.b), key: 'E', fn: () => HOUSE.door(nd.b) } : { label: `🚪 ${nd.b.kind === 'restaurant' ? FOOD.shop(nd.b).ic + ' ' + FOOD.shop(nd.b).name : nd.b.name} 들어가기`, key: 'E', fn: () => INTERIOR.enter(nd.b) }); }
-  JOBS.interact(cand); FISH.interact(cand);
+  JOBS.interact(cand); FISH.interact(cand); VC.interact(cand);
   for (const p of PLOTS) { const d = Math.hypot(p.signPos[0] - ME.x, p.signPos[1] - ME.z); const inside = Math.abs(ME.x - p.x) < p.w / 2 + 2 && Math.abs(ME.z - p.z) < p.d / 2 + 2; if (d < 4 || (inside && p.state === 'done')) cand(d, { label: p.state === 'done' ? `🏠 ${p.ownerName || ''}의 ${BUILD_DESIGNS[p.design]?.name || '건물'}` : p.owner ? `🏗️ ${p.ownerName}의 땅` : `🪧 매물 (${fmtMoney(p.price)})`, key: 'E', fn: () => UI.openPlot(p) }); }
   const v = nearestVehicle(2.8);
   if (v && v.taxiCab) cand(1.0, v.taxiOwner === ME.id ? { label: '🚕 내가 부른 택시 타기', key: 'E', vehicle: 1, fn: () => TAXI.board() } : { label: '🚕 다른 손님이 부른 택시', key: 'E', vehicle: 1, fn: () => toast('🚕 다른 손님이 부른 택시다') });
@@ -421,9 +419,9 @@ function updatePlayer(dt) {
     const copNear = PEDS.some(q => q.kind === 'police' && q.state !== 'dead' && q.state !== 'parked' && Math.hypot(q.x - ME.x, q.z - ME.z) < 75) || TRAFFIC.some(v => v.model === 'police' && v.ai && !v.dead && Math.hypot(v.x - ME.x, v.z - ME.z) < 90);
     ME.wantedCool += copNear ? -dt * 0.25 : INTERIOR.cur ? dt * 0.4 : dt * 1.4; // 숨으면(건물 안 포함) 수배가 더 빨리 식는다
     ME.wantedCool = Math.max(0, ME.wantedCool);
-    if (ME.wantedCool > 25 + ME.wanted * 10) { ME.wanted--; ME.wantedCool = 0; UI.updateStars(); if (!ME.wanted) toast('✅ 경찰을 따돌렸다 — 수배 해제' + (JOBS.criminal() ? ' (범죄 기록은 남아 있다)' : '')); }
+    if (ME.wantedCool > 25 + ME.wanted * 10) { ME.wanted--; ME.wantedCool = 0; UI.updateStars(); if (!ME.wanted) ME.crimeC = 0; if (!ME.wanted) toast('✅ 경찰을 따돌렸다 — 수배 해제' + (JOBS.criminal() ? ' (범죄 기록은 남아 있다)' : '')); }
   }
-  if (INP.fire) { const W = WEAPONS[ME.weapon]; if (W.auto || !INP._fired) { tryAttack(); INP._fired = true; } } else INP._fired = false;
+  if (INP.fire && !(ME.stunT > 0)) { const W = WEAPONS[ME.weapon]; if (W.auto || !INP._fired) { tryAttack(); INP._fired = true; } } else INP._fired = false;
   if (adminGod()) { ME.hp = 100; ME.dead = false; }
   if (ME.vehicle) { if (ME.god || adminGod()) { ME.vehicle.hp = ME.vehicle.M.hp; ME.vehicle.dead = false; ME.vehicle.burnT = 0; } updateDriving(dt); placeChar(); return; }
   const mi = readMoveInput(); const mag = Math.min(1, Math.hypot(mi.x, mi.z));
@@ -435,7 +433,7 @@ function updatePlayer(dt) {
   ME.swim = !!water; ME.waterY = pool && water ? pool.wy : 0;
   let sprint = (KEYS['shift'] || KEYS['ShiftLeft'] || INP.touchRun || (G.opt.autoRun && mag > 0.1) || (IS_TOUCH && INP.joyMag > 0.92)) && ME.stamina > 1 && !ME.aiming;
   let speed = ME.swim ? (sprint ? 3.6 : 2.4) : ME.aiming ? 2.8 : sprint ? 9.2 + ME.skills.fit * 0.35 : (IS_TOUCH && mag < 0.5 ? 2.2 : 4.8);
-  speed *= ME.speedMul || 1;
+  speed *= ME.speedMul || 1; if (ME.drowsyT > 0) speed *= 0.4; // 마취 중엔 다리에 힘이 풀린다
   const SL = slopeWalk(dx, dz); speed *= SL.mul; if (mag > 0.1 && SL.stam) ME.stamina = Math.max(0, ME.stamina - SL.stam * dt * (sprint ? 1.6 : 0.6)); // 오르막은 느리고 힘들다
   if (ME.drunk > 0.4) { dx += Math.sin(G.t * 1.3) * 0.4 * ME.drunk; dz += Math.cos(G.t * 1.1) * 0.4 * ME.drunk; }
   ME.stamina = clamp(ME.stamina + (sprint && mag > 0.1 ? -dt * (14 - ME.skills.fit * 1.5) : dt * 9), 0, 100);
@@ -514,7 +512,7 @@ function updateDriving(dt) {
   if (v.dead && v.burnT === 0) { exitVehicle(true); }
 }
 // bike crash ejection
-function onVehicleCrash(v, imp) { if (v === ME.vehicle && v.kind === 'car' && imp > 9 && !ME.dead && G.t > (ME._crT || 0)) { ME._crT = G.t + 1.5; ME.takeDamage((imp - 7) * 2.4, 'crash'); CAM.shake = Math.min(0.8, CAM.shake + 0.4); toast('충돌 충격 — 안전하게 운전하자', 1800); } if (v === ME.vehicle && v.kind === 'bike' && imp > 11) { exitVehicle(true); ME.takeDamage(imp * 2.2, 'crash'); ME.knock(Math.sin(v.yaw) * imp * 0.5, Math.cos(v.yaw) * imp * 0.5); toast('💥 오토바이에서 튕겨나갔다!'); } }
+function onVehicleCrash(v, imp) { VC.onCrash(v, imp); if (v === ME.vehicle && v.kind === 'car' && imp > 9 && !ME.dead && G.t > (ME._crT || 0)) { ME._crT = G.t + 1.5; ME.takeDamage((imp - 7) * 2.4, 'crash'); CAM.shake = Math.min(0.8, CAM.shake + 0.4); toast('충돌 충격 — 안전하게 운전하자', 1800); } if (v === ME.vehicle && v.kind === 'bike' && imp > 11) { exitVehicle(true); ME.takeDamage(imp * 2.2, 'crash'); ME.knock(Math.sin(v.yaw) * imp * 0.5, Math.cos(v.yaw) * imp * 0.5); toast('💥 오토바이에서 튕겨나갔다!'); } }
 // ----- camera -----
 const _camT = new THREE.Vector3(), _camP = new THREE.Vector3(), _camF = new THREE.Vector3();
 function updateCamera(dt) {

@@ -1,4 +1,4 @@
-// @v 2026101802
+// @v 2026101809
 
 // ================= 🧑‍💼 가게 직원 NPC =================
 // 가게 안에는 직원이 서 있다. 직원에게 말을 걸고 → 메뉴를 고르면 → 직원이 금액을 말하고 → 결제하면 건네준다.
@@ -89,7 +89,7 @@ const STAFF = {
     mk('no', '취소', () => { this.closeDlg(); });
   },
   // ---------- 🚗 딜러 상담 ----------
-  CARLIST: ['bicycle', 'hatch', 'sedan', 'suv', 'pickup', 'van', 'sports', 'supercar', 'scooter', 'bike', 'superbike', 'heli', 'jet'],
+  CARLIST: ['bicycle', 'hatch', 'sedan', 'suv', 'pickup', 'van', 'sports', 'supercar', 'scooter', 'bike', 'superbike', 'heli'], // 전투기는 판매하지 않는다 (군부대·관리자 전용)
   dealerMenu(f) {
     const st = UI._staff;
     UI.openMenu('🚗 자동차 판매점', `딜러가 차를 소개해 준다 — 차를 고르면 상담이 시작된다 · 보유 ${ME.garage.length}대`, this.CARLIST.map(k => {

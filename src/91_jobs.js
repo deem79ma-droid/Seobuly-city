@@ -1,4 +1,4 @@
-// @v 2026101802
+// @v 2026101811
 
 // ================= 직업 · 범죄자 신분 · 군부대 =================
 // 직업: 휴대폰(P) ▶ 💼 직업 에서 고른다. 경찰·군인·의사·부동산중개인은 범죄 기록이 없어야 한다.
@@ -11,6 +11,7 @@ const CRIMES = {
   logging: { name: '불법 벌목', s: 45, f: 8000, c: 1 },
   animal: { name: '동물 학대', s: 60, f: 10000, c: 1 },
   car: { name: '차량 탈취', s: 60, f: 15000, c: 2 },
+  pickpocket: { name: '소매치기', s: 25, f: 10000, c: 1 },
   threat: { name: '총기 협박', s: 60, f: 20000, c: 2 },
   rob: { name: '강도', s: 60, f: 30000, c: 2 },
   escape: { name: '탈옥', s: 60, f: 30000, c: 2 },
@@ -19,6 +20,7 @@ const CRIMES = {
   hitrun: { name: '뺑소니', s: 80, f: 25000, c: 2 },
   gunfire: { name: '공공장소 총기 발포', s: 50, f: 20000, c: 2 },
   bomb: { name: '폭발물 사용', s: 150, f: 50000, c: 3 },
+  dui: { name: '음주운전', s: 60, f: 30000, c: 2 },
   murder: { name: '살인', s: 120, f: 50000, c: 3 },
   army: { name: '군부대 침입', s: 240, f: 80000, c: 3 },
 };
@@ -26,7 +28,7 @@ const CRIME_CLASS = { 1: '경범죄', 2: '중범죄', 3: '강력범죄' };
 // 법전: 죄목별 등급·벌금·형량 표 (경찰서 메뉴)
 function lawbookHtml() {
   const rows = Object.values(CRIMES).sort((x, y) => x.c - y.c || x.s - y.s).map(c => `<div class="vr"><span>[${CRIME_CLASS[c.c]}] ${c.name}</span><b>${c.s}초 · 벌금 ${fmtMoney(c.f)}</b></div>`).join('');
-  return rows + '<div class="vr"><span>재범 가중</span><b>같은 죄 반복 시 +25%씩 (최대 2배)</b></div><div class="vr"><span>자수 감경</span><b>수배 없이 자수하면 형량 30% 감경</b></div><div class="vr"><span>상습범</span><b>전과 3범 이상 벌금 1.5배</b></div><div class="vr"><span>합의</span><b>경상 1회 · 초범은 경고</b></div>';
+  return rows + '<div class="vr"><span>경찰 장비</span><b>경범죄 테이저 · 중범죄 마취총 · 강력범죄·무장 용의자 권총</b></div><div class="vr"><span>경범죄 처분</span><b>초범 ★1은 구속 대신 범칙금</b></div><div class="vr"><span>수감 · 탈옥</span><b>죄수복(주황) · 탈옥해도 유지 · 형기 만료 시 사복 반환</b></div><div class="vr"><span>범죄자 표시</span><b>이름표 주황색</b></div><div class="vr"><span>재범 가중</span><b>같은 죄 반복 시 +25%씩 (최대 2배)</b></div><div class="vr"><span>자수 감경</span><b>수배 없이 자수하면 형량 30% 감경</b></div><div class="vr"><span>상습범</span><b>전과 3범 이상 벌금 1.5배</b></div><div class="vr"><span>합의</span><b>경상 1회 · 초범은 경고</b></div>';
 }
 const JOB_LIST = [
   { id: 'none', icon: '🙂', name: '무직', d: '자유롭게 생활' },
@@ -71,7 +73,7 @@ function buildArmyBase() {
     const n = Math.ceil(Math.max(w, d) / 2.5); for (let i = 0; i <= n; i++) { const t = i / n; mm.box(lerp(ax, bx, t), y + WH, lerp(az, bz, t), 0.08, 1.1, 0.08, C(0x444444)); }
     mm.box(mx, y + WH + 0.5, mz, w, 0.06, d, C(0x9a9a9a)); mm.box(mx, y + WH + 1.0, mz, w, 0.06, d, C(0x9a9a9a));
   };
-  wall(x0, z0, x1, z0); wall(x0, z1, x1, z1); wall(x1, z0, x1, z1); wall(x0, z0, x0, gz - GW / 2); wall(x0, gz + GW / 2, x0, z1);
+  wall(x0, z0, x1, z0); wall(x0, z1, x1, z1); wall(x1, z0, x1, gz - 35); wall(x1, gz - 9, x1, z1); wall(x0, z0, x0, gz - GW / 2); wall(x0, gz + GW / 2, x0, z1); // 동쪽 벽은 북쪽 26m를 열어 전투기 활주로 출구로 쓴다
   // 정문: 위병소 + 차단기(올라가 있음)
   for (const s of [-1, 1]) { m.box(x0, y, gz + s * (GW / 2 + 0.7), 1.4, WH + 1.4, 1.4, C(0x5a5e4a)); gl.box(x0 - 0.75, y + WH + 1.4, gz + s * (GW / 2 + 0.7), 0.5, 0.3, 0.5, CS(1, 0.2, 0.15)); }
   mm.box(x0 - 0.8, y + 1.0, gz - GW / 2 + 0.4, 0.25, 0.25, 0.25, C(0x333333));
@@ -170,7 +172,7 @@ const JOBS = {
   get cur() { return JOB_BY[this.id] || JOB_BY.none; },
   isGang() { return this.id === 'gangA' || this.id === 'gangB'; },
   gang() { return this.isGang() ? this.id : null; },
-  uniform() { return this.cur.u || null; },
+  uniform() { return (typeof INMATE !== 'undefined' && INMATE.on) ? PRISON_UNI : this.cur.u || null; }, // 수감자·탈옥수는 죄수복
   criminal() { return this.record > 0; },
   load(sv) { this.id = (sv && JOB_BY[sv.job]) ? sv.job : 'none'; this.record = Math.max(0, +(sv && sv.rec) || 0); if (this.criminal() && this.cur.clean) this.id = 'none'; },
   // 월드가 다 만들어진 뒤: 작물·목표 표시 메쉬
@@ -192,7 +194,7 @@ const JOBS = {
     else if (!hunter && pay && !this._hTip) { this._hTip = 1; toast('사냥꾼 직업이면 포상금을 받는다 (디산베이 사냥꾼 오두막)', 4000); }
     UI.updateInv && UI.updateInv();
   },
-  pay(n, why, key) { if (key !== 'raw') n = CAREER.adjust(key || this.id, n) * SYS.wageMul(); const r = ECON.net(n, this.id); const v = Math.round(r.net / 10) * 10; ME.money += v; sfx('cash'); if (this.cur && this.cur.clean) REP.add(0.25, '성실한 근무'); toast(`💰 ${why} +${fmtMoney(v)}${r.tax ? ` (세금 -${fmtMoney(r.tax)})` : ''}`); GOV.promoCheck(); },
+  pay(n, why, key) { if (key !== 'raw') n = CAREER.adjust(key || this.id, n) * SYS.wageMul() * LIFE.workMul(); const r = ECON.net(n, this.id); const v = Math.round(r.net / 10) * 10; ME.money += v; sfx('cash'); if (this.cur && this.cur.clean) REP.add(0.25, '성실한 근무'); toast(`💰 ${why} +${fmtMoney(v)}${r.tax ? ` (세금 -${fmtMoney(r.tax)})` : ''}`); GOV.promoCheck(); },
   // 일하는 시간: 가만히 sec초 있어야 돈이 들어온다 (딸깍 방지)
   channel(sec, label, fn) { if (this.chan) return; this.chan = { end: G.t + sec, dur: sec, x: ME.x, z: ME.z, label, fn }; sfx('ui'); this.updateHud(); },
   chanTick() { const c = this.chan; if (!c) return; if (ME.dead || ME.vehicle || ME.jail || Math.hypot(ME.x - c.x, ME.z - c.z) > 1.5) { this.chan = null; toast('❌ 중단됐다 — 끝날 때까지 가만히 있어야 해'); this.updateHud(); return; } if ((this._cT = (this._cT || 0) - G.dt) <= 0) { this._cT = 0.25; this.updateHud(); } if (G.t >= c.end) { this.chan = null; ME.stamina = Math.max(0, ME.stamina - 12); c.fn(); this.updateHud(); } },
@@ -203,6 +205,7 @@ const JOBS = {
     if (ADMIN.on) return; const c = CRIMES[kind]; if (!c) return;
     if (quiet) { if (G.t < (this._qc || 0)) return; this._qc = G.t + 15; } // 폭행처럼 자주 생기는 건 15초에 한 번만
     const was = this.criminal(); this.cnt = this.cnt || {}; const n = this.cnt[kind] = (this.cnt[kind] || 0) + 1; this.priorsN = (this.priorsN | 0) + 1;
+    ME.crimeC = Math.max(ME.crimeC | 0, c.c); // 이번 수배의 가장 무거운 범죄 등급 (경찰 장비 선택)
     REP.add(-clamp(c.s / 6, 2, 25) * (quiet ? 0.4 : 1), c.name);
     const rm = (typeof RULES !== 'undefined' ? RULES.crimeAt(ME.x, ME.z) : 1) || 1; const mul = 1 + Math.min(1, (n - 1) * 0.25); const add = Math.round(c.s * mul * rm / 5) * 5; this.record += add; /* 지역 규정 배율 적용 */
     if (n >= 2 && !quiet) toast(`상습 ${c.name} ${n}회째 — 형량 가중 x${mul.toFixed(2)}`, 3000); this.witness(kind === 'army' ? 6 : kind === 'murder' ? 8 : 3);
@@ -363,7 +366,7 @@ const JOBS = {
   },
   // ---- 매 프레임 ----
   tick(dt) {
-    if (!this.hud) return; GOV.tick(dt); RULES.tick(dt); REP.tick(dt); SYS.tick(dt);
+    if (!this.hud) return; GOV.tick(dt); RULES.tick(dt); REP.tick(dt); SYS.tick(dt); LIFE.tick(dt); VC.tick(dt); DEMO.tick(dt); STUN.tick(dt); INMATE.tag();
     // 범죄자 신분: 형량은 감옥에서만 1초/초 줄어든다 (밖에서는 안 줄어든다)
     if (this.record > 0 && ME.jail) { const was = this.record; this.record = Math.max(0, this.record - dt); if (was > 0 && this.record === 0) { toast('✅ 형량이 끝나 범죄자 신분에서 벗어났다', 4000); sfx('levelup'); saveGame(); } }
     // 경찰 NPC가 범죄자를 알아본다

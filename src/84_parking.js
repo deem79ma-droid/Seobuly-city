@@ -1,3 +1,4 @@
+// @v 2026101809
 // ================= 주차장: 차 소환 =================
 // 주차장 정산기(🅿️)에서 E → 차종 선택 → 빈 주차면에 내 차가 나온다. 한 사람당 소환 차는 1대(다시 부르면 이전 차는 사라진다).
 const PARKING = {
@@ -37,7 +38,7 @@ const PARKING = {
     if (old && old.driver && old.driver !== ME.id) { toast('이전 차를 다른 사람이 운전 중이다'); if (!ADMIN.on) ME.money += this.feeOf(g); return; }
     this.despawn();
     let v = vehicles.get(g.id); if (v) { if (ME.vehicle === v) exitVehicle(true); v.remove(); NET.send({ t: 'vdel', id: v.id }); }
-    v = new Vehicle(g.id, g.model, g.color, bay.x, bay.z, bay.yaw, { owner: ME.id }); v.dyn = true; v.ctrl = 'local'; v.mesh.visible = true; v.speed = 0;
+    v = new Vehicle(g.id, g.model, g.color, bay.x, bay.z, bay.yaw, { owner: ME.id }); v.dyn = true; v.ctrl = 'local'; v.mesh.visible = true; v.speed = 0; VC.restore(v, g);
     NET.send({ t: 'vspawn', id: v.id, model: g.model, color: g.color, x: bay.x, z: bay.z, yaw: bay.yaw, owner: ME.id });
     this.cur = v.id; UI.waypoint = { x: bay.x, z: bay.z }; FX.emoji && FX.emoji('🅿️', bay.x, LAND + 2.4, bay.z, 0.6); sfx('levelup');
     announce('🅿️ 차량 소환', `${VMODELS[g.model].name} — 주차장 ${lot.bays.indexOf(bay) + 1}번 자리`);

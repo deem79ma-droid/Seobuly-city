@@ -1,4 +1,4 @@
-// @v 2026101802
+// @v 2026101809
 
 // ================= UI =================
 function toast(msg, dur = 2600) { const t = document.createElement('div'); t.className = 'toast panel'; t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => { t.style.transition = 'opacity .4s'; t.style.opacity = 0; setTimeout(() => t.remove(), 400); }, dur); while ($('#toasts').children.length > 5) $('#toasts').firstChild.remove(); }
@@ -30,12 +30,12 @@ const UI = {
     const h = Math.floor(G.time), mi = Math.floor((G.time - h) * 60); const wt = { clear: '☀️ 맑음', cloudy: '☁️ 흐림', rain: '🌧️ 비' }[G.weather];
     $('#clock').textContent = `${G.day}일차 ${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')} · ${ENV.night > 0.5 && G.weather === 'clear' ? '🌙 밤' : wt}`;
     this.updateStars(); this.updateInv();
-    const v = ME.vehicle; $('#speedo').classList.toggle('hidden', !v); if (v) { const kmh = Math.round(Math.abs(v.speed) * 3.6), lim = v.kind === 'heli' || v.kind === 'horse' ? 0 : TRAFFIC_LAW.limit(v.x, v.z); $('#speedo').style.color = lim && kmh > lim + 10 ? '#ff5a5a' : ''; $('#speedo').innerHTML = `${kmh}<small>km/h · ${v.M.name}${v.kind === 'heli' ? ' · 고도 ' + Math.max(0, Math.round(v.y - (v.groundY ?? v.y))) + 'm' + (v.M.jet ? ' · 미사일 ' + (v.mis ?? 6) : '') : ''}${lim ? ' · 제한 ' + lim : ''} · ${seatCount(v)}인승${v.hp < v.M.hp * 0.3 ? ' · 파손' : ''}</small>`; }
+    const v = ME.vehicle; $('#speedo').classList.toggle('hidden', !v); if (v) { const kmh = Math.round(Math.abs(v.speed) * 3.6), lim = v.kind === 'heli' || v.kind === 'horse' ? 0 : TRAFFIC_LAW.limit(v.x, v.z); $('#speedo').style.color = lim && kmh > lim + 10 ? '#ff5a5a' : ''; $('#speedo').innerHTML = `${kmh}<small>km/h · ${v.M.name}${v.kind === 'heli' ? ' · 고도 ' + Math.max(0, Math.round(v.y - (v.groundY ?? v.y))) + 'm' + (v.M.jet ? ' · 미사일 ∞' : '') : ''}${lim ? ' · 제한 ' + lim : ''} · ${seatCount(v)}인승${v.hp < v.M.hp * 0.3 ? ' · 파손' : ''}${v.fuel !== undefined && VC.fuelType(v) ? ` · ⛽${Math.round(v.fuel)}% · 엔진${Math.round(v.eng ?? 100)}%` : ''}${v.kind === 'horse' && v.owner === ME.id ? ` · 배부름${Math.round(v.feed ?? 70)}%` : ''}</small>`; }
     $('#cross').classList.toggle('hidden', !(ME.aiming || (!WEAPONS[ME.weapon].melee && !ME.vehicle)) || ME.dead);
     if (IS_TOUCH) { const tb = $('#topL').getBoundingClientRect().bottom; const ch = $('#chat'); const top = Math.round(tb + 6) + 'px'; if (ch.style.top !== top) ch.style.top = top; } // 모바일: 채팅/방 코드 안내가 왼쪽 위 정보창과 겹치지 않게 정보창 바로 아래에
   },
   updateStars(flash) { let s = ''; for (let i = 0; i < 5; i++) s += `<span class="${i < ME.wanted ? 'on' : ''}">★</span>`; $('#stars').innerHTML = ME.wanted ? s : ''; },
-  updateInv() { const i = ME.inv; const parts = []; if (i.wood) parts.push(`목재 ${i.wood}`); if (i.meat) parts.push(`고기 ${i.meat}`); if (i.grenade) parts.push(`수류탄 ${i.grenade} (B)`); if (i.tbomb) parts.push(`시한폭탄 ${i.tbomb} (N)`); if (i.mine) parts.push(`지뢰 ${i.mine} (O)`); if (i.food) parts.push(`도시락 ${i.food}`); if (i.medkit) parts.push(`구급상자 ${i.medkit}`); if (i.drink) parts.push(`음료 ${i.drink}`); if (i.card) parts.push(`출소카드 ${i.card}`); if (i.rod) parts.push('낚싯대'); if (i.fish) parts.push(`물고기 ${i.fish}`); if (ME.keys && ME.keys.length) parts.push(`열쇠 ${ME.keys.length}`); $('#inv').textContent = parts.join('  ') || '인벤토리 비어있음'; },
+  updateInv() { const i = ME.inv; const parts = []; if (i.wood) parts.push(`목재 ${i.wood}`); if (i.meat) parts.push(`고기 ${i.meat}`); if (i.grenade) parts.push(`수류탄 ${i.grenade} (B)`); if (i.tbomb) parts.push(`시한폭탄 ${i.tbomb} (N)`); if (i.mine) parts.push(`지뢰 ${i.mine} (O)`); if (i.food) parts.push(`도시락 ${i.food}`); if (i.medkit) parts.push(`구급상자 ${i.medkit}`); if (i.repairkit) parts.push(`정비키트 ${i.repairkit}`); if (i.jerry) parts.push(`주유통 ${i.jerry}`); if (i.hay) parts.push(`건초 ${i.hay}`); if (i.drink) parts.push(`음료 ${i.drink}`); if (i.card) parts.push(`출소카드 ${i.card}`); if (i.rod) parts.push('낚싯대'); if (i.fish) parts.push(`물고기 ${i.fish}`); if (ME.keys && ME.keys.length) parts.push(`열쇠 ${ME.keys.length}`); $('#inv').textContent = parts.join('  ') || '인벤토리 비어있음'; },
   buildHotbar() { const hb = $('#hotbar'); hb.innerHTML = ''; WEAPON_ORDER.forEach((w, i) => { if (!ME.weapons[w]) return; const s = document.createElement('span'); s.textContent = `${i + 1} ${WEAPONS[w].name}`; s.className = ME.weapon === w ? 'on' : ''; hb.appendChild(s); }); },
   updateWeapon() { const W = WEAPONS[ME.weapon]; $('#wName').textContent = `${W.icon} ${W.name}`; $('#wAmmo').textContent = W.melee ? (W.chop ? '나무를 베면 목재 획득' : '') : `${ME.mag[ME.weapon] || 0} / ${ME.ammo[ME.weapon] || 0}${ME.reloadT > 0 ? ' · 재장전…' : ''}`; this.buildHotbar(); },
   damageFlash(a) { const e = $('#dmgFlash'); e.style.transition = 'none'; e.style.opacity = Math.min(0.9, 0.3 + a); requestAnimationFrame(() => { e.style.transition = 'opacity .5s'; e.style.opacity = 0; }); },
@@ -99,7 +99,8 @@ const UI = {
         { ic: '🪪', t: `출소카드 구입 (보유 ${ME.inv.card | 0})`, p: 25000, d: '수감 중 E 로 즉시 출소 · 남은 형량(범죄 기록)은 그대로', stay: true, fn: () => { ME.inv.card = (ME.inv.card | 0) + 1; toast('🪪 출소카드 +1'); } },
         { ic: '📞', t: '갱단 원한 해제 상담', p: 5000, d: '레드/블루 갱이 더 이상 노리지 않음', fn: () => { ME.grudge = {}; toast('🤝 갱단 원한이 풀렸다'); } },
         { ic: '🚔', t: '압류 차량 찾기', p: 1500, d: '내 차를 경찰서 앞으로', dis: !ME.garage.length, disMsg: '보유 차량 없음', fn: () => this.openGarage(f.x, f.z) }]); break;
-      case 'hospital': this.openMenu('🏥 병원', '치료와 의약품', [
+      case 'hospital': this.openMenu('🏥 병원', '치료와 의약품 · ' + LIFE.statusLine(), [
+        ...LIFE.hospitalItems(),
         { ic: '💉', t: '치료받기', p: 300, d: '체력 100으로 회복', fn: () => { ME.hp = 100; sfx('levelup'); toast('❤️ 완치!'); } },
         { ic: '🩹', t: '구급상자 구매', p: 800, d: '인벤토리 +1 (사용: 휴대폰 메뉴)', fn: () => { ME.inv.medkit++; } },
         { ic: '🧪', t: '건강검진 (스태미나 회복)', p: 200, fn: () => { ME.stamina = 100; } },
@@ -222,6 +223,7 @@ const UI = {
   openPed(p) {
     const items = [{ ic: '💬', t: '대화하기', p: 0, fn: () => { pedAction(p, 'talk'); } } /* NPC가 기억·상황에 맞게 대답한다 (방장이 정함) */, { ic: '💃', t: '같이 춤추기', p: 0, fn: () => { LAWX.askDance(p, Math.floor(Math.random() * 8)); } }]; // 거절할 수도 있다
     if (p.kind === 'civ') items.push({ ic: '😠', t: '돈 내놔! (협박)', p: 0, d: '수배될 수 있다', fn: () => { if (p.char) p.char.say('뭐, 뭐예요?!', 1.4); pedAction(p, 'rob'); } }); // 반응은 방장이 정한다: 돈 없음·순순히·도망치며 신고·반격·총
+    if (p.kind === 'civ') items.push({ ic: '🤏', t: '소매치기 (지갑·차 열쇠)', p: 0, d: '뒤에서 접근하면 성공 확률↑ · 들키면 수배', fn: () => CARKEY.pickpocket(p) });
     if (p.kind === 'police' && (ME.wanted || JOBS.criminal())) items.push({ ic: '🙇', t: '자수하기', p: 0, d: '재판을 받고 감옥에서 복역', fn: () => { toast('자수했다'); LAW._surr = true; LAW.arrest(); LAW._surr = false; } });
     if (p.kind === 'police' && ADMIN.on) items.push({ ic: '🔓', t: '수감자 무료 석방 (관리자)', p: 0, fn: () => ADMIN.freeOther() });
     if (p.kind === 'medic') items.push({ ic: '💉', t: '응급치료', p: 500, fn: () => { ME.hp = 100; } });
@@ -240,6 +242,31 @@ const UI = {
       { ic: '💸', t: '₩1,000 송금', p: 1000, fn: () => { NET.send({ t: 'chat', m: `💸 ${ME.name} → ${rp.name} ₩1,000 송금`, sys: 1 }); NET.send({ t: 'gift', to: rp.id }); } },
       { ic: '👋', t: '손 흔들기', p: 0, fn: () => { ME.action = 'wave'; ME.actionT = 0; NET.send({ t: 'act', a: 'wave' }); } },
       { ic: '💃', t: '같이 춤추기', p: 0, fn: () => { ME.dance = rp.dance >= 0 ? rp.dance : 0; NET.send({ t: 'chat', m: `💃 ${ME.name}님이 같이 춤추자고 한다!`, sys: 1 }); } }]);
+  },
+  // 앱 아이콘: 이모지는 빌드에서 빠지므로 제목 첫 글자를 색 타일에 그린다
+  phIcons(box) {
+    for (const b of box.querySelectorAll('.item')) {
+      let ic = b.querySelector('.ic'); if (!ic) { ic = document.createElement('span'); ic.className = 'ic'; b.insertBefore(ic, b.firstChild); }
+      const t = (b.querySelector('.t').textContent || '?').trim(); const g = t.replace(/^[^가-힣A-Za-z0-9]+/, '')[0] || '?'; ic.textContent = g;
+      const h = (hashStr(t) % 360); ic.style.background = `linear-gradient(145deg,hsl(${h},55%,42%),hsl(${(h + 30) % 360},60%,26%))`; ic.style.color = '#fff'; ic.style.fontWeight = '900'; ic.style.fontSize = '22px';
+      const d = b.querySelector('.d'); if (d) b.title = d.textContent;
+    }
+  },
+  // ⋯ 빠른 메뉴: 화면에서 뺀 조작들
+  openQuick() {
+    const inV = !!ME.vehicle, n = k => ME.inv[k] | 0;
+    this.openMenu('⋯ 빠른 메뉴', '', [
+      { ic: '🗺️', t: '지도', p: 0, fn: () => setTimeout(() => this.openMap(), 30) },
+      { ic: '💬', t: '채팅', p: 0, fn: () => setTimeout(() => this.openChat(), 30) },
+      { ic: '🔫', t: '무기 바꾸기', p: 0, fn: () => { cycleWeapon(1); return true; }, stay: true },
+      { ic: '🎥', t: CAM.fp ? '3인칭' : '1인칭', p: 0, fn: () => { CAM.fp = !CAM.fp; } },
+      { ic: '🔙', t: '뒤보기', p: 0, dis: !inV, disMsg: '차 안에서만', fn: () => { INP.lookBack = !INP.lookBack; } },
+      { ic: '💃', t: '춤', p: 0, fn: () => setTimeout(() => this.openDance(), 30) },
+      { ic: '💣', t: `수류탄 ${n('grenade')}`, p: 0, dis: !n('grenade'), disMsg: '없음', fn: () => GRENADE.throw('g') },
+      { ic: '⏲️', t: `시한폭탄 ${n('tbomb')}`, p: 0, dis: !n('tbomb'), disMsg: '없음', fn: () => GRENADE.throw('tb') },
+      { ic: '🧨', t: `지뢰 ${n('mine')}`, p: 0, dis: !n('mine') || inV, disMsg: '없거나 차 안', fn: () => GRENADE.plant() },
+      { ic: '🩹', t: `구급상자 ${n('medkit')}`, p: 0, dis: !n('medkit'), disMsg: '없음', fn: () => { ME.inv.medkit--; ME.hp = Math.min(100, ME.hp + 60); toast('🩹 +60 HP'); } },
+    ], { phone: 'x', after: box => { const hd = document.createElement('div'); hd.className = 'phbar'; hd.innerHTML = '<span>빠른 메뉴</span>'; box.insertBefore(hd, box.firstChild); this.phIcons(box); const dock = document.createElement('div'); dock.className = 'phdock'; const x = document.createElement('button'); x.type = 'button'; x.className = 'phx'; x.textContent = '✕ 닫기'; x.onclick = () => this.closeMenu(); dock.appendChild(x); box.appendChild(dock); } });
   },
   openDance() {
     this.openMenu('💃 춤', 'X 또는 이동하면 멈춘다', DANCES.map((n, i) => ({ ic: ['🕺', '🌊', '🎤', '🪩', '🌀', '🤖', '🐎', '🧵'][i], t: n, p: 0, fn: () => { ME.dance = i; ME.sitBench = null; } })));
@@ -294,7 +321,17 @@ const UI = {
     // 휴대폰 탭: 주요 · 생활 · 사회 · 설정
     const TAB_OF = t => /직업|경력|의뢰|장소|지도|차 부르기|택시|튜토리얼|가이드/.test(t) ? 'main' : /구급|도시락|반려|춤|시점|저장|사진/.test(t) ? 'life' : /정치|일보|랭킹|업적|현상금|신고|초대|문자/.test(t) ? 'social' : 'set';
     const TABS = [['main', '주요'], ['life', '생활'], ['social', '사회'], ['set', '설정']];
-    this.openMenu('📱 ' + PH.n, desc, ALL.filter(it => TAB_OF(it.t) === tab), { phone: PH.id, after: box => { const bar = document.createElement('div'); bar.className = 'ctabs'; for (const [k, n] of TABS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'ctab' + (k === tab ? ' on' : ''); b.textContent = n; b.onclick = () => { sfx('ui'); this.openPhone(k); }; bar.appendChild(b); } box.insertBefore(bar, box.querySelector('.items')); } });
+    this.openMenu('📱 ' + PH.n, desc, ALL.filter(it => TAB_OF(it.t) === tab), { phone: PH.id, after: box => {
+      // 폰 홈화면: 상태바(시계·신호·배터리) + 앱 그리드 + 하단 독(탭·닫기)
+      const hh = String(Math.floor(G.time) % 24).padStart(2, '0'), mm = String(Math.floor((G.time % 1) * 60)).padStart(2, '0');
+      const top = document.createElement('div'); top.innerHTML = `<div class="phbar"><span>${PH.n}</span><i>${G.online ? '▂▄▆█' : '▂'} ${IS_TOUCH ? '🔋' : ''}</i></div><div class="phclock"><b>${hh}:${mm}</b><small>💳 ${fmtMoney(CARD.bal)} · ${G.online ? `${G.players.size + 1}명 접속` : '혼자 플레이'}</small></div>`;
+      box.insertBefore(top, box.firstChild);
+      this.phIcons(box);
+      const dock = document.createElement('div'); dock.className = 'phdock';
+      for (const [k, n] of TABS) { const b = document.createElement('button'); b.type = 'button'; b.className = k === tab ? 'on' : ''; b.textContent = n; b.onclick = () => { sfx('ui'); this.openPhone(k); }; dock.appendChild(b); }
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'phx'; x.textContent = '✕'; x.onclick = () => this.closeMenu(); dock.appendChild(x);
+      box.appendChild(dock);
+    } });
   },
   confirmLeave() {
     this.openMenu('🚪 ' + (G.online ? '서버 나가기' : '메인 화면으로'), G.online ? `방 <b style="color:#ffd34a">${G.room || ''}</b>에서 나가 로비로 돌아갑니다.<br><small style="opacity:.75">진행 상황은 자동 저장돼요</small>` : '저장하고 로비로 돌아갑니다.', [
@@ -410,8 +447,8 @@ const UI = {
     const B = {
       fire: mk('tFire', '●', 'right:18px;bottom:92px', 'big'), jump: mk('tJump', '↑', 'right:112px;bottom:18px', '', '점프'), aim: mk('tAim', '◎', 'right:114px;bottom:112px', '', '조준'),
       use: mk('tUse', 'E', 'right:198px;bottom:32px', '', '상호작용'), car: mk('tCar', '차', 'right:200px;bottom:124px', '', '탑승'), run: mk('tRun', 'RUN', 'left:22px;bottom:196px', 'sm', '달리기'),
-      wpn: mk('tWpn', 'W', 'right:28px;bottom:192px', 'sm', '무기'), rel: mk('tRel', 'R', 'right:84px;bottom:196px', 'sm', '재장전'),
-      phone: mk('tPhone', '폰', 'left:min(36vw,230px);top:10px', 'sm'), map: mk('tMap', 'M', 'left:calc(min(36vw,230px) + 52px);top:10px', 'sm'), chat: mk('tChat', 'T', 'left:calc(min(36vw,230px) + 104px);top:10px', 'sm'), dance: mk('tDance', 'G', 'left:calc(min(36vw,230px) + 156px);top:10px', 'sm'), cam: mk('tCam', 'C', 'left:calc(min(36vw,230px) + 208px);top:10px', 'sm'),
+      rel: mk('tRel', 'R', 'right:28px;bottom:192px', 'sm', '재장전'),
+      phone: mk('tPhone', '폰', 'left:min(36vw,230px);top:10px', ''), more: mk('tMore', '⋯', 'left:calc(min(36vw,230px) + 68px);top:10px', 'sm'),
     };
     const hold = (el, on, off) => { el.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); AU.init(); on(); el.classList.add('on'); }, { passive: false }); el.addEventListener('touchend', e => { e.preventDefault(); off && off(); el.classList.remove('on'); }, { passive: false }); el.addEventListener('touchcancel', e => { off && off(); el.classList.remove('on'); }); };
     hold(B.fire, () => { INP.fire = true; }, () => { INP.fire = false; });
@@ -423,12 +460,9 @@ const UI = {
     hold(B.use, () => { if (ME.vehicle) { sfx('horn', ME.x, ME.z); NET.send({ t: 'horn' }); } else doInteract(); });
     hold(B.car, () => toggleVehicle());
     hold(B.run, () => { if (ME.vehicle && ME.vehicle.kind === 'car') { INP.drift = true; return; } if (ME.vehicle && ME.vehicle.kind === 'heli') { INP.heliDown = true; return; } INP.touchRun = !INP.touchRun; }, () => { INP.drift = false; INP.heliDown = false; if (INP.touchRun) B.run.classList.add('on'); });
-    B.nade = mk('tNade', 'B', 'right:146px;bottom:196px', 'sm', '수류탄'); hold(B.nade, () => GRENADE.throw('g'));
-    B.tbomb = mk('tTb', 'N', 'right:146px;bottom:256px', 'sm', '시한폭탄'); hold(B.tbomb, () => GRENADE.throw('tb'));
-    B.mine = mk('tMine', 'O', 'right:206px;bottom:196px', 'sm', '지뢰'); hold(B.mine, () => GRENADE.plant());
-    B.back = mk('tBack', 'Z', 'right:206px;bottom:256px', 'sm', '뒤보기'); hold(B.back, () => { INP.lookBack = !INP.lookBack; });
-    hold(B.wpn, () => cycleWeapon(1)); hold(B.rel, () => startReload());
-    hold(B.phone, () => this.openPhone()); hold(B.map, () => this.openMap()); hold(B.chat, () => this.openChat()); hold(B.dance, () => this.openDance()); hold(B.cam, () => { CAM.fp = !CAM.fp; });
+    hold(B.rel, () => startReload());
+    hold(B.phone, () => this.openPhone()); hold(B.more, () => this.openQuick());
+    { const w = $('#weapon'); w.addEventListener('touchstart', e => { e.preventDefault(); cycleWeapon(1); }, { passive: false }); } // 무기 표시를 누르면 다음 무기
     this.touchBtns = B;
     // joystick
     const joy = $('#joy'), base = $('#joyBase'), knob = $('#joyKnob'); let jid = null, jx = 0, jy = 0, jox = 0, joy0 = 0; // jox/joy0: #joy 박스의 화면 위치 (조이스틱 그림은 #joy 안에서 상대 좌표로 그림)
@@ -460,8 +494,8 @@ const UI = {
   },
   updateTouch() {
     if (!this.touchBtns) return; const B = this.touchBtns; const inV = !!ME.vehicle;
-    const heli = inV && ME.vehicle.kind === 'heli'; B.jump.innerHTML = heli ? '▲<small>상승</small>' : inV ? '■<small>브레이크</small>' : '↑<small>점프</small>'; B.run.innerHTML = heli ? '▼<small>하강</small>' : inV && ME.vehicle.kind === 'car' ? 'DRIFT<small>드리프트</small>' : 'RUN<small>달리기</small>'; const pass = inV && ME.seat !== 'd'; /* 동승자는 차 안에서도 던질 수 있다 */ const canT = !inV || pass; if (B.nade) B.nade.style.display = (ME.inv.grenade | 0) > 0 && canT ? '' : 'none'; if (B.tbomb) B.tbomb.style.display = (ME.inv.tbomb | 0) > 0 && canT ? '' : 'none'; if (B.mine) B.mine.style.display = (ME.inv.mine | 0) > 0 && !inV ? '' : 'none'; if (B.back) { B.back.style.display = inV && !DRIVE.on() ? '' : 'none'; B.back.classList.toggle('on', !!INP.lookBack); } B.use.innerHTML = inV ? 'H<small>경적</small>' : 'E<small>상호작용</small>'; B.car.innerHTML = inV ? (ME.vehicle.taxiCab ? 'OUT<small>세워주세요</small>' : 'OUT<small>하차</small>') : 'IN<small>탑승</small>';
-    { const pilotH = heli && ME.seat === 'd' && !(ME.vehicle.M && ME.vehicle.M.jet); if (B.wpn) B.wpn.style.display = pilotH ? 'none' : ''; if (B.rel) B.rel.style.display = pilotH ? 'none' : ''; }
+    const heli = inV && ME.vehicle.kind === 'heli'; B.jump.innerHTML = heli ? '▲<small>상승</small>' : inV ? '■<small>브레이크</small>' : '↑<small>점프</small>'; B.run.innerHTML = heli ? '▼<small>하강</small>' : inV && ME.vehicle.kind === 'car' ? 'DRIFT<small>드리프트</small>' : 'RUN<small>달리기</small>'; const pass = inV && ME.seat !== 'd'; /* 동승자는 차 안에서도 던질 수 있다 */ B.use.innerHTML = inV ? 'H<small>경적</small>' : 'E<small>상호작용</small>'; B.car.innerHTML = inV ? (ME.vehicle.taxiCab ? 'OUT<small>세워주세요</small>' : 'OUT<small>하차</small>') : 'IN<small>탑승</small>';
+    { const pilotH = heli && ME.seat === 'd' && !(ME.vehicle.M && ME.vehicle.M.jet); const W = WEAPONS[ME.weapon]; if (B.rel) B.rel.style.display = pilotH || !W || W.melee || ME.weapon === 'fist' || ME.vehicle ? 'none' : ''; /* 차: 가까이 있을 때만 */ if (B.car) B.car.style.display = inV || nearestVehicle(3.4) ? '' : 'none'; }
     if (B.hUp) { B.hUp.style.display = heli && ME.seat === 'd' && !(ME.vehicle.M && ME.vehicle.M.jet) ? '' : 'none'; B.hDn.style.display = B.hUp.style.display; }
     B.aim.classList.toggle('on', INP.aim); B.run.classList.toggle('on', INP.touchRun || !!INP.heliDown);
   },
@@ -474,7 +508,7 @@ function spawnOwned(g, nx, nz) {
   if (r) { const E = EDGES[r.e]; const a = NODES[E.a], b = NODES[E.b]; const dx = (b.x - a.x) / E.len, dz = (b.z - a.z) / E.len; x = a.x + dx * r.t + (-dz) * (E.w / 2 - 1.5); z = a.z + dz * r.t + dx * (E.w / 2 - 1.5); yaw = Math.atan2(dx, dz); }
   if (!v) { v = new Vehicle(g.id, g.model, g.color, x, z, yaw, { owner: ME.id }); v.dyn = true; }
   else { if (v.driver && v.driver !== ME.id) { toast('누군가 운전 중이다'); return; } v.spawn = { x, z, yaw }; v.reset(); v.color = g.color; }
-  v.ctrl = 'local'; v.mesh.visible = true;
+  v.ctrl = 'local'; v.mesh.visible = true; VC.restore(v, g);
   NET.send({ t: 'vspawn', id: v.id, model: g.model, color: g.color, x, z, yaw, owner: ME.id });
   UI.waypoint = { x, z, label: '📍 지도에 찍은 곳' };
 }

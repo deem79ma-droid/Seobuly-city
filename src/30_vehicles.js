@@ -1,4 +1,4 @@
-// @v 2026101503
+// @v 2026101809
 
 // ================= FX (particles, tracers, flashes) =================
 const FX = {
@@ -249,6 +249,7 @@ class Vehicle {
   }
   circles() { const f = this.kind === 'car' ? this.M.L / 2 - this.M.W / 2 : 0.55; const s = Math.sin(this.yaw), c = Math.cos(this.yaw); return [[this.x + s * f, this.z + c * f], [this.x - s * f, this.z - c * f]]; }
   drive(dt, inp) {
+    if (typeof VC !== 'undefined' && !this.dead) inp = VC.filter(this, inp, dt); // ⛽ 연료·엔진 상태
     if (this.kind === 'heli') { HELI.drive(this, dt, this.dead ? {} : inp); return; }
     const M = this.M; if (this.dead) { inp = { throttle: 0, steer: 0, brake: 1 }; }
     const inWater = this.waterT > 0.5; if (inWater && this.kind !== 'horse') inp = { throttle: 0, steer: 0, brake: 0 };
@@ -333,6 +334,7 @@ class Vehicle {
   }
   explode() {
     if (this.dead) return; this.dead = true; this.speed = 0; this.burnT = 0;
+    if (this.M.jet && this.ctrl === 'local' && typeof DEMO !== 'undefined') DEMO.jetCrash(this); // 💥 전투기 추락: 반경 180m 초토화
     FX.explosion(this.x, this.y, this.z, 1.3); sfx('explode', this.x, this.z);
     this.bodyMat && this.bodyMat.color.multiplyScalar(0.12); if (this.bodyMat) { this.bodyMat.metalness = 0.2; this.bodyMat.roughness = 0.9; this.bodyMat.clearcoat = 0; }
     this.vy = 6; this.y += 0.1;

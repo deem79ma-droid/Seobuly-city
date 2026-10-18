@@ -1,4 +1,4 @@
-// @v 2026101702
+// @v 2026101809
 
 // ================= 건물 실내 (모든 건물 입장 가능) =================
 // 실내는 맵 밖 먼 곳(건물 id마다 고정 좌표)에 들어갈 때만 만들고, 나오면 바로 정리(dispose)한다.
@@ -70,6 +70,7 @@ const INTERIOR = {
   canUse() { return !ME.dead && !ME.vehicle && !ME.jail && G.started; },
   enter(b, opts = {}) {
     if (!b || !this.canUse()) return;
+    if (b.ruin > G.t) { toast('🔥 건물이 파손됐다 — 복구 중 (곧 다시 열린다)'); return; }
     if (this.cur && this.cur.b === b) return;
     if (!opts.fromRoof && !JOBS.onEnter(b, opts)) return;
     if (this.cur) this.dispose();
