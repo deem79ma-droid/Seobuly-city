@@ -1,3 +1,4 @@
+// @v 2026101808
 
 // ================= ROUTING: 도로 그래프 최단경로 (A*) =================
 const ROUTE = {
@@ -76,8 +77,10 @@ const ROUTE = {
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 const TAXI = {
   cab: null, phase: null, dest: null, route: null, seg: 0, fast: false, traveled: 0, waitT: 0, stuckT: 0, revT: 0, stuckN: 0, hudT: 0, reT: 0, lastX: 0, lastZ: 0, pickup: null, leaveT: 0, honkT: 0,
-  BASE: 3000, PER_KM: 1200,
-  fareFor(m) { return Math.round((this.BASE + m / 1000 * this.PER_KM) / 100) * 100; },
+  BASE: 3000, PER_KM: 1200, party: 1, // party: 예약 인원 (1~4) — 일행은 같은 택시에 탈 수 있다
+  // 인원이 늘면 요금이 조금 오른다 (1명 추가마다 +15%) · 요금은 부른 사람이 낸다
+  partyMul() { return 1 + 0.15 * (this.party - 1); },
+  fareFor(m) { return Math.round((this.BASE + m / 1000 * this.PER_KM) * (this.cab ? this.partyMul() : 1) / 100) * 100; },
   makeCab(id, x, z, yaw, owner) {
     const v = new Vehicle(id, 'taxi', '#f0c020', x, z, yaw); v.taxiCab = true; v.taxiOwner = owner; v.driver = owner;
     v.npcDriver = new Character(randomOutfit(mulberry32(hashStr(id)), 'civ'), { shadow: false }); v.mesh.add(v.npcDriver.root); v.npcDriver.root.position.copy(v.seat); v.npcDriver.root.visible = true;
@@ -103,6 +106,7 @@ const TAXI = {
       return { ic: d.district ? '🚕' : d.ic, t: d.name, p: P ? fmtMoney(this.fareFor(P.len)) : '-', d: P ? `최단경로 ${km.toFixed(1)}km · 약 ${Math.max(1, Math.round(P.len / 13 / 60))}분${same ? ' · 현재 구역' : ''}` : '경로 없음', dis: !P, disMsg: '도로로 갈 수 없는 곳이다', fn: () => this.setDest(d) };
     });
     const extra = [];
+    extra.push({ ic: '👥', t: `인원 ${this.party}명 예약`, p: '', d: this.party > 1 ? `친구 ${this.party - 1}명이 같이 탈 수 있다 · 요금 +${Math.round((this.partyMul() - 1) * 100)}% (내가 낸다)` : '혼자 탄다 · 누르면 1→2→3→4명', stay: true, fn: () => { this.party = this.party % 4 + 1; toast(`🚕 ${this.party}명 예약 — ${this.party > 1 ? '일행은 택시 옆에서 E로 탈 수 있다' : '혼자 탑승'}`); setTimeout(() => this.openMenu(), 30); return true; } });
     if (this.cab) extra.push({ ic: '❌', t: '택시 취소', p: '', d: inCab ? '지금까지 요금만 내고 하차' : '호출 취소', fn: () => this.cancel() });
     UI.openMenu(this.cab ? '🚕 택시 — 목적지 변경' : '🚕 택시 호출', `기본요금 ${fmtMoney(this.BASE)} + 1km당 ${fmtMoney(this.PER_KM)} · AI 기사님이 <b>최단경로</b>로 운전합니다<br><small style="opacity:.75">${this.cab ? '' : '목적지를 고르면 가까운 택시가 데리러 온다 · 길가의 노란 택시에 다가가 E로 바로 잡아도 된다'}</small>`, [...extra, ...items]);
   },
@@ -114,6 +118,7 @@ const TAXI = {
   },
   // ---- 호출: 근처 도로에서 택시가 출발해 내 위치로 온다 ----
   call() {
+    if (this.party > 1) setTimeout(() => toast(`👥 ${this.party}명 예약 — 일행은 택시가 서면 옆에서 E로 탈 수 있다`, 3500), 600);
     const r = edgeNearPoint(ME.x, ME.z, 70, 160, e => !e.bridge) || edgeNearPoint(ME.x, ME.z, 25, 320);
     let x, z, yaw;
     if (r) { const E = EDGES[r.e]; const a = NODES[E.a], b = NODES[E.b]; const dir = Math.random() < 0.5 ? 1 : -1; const dx = (b.x - a.x) / E.len * dir, dz = (b.z - a.z) / E.len * dir; const lane = E.w / 4 + 0.2; const px = a.x + (b.x - a.x) / E.len * r.t, pz = a.z + (b.z - a.z) / E.len * r.t; x = px - dz * lane; z = pz + dx * lane; yaw = Math.atan2(dx, dz); }
@@ -177,11 +182,26 @@ const TAXI = {
     const v = this.cab; if (!v) return; if (ME.vehicle === v) { this._exiting = true; exitVehicle(true); this._exiting = false; }
     NET.send({ t: 'taxiRm', id: v.id }); this.removeCab(v); this.cab = null; this.phase = null; this.route = null; this.dest = null; this.hud(false);
   },
+  // ---- 동승: 부른 사람이 예약한 인원만큼 다른 플레이어가 같은 택시에 탈 수 있다 ----
+  partyNow() { return this.phase === 'leave' || this.phase === 'arrived' ? 0 : this.party; },
+  // 일행이 택시에 타기 (E)
+  joinGuest(v) {
+    if (ME.dead || ME.jail) return;
+    const n = v.taxiParty | 0; if (n < 2) { toast('🚕 다른 손님이 부른 택시다 — 부른 사람이 2명 이상으로 예약해야 같이 탈 수 있다'); return; }
+    if (!v.taxiBoarded) { toast('🚕 부른 사람이 먼저 타야 한다'); return; }
+    let used = 0; if (v.passenger && v.passenger !== v.taxiOwner) used++; if (v.rear) for (const k in v.rear) if (v.rear[k]) used++; // 일행(부른 사람 제외)
+    if (used >= n - 1) { toast(`🚕 예약 인원(${n}명)이 다 찼다`); return; }
+    const st = SEATS.find(s => s !== 'p' && !seatTaken(v, s)); if (!st) { toast('빈 자리가 없다'); return; }
+    seatSet(v, st, ME.id); ME.vehicle = v; ME.seat = st; ME.dance = -1; ME.sitBench = null; NET.send({ t: 'seat', v: v.id, s: st }); sfx('door'); CAM.yaw = v.yaw; CAM.lookT = 0;
+    const rp = G.players.get(v.taxiOwner); toast(`🚕 ${rp ? rp.name : '일행'}님의 택시에 동승했다 (${used + 2}/${n}명) · E: 내리기`, 3500);
+  },
   // ---- 네트워크: 상대가 부른 택시를 화면에 그대로 재현 ----
   onNet(m, f) {
     const s = m.s; if (!s || !f) return; let v = vehicles.get(s[0]);
     if (!v) v = this.makeCab(s[0], s[1], s[3], s[4], f);
     if (!v.taxiCab || v.taxiOwner !== f) return;
+    if (m.b !== undefined) v.taxiBoarded = !!m.b;
+    if (m.n !== undefined) { v.taxiParty = m.n | 0; if (!v.taxiParty && ME.vehicle === v && v.taxiOwner !== ME.id) { exitVehicle(true); toast('🚕 일행이 내려서 택시가 떠난다', 2500); } } // 0 = 손님이 내림 → 동승자도 하차
     v.ctrl = 'remote'; v.driver = f; v.applyState(s); v.mesh.visible = true;
   },
   onRemove(m, f) { const v = vehicles.get(m.id); if (v && v.taxiCab && v.taxiOwner === f) this.removeCab(v); },

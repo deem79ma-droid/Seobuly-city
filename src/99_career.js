@@ -1,4 +1,4 @@
-// @v 2026101501
+// @v 2026101802
 
 // ================= 💼 경력 · 취업 조건 · 갱단 회비 · 압류 =================
 // 돈은 밑바닥부터 꾸준히 일해야 겨우 모인다.
@@ -29,6 +29,33 @@ CAREER_PAYK.civil = 0.9; CAREER_PAYK.statoff = 0.95; CAREER_PAYK.minister = 1;
 const JOB_TIER = { paper: 0, farmer: 1, lumber: 1, delivery: 1, gangA: 1, gangB: 1, selfemp: 2, hunter: 2, realtor: 2, soldier: 2, civil: 2, statoff: 2, police: 3, doctor: 3, lawyer: 3, minister: 3 };
 const TIER_COOL = [60, 180, 360, 600], TIER_REVIEW = [0, 15, 40, 90], TIER_PASS = [1, 0.95, 0.85, 0.75], REAPPLY_LOCK = 300;
 const GANG_DUES = 30000, GANG_DUES_EVERY = 15 * 60;
+// ---- 직급 · 근무시간 ----
+const RANKS = [[0, '수습'], [20, '사원'], [50, '주임'], [100, '대리'], [180, '과장'], [300, '부장']], RANK_BONUS = [0, 3000, 8000, 20000, 50000, 120000];
+const OFFICE_JOBS = ['civil', 'statoff', 'realtor', 'selfemp', 'lawyer', 'minister'], SHIFT_JOBS = ['police', 'doctor', 'soldier'];
+const WORKX = {
+  hour() { return G.time % 24; }, weekend() { return ((G.day | 0) % 7) >= 5; },
+  // 지금 이 직업이 일하기 좋은 시간인가 → { m: 수입 배율, tag: 안내, tire: 스태미나 추가 소모 }
+  info(id) {
+    const h = this.hour(), off = OFFICE_JOBS.includes(id), shift = SHIFT_JOBS.includes(id), we = this.weekend();
+    if (id === 'none' || id === 'gangA' || id === 'gangB') return { m: 1, tag: '', tire: 0 };
+    if (off) {
+      if (we) return { m: 0.5, tag: '휴무일 근무 (수당 없음)', tire: 2 };
+      if (h >= 12 && h < 13) return { m: 0.6, tag: '점심시간 — 쉬어야 능률이 오른다', tire: 0 };
+      if (h >= 9 && h < 18) return { m: 1, tag: '정상 근무', tire: 0 };
+      if (h >= 18 && h < 22) return { m: 1.4, tag: '야근 수당 +40%', tire: 4 };
+      return { m: 0.5, tag: '업무 시간 외 — 사무실이 닫혔다', tire: 5 };
+    }
+    if (shift) {
+      if (h >= 22 || h < 6) return { m: 1.35, tag: '야간 근무 수당 +35%', tire: 3 };
+      if (we) return { m: 1.25, tag: '주말 근무 수당 +25%', tire: 1 };
+      return { m: 1, tag: '주간 근무', tire: 0 };
+    }
+    // 농사·벌목·배달·사냥 등 현장직은 해가 없으면 능률이 떨어진다
+    if (h >= 21 || h < 5) return { m: 0.75, tag: '어두워서 능률이 떨어진다', tire: 3 };
+    return { m: 1, tag: '', tire: 0 };
+  },
+  rank(id) { const e = CAREER.of(id); let r = 0; for (let i = 0; i < RANKS.length; i++) if (e >= RANKS[i][0]) r = i; return r; },
+};
 const CAREER = {
   exp: {}, lic: {}, duesT: 0, miss: 0, jt: 0, fail: {},
   load(sv) { const c = (sv && sv.career) || {}; this.jt = +c.jt || 0; this.fail = Object.assign({}, c.fail || {}); this.exp = Object.assign({}, c.exp || {}); this.lic = Object.assign({}, c.lic || {}); this.duesT = c.dt != null ? +c.dt : GANG_DUES_EVERY; this.miss = +c.miss || 0; for (const k in this.exp) this.exp[k] = Math.max(0, Math.floor(+this.exp[k] || 0)); },
@@ -36,10 +63,18 @@ const CAREER = {
   total() { let s = 0; for (const k in this.exp) s += this.exp[k]; return s; },
   of(id) { return this.exp[id] || 0; },
   // 일하고 받는 돈: 배율 × 경력 보너스, 그리고 경력 +1
-  adjust(id, n) { const k = (CAREER_PAYK[id] ?? 1) * (1 + Math.min(0.8, this.of(id) * 0.01)); this.exp[id] = this.of(id) + 1; return n * k; },
+  adjust(id, n) {
+    const r0 = WORKX.rank(id); const k = (CAREER_PAYK[id] ?? 1) * (1 + Math.min(0.8, this.of(id) * 0.01)); this.exp[id] = this.of(id) + 1;
+    const r1 = WORKX.rank(id); if (r1 > r0 && id !== 'none') { const b = RANK_BONUS[r1]; ME.money += b; setTimeout(() => { announce('🎖️ 승진', `${JOB_BY[id] ? JOB_BY[id].name : id} ${RANKS[r1][1]} 승진! 승진 축하금 ${fmtMoney(b)}`); sfx('levelup'); }, 600); REP.add(1, '승진'); }
+    const wx = WORKX.info(id); if (wx.tire) ME.stamina = Math.max(0, ME.stamina - wx.tire);
+    if (wx.tag && G.t > (this._wxT || 0) && wx.m !== 1) { this._wxT = G.t + 40; toast(`🕘 ${wx.tag}`, 2200); }
+    return n * k * wx.m;
+  },
+  rankName(id) { return RANKS[WORKX.rank(id)][1]; },
   // 이 직업을 가질 수 없는 이유 (되면 null)
   why(id) {
     const R = CAREER_REQ[id]; if (!R || ADMIN.on) return null;
+    if (REP.blocksJob(id)) return `🌟 평판이 나빠서 받아주지 않는다 (${REP.name()}) — 병원 자원봉사 등으로 회복`;
     if (R.credit && CREDIT.blocked()) return `⛔ 신용불량 — 빚 ${fmtMoney(ME.debt)}을 먼저 갚아야 한다`;
     if (R.tot && this.total() < R.tot) return `📋 경력 부족 — 전체 경력 ${this.total()}/${R.tot}회 (신문·택배·알바부터)`;
     if (R.own && this.of(R.own[0]) < R.own[1]) return `📋 ${JOB_BY[R.own[0]].name} 경력 ${this.of(R.own[0])}/${R.own[1]}회 필요`;
@@ -84,9 +119,9 @@ const CAREER = {
     announce('⚖️ 전재산 압류', `${why} · 남은 빚 ${fmtMoney(ME.debt)}`); sfx('error');
     NET.send({ t: 'chat', m: `⚖️ ${ME.name} — 전재산 압류`, sys: 1 }); saveGame();
   },
-  phoneItem() { return { ic: '📋', t: '내 경력', p: 0, d: `전체 ${this.total()}회${JOBS.id !== 'none' ? ` · ${JOBS.cur.name} ${this.of(JOBS.id)}회` : ''}`, fn: () => setTimeout(() => this.open(), 30) }; },
+  phoneItem() { return { ic: '📋', t: '내 경력', p: 0, d: `전체 ${this.total()}회${JOBS.id !== 'none' ? ` · ${JOBS.cur.name} ${this.rankName(JOBS.id)}` : ''}`, fn: () => setTimeout(() => this.open(), 30) }; },
   open() {
-    const L = JOB_LIST.filter(j => j.id !== 'none').map(j => ({ ic: j.icon, t: `${j.name} · 경력 ${this.of(j.id)}회`, p: '', d: `수입 +${Math.round(Math.min(0.8, this.of(j.id) * 0.01) * 100)}%${this.reqText(j.id)}`, dis: true, disMsg: this.why(j.id) || '취업 가능' }));
+    const L = JOB_LIST.filter(j => j.id !== 'none').map(j => ({ ic: j.icon, t: `${j.name} · 경력 ${this.of(j.id)}회`, p: '', d: `${this.rankName(j.id)} · 수입 +${Math.round(Math.min(0.8, this.of(j.id) * 0.01) * 100)}%${this.reqText(j.id)}`, dis: true, disMsg: this.why(j.id) || '취업 가능' }));
     UI.openMenu('📋 내 경력', `전체 경력 <b>${this.total()}회</b> · 빚 ${fmtMoney(ME.debt || 0)}${CREDIT.blocked() ? ' · <b style="color:#ff6a3a">신용불량</b>' : ''}${JOBS.isGang() ? ` · 다음 회비 ${Math.ceil(this.duesT / 60)}분 뒤` : ''}<br><small>일해서 돈을 받을 때마다 경력이 쌓인다 · 좋은 직업은 경력이 있어야 한다</small>`, L);
   },
 };

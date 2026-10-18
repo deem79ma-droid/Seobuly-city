@@ -1,4 +1,4 @@
-// @v 2026101604
+// @v 2026101807
 // ================= ADMIN MODE + HELP + SETTINGS =================
 // 관리자 비밀번호는 코드/저장소 어디에도 없다.
 // 빌드할 때 ADMIN_PW(시크릿)로부터 "공개키"만 계산해서 넣는다:
@@ -140,6 +140,7 @@ const ADMIN = {
       { ic: '⏰', t: '시간 설정', p: String(Math.floor(G.time)).padStart(2, '0') + '시', fn: () => { setTimeout(() => this.timeMenu(), 30); } },
       { ic: '🌦️', t: '날씨 설정', p: G.weather, fn: () => { setTimeout(() => this.weatherMenu(), 30); } },
       { ic: '🚗', t: '차량 소환', p: '', fn: () => { setTimeout(() => this.carMenu(), 30); } },
+      { ic: '🔫', t: '무기 지급', p: '', fn: () => { setTimeout(() => this.gunMenu(), 30); } },
       { ic: '📍', t: '텔레포트', p: '', fn: () => { setTimeout(() => this.tpMenu(), 30); } },
       { ic: '🔥', t: '갱단 습격 시작', p: '', fn: () => { this.remote('raid'); } },
       { ic: '👢', t: '상대 추방', p: '', d: '관리자는 추방·밴 불가', dis: !G.online, disMsg: '혼자 플레이 중', fn: () => { this.remote('kick'); } },
@@ -160,6 +161,12 @@ const ADMIN = {
       const v = new Vehicle(id, k, col, x, z, ME.yaw, { owner: ME.id }); v.dyn = true; v.ctrl = 'local'; v.mesh.visible = true;
       NET.send({ t: 'vspawn', id, model: k, color: col, x, z, yaw: ME.yaw, owner: ME.id }); toast('🚗 ' + VMODELS[k].name + ' 소환');
     } })));
+  },
+  gunMenu() {
+    const give = w => { const W = WEAPONS[w]; ME.weapons[w] = 1; if (!W.melee) { ME.mag[w] = W.mag; ME.ammo[w] = 999; } };
+    const L = WEAPON_ORDER.filter(w => w !== 'fist').map(w => ({ ic: WEAPONS[w].icon, t: WEAPONS[w].name, p: '', d: WEAPONS[w].melee ? '근접 무기' : '탄약 999발', fn: () => { give(w); selectWeapon(w); UI.buildHotbar(); UI.updateWeapon(); toast('🔫 ' + WEAPONS[w].name + ' 지급'); } }));
+    L.push({ ic: '🎒', t: '전부 지급', p: '', d: '모든 무기 + 탄약 999발 + 수류탄·시한폭탄·지뢰·구급상자', fn: () => { for (const w of WEAPON_ORDER) give(w); ME.inv.grenade = 20; ME.inv.tbomb = 10; ME.inv.mine = 10; ME.inv.medkit = (ME.inv.medkit | 0) + 5; UI.buildHotbar(); UI.updateWeapon(); UI.updateInv(); toast('🎒 전부 지급'); } });
+    UI.openMenu('🔫 무기 지급', '관리자 전용 · 내 손에 바로 들어온다', L);
   },
   tpMenu() {
     const items = DISTRICTS.map(d => ({ ic: '📍', t: `${d.id}구역 ${d.name}`, p: '', fn: () => { const n = ROUTE.nearestOnRoad(d.cx, d.cz); const E = EDGES[n.e]; this.tp(n.x + (E.axis === 'x' ? 0 : E.w / 2 + 2.5), n.z + (E.axis === 'x' ? E.w / 2 + 2.5 : 0)); } }));
