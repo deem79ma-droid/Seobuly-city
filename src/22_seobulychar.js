@@ -2652,6 +2652,10 @@ function scOptions(o, hq) {
     this._sc = null; this.P = this._origP; if (this._origP.hips.parent !== this.body) this.body.add(this._origP.hips);
     for (const k in this.weaponMeshes) { const m = this.weaponMeshes[k]; m.parent && m.parent.remove(m); } this.weaponMeshes = {}; const w = this.weapon; this.weapon = null; _wpn.call(this, w);
   };
+  CP.dispose = function () { // 캐릭터를 완전히 버릴 때(다른 플레이어가 나감 등) 이 캐릭터 전용 GPU 메모리 해제
+    this._scPend = null; SC_LOWSET.delete(this);
+    if (this._sc) { this.body.remove(this._sc.root); scFree(this._scOwn); this._sc = null; this._scOwn = []; }
+  };
   CP.setOutfit = function (o) {
     if (!this._origP) this._origP = this.P;
     if (!SC_ON || !o || o.mask) { this._scPend = null; this._scOff(); return _set.call(this, o); }

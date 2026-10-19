@@ -73,7 +73,7 @@ const PHOTO = {
     if (!el) {
       el = document.createElement('div'); el.id = 'photoUI';
       el.innerHTML = '<button type="button" data-a="shot">📸</button><button type="button" data-a="up">▲</button><button type="button" data-a="dn">▼</button><button type="button" data-a="in">＋</button><button type="button" data-a="out">－</button><button type="button" data-a="x">✕</button>';
-      const hold = (b, on) => { b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); on(true); }, { passive: false }); b.addEventListener('touchend', e => { e.preventDefault(); on(false); }, { passive: false }); b.addEventListener('mousedown', () => on(true)); b.addEventListener('mouseup', () => on(false)); };
+      const hold = (b, on) => { b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); on(true); }, { passive: false }); b.addEventListener('touchend', e => { e.preventDefault(); on(false); }, { passive: false }); b.addEventListener('touchcancel', () => on(false)); b.addEventListener('mousedown', () => on(true)); b.addEventListener('mouseup', () => on(false)); b.addEventListener('mouseleave', () => on(false)); };
       for (const b of el.querySelectorAll('button')) { const a = b.dataset.a; hold(b, d => { if (a === 'up') this.vy = d ? 1 : 0; else if (a === 'dn') this.vy = d ? -1 : 0; else if (a === 'in') this.zv = d ? -1 : 0; else if (a === 'out') this.zv = d ? 1 : 0; else if (d && a === 'shot') this.shot(); else if (d && a === 'x') this.exit(); }); }
       document.body.appendChild(el);
     }

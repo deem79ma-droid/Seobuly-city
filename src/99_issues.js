@@ -90,14 +90,14 @@ const LIFE = {
     }
   },
   // ----- 메뉴 -----
-  statusLine() { const d = this.d, i = d.ill; return `${i ? ILLS[i.k].ic + ' ' + ILLS[i.k].n : '💚 건강함'} · ${d.ins ? '🏥 건강보험 가입' : '건강보험 없음'} · 청구서 ${d.bills.length}건`; },
+  statusLine() { const d = this.d || this.fresh(), i = d.ill; return `${i ? ILLS[i.k].ic + ' ' + ILLS[i.k].n : '💚 건강함'} · ${d.ins ? '🏥 건강보험 가입' : '건강보험 없음'} · 청구서 ${d.bills.length}건`; },
   // 병원 메뉴에 들어가는 항목 (진료비는 보험 적용)
   hospitalItems() {
     const d = this.d; if (!d) return []; const i = d.ill, L = [];
     if (i) {
       const I = ILLS[i.k]; const sev = ['hang', 'cold', 'burn', 'flu', 'pneu'].indexOf(i.k) + 1;
       L.push({ ic: '🩺', t: `${I.n} 진료·치료`, p: this.fee(4000 + sev * 3000), d: `${d.ins ? '건강보험 본인부담 30%' : '보험 없음 — 전액 본인부담'} · 바로 낫는다`, fn: () => { this.cure('진료 후 치료'); ME.hp = 100; } });
-      if (i.k !== 'pneu') L.push({ ic: '💊', t: '약 처방', p: this.fee(2500), d: '약을 먹고 30초 뒤에 낫는다 (먹는 동안 증상은 계속)', fn: () => { d.ill.cureAt = d.ill.t + 30; toast('💊 약을 먹었다 — 30초 뒤에 나아질 것이다', 3000); } });
+      if (i.k !== 'pneu') L.push({ ic: '💊', t: '약 처방', p: this.fee(2500), d: '약을 먹고 30초 뒤에 낫는다 (먹는 동안 증상은 계속)', fn: () => { if (!d.ill) return; d.ill.cureAt = d.ill.t + 30; toast('💊 약을 먹었다 — 30초 뒤에 나아질 것이다', 3000); } });
     } else L.push({ ic: '🩺', t: '진료 (현재 질병 없음)', p: '', d: '아픈 곳이 없다', dis: true, disMsg: '진단 결과 건강하다' });
     L.push(d.ins ? { ic: '🏥', t: '건강보험 해지', p: '', d: '진료비가 전액 본인부담이 된다', fn: () => { d.ins = 0; toast('🏥 건강보험을 해지했다'); } }
       : { ic: '🏥', t: '건강보험 가입', p: '', d: `진료·입원비 본인부담 30% · 보험료 6분마다 ${fmtMoney(JOBS.cur.clean ? 1500 : 3000)} 자동이체 (직장가입은 절반)`, fn: () => { d.ins = 1; d.insT = 360; announce('🏥 건강보험 가입', '진료·입원비 본인부담 30%'); sfx('levelup'); } });
