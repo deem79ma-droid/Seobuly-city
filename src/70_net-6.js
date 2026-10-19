@@ -471,7 +471,8 @@ const NET = {
       case 'nameNo': if (!G.isHost && conn === this.hostConn) { this.kicked = true; this.recovering = false; announce('❌ 닉네임 사용 불가', m.r === 'bad' ? '"관리자"가 들어간 닉네임은 쓸 수 없어요' : '이 방에 같은 닉네임이 있어요 — 바꿔서 다시 들어와 주세요'); setTimeout(() => location.replace(inviteLink(G.room)), 2200); } break;
       case 'migrate': if (!G.isHost && conn === this.hostConn) { this.migrateUntil = performance.now() + 25000; this.migrateAid = m.aid; } break;
       case 'p': {
-        if (!f || f === ME.id) break; const rp = getRemote(f); const nbi = m.bi ?? -1; const jump = rp.first || nbi !== (rp.bi ?? -1) || Math.hypot(m.x - rp.x, m.z - rp.z) > 40; if (jump) { rp.first = false; rp.x = rp.tx = m.x; rp.y = rp.ty = m.y; rp.z = rp.tz = m.z; } rp.bi = nbi; // 건물 출입·순간이동은 미끄러지지 않고 바로 이동
+        if (!f || f === ME.id) break; if (!Number.isFinite(m.x) || !Number.isFinite(m.y) || !Number.isFinite(m.z)) break; if (!Number.isFinite(m.yaw)) m.yaw = 0; // 깨진/조작된 좌표(NaN)로 캐릭터가 사라지거나 화면이 깨지는 것 방지
+        const rp = getRemote(f); const nbi = m.bi ?? -1; const jump = rp.first || nbi !== (rp.bi ?? -1) || Math.hypot(m.x - rp.x, m.z - rp.z) > 40; if (jump) { rp.first = false; rp.x = rp.tx = m.x; rp.y = rp.ty = m.y; rp.z = rp.tz = m.z; } rp.bi = nbi; // 건물 출입·순간이동은 미끄러지지 않고 바로 이동
         if (rp.name !== m.n) rp.name = m.n;
         Object.assign(rp, { tx: m.x, ty: m.y, tz: m.z, tyaw: m.yaw, spd: m.spd, gr: m.gr, st: m.st, aim: m.aim, ap: m.ap, w: m.w, dance: m.dance, guard: m.guard, seat: m.seat, dead: !!m.dead, jail: !!m.j, wanted: m.wanted, jb: JOB_BY[m.jb] ? m.jb : 'none', cr: m.cr ? 1 : 0, inm: m.inm ? 1 : 0, hp: m.hp, grudge: m.g || {} });
         if (Array.isArray(m.hk)) rp.keys = m.hk.slice(0, 40).map(Number);
@@ -498,7 +499,7 @@ const NET = {
       case 'gift': { if (!f || !NET.rate('g' + f, 5, 60)) break; ME.money += 1000; sfx('cash'); const rp = G.players.get(f); toast(`${rp ? rp.name : '누군가'}님이 ₩1,000을 보냈다`); break; } // 플레이어끼리 송금 (금액 고정 · 분당 5번)
       case 'sms': if (m.to === ME.id) SMS.recv(m, f); break; // 💬 휴대폰 문자
       case 'chat': { if (!NET.rate((m.sys ? 's' : 'c') + (f || '?'), m.sys ? 10 : 6, 6)) break; if (m.sys) UI.chatLine(null, m.m); else { const rp = G.players.get(f); UI.chatLine(rp ? displayName(f, rp.name) : '?', m.m); if (rp) rp.char.say(m.m); } break; }
-      case 'shot': { const a = { x: m.a[0], y: m.a[1], z: m.a[2] }, b = { x: m.b[0], y: m.b[1], z: m.b[2] }; showShot(a, b, m.w, m.i); const rp = G.players.get(f); if (rp) { rp.act = 'shoot'; rp.actT = 0; } break; }
+      case 'shot': { if (!Array.isArray(m.a) || !Array.isArray(m.b) || !Number.isFinite(m.a[0] + m.a[1] + m.a[2] + m.b[0] + m.b[1] + m.b[2])) break; const a = { x: m.a[0], y: m.a[1], z: m.a[2] }, b = { x: m.b[0], y: m.b[1], z: m.b[2] }; showShot(a, b, m.w, m.i); const rp = G.players.get(f); if (rp) { rp.act = 'shoot'; rp.actT = 0; } break; }
       case 'act': { const rp = G.players.get(f); if (rp) { rp.act = m.a; rp.actT = 0; if (PUNCH_MOVES[m.a] && sameSpace(rp)) sfx('whoosh', rp.x, rp.z, 0.7); } break; }
       case 'punchFx': { const rp = G.players.get(f); if (rp && !sameSpace(rp)) break; sfx(m.h ? 'punchH' : 'punch', m.x, m.z); FX.impact({ x: m.x, y: m.y, z: m.z }, 'dust'); FX.impact({ x: m.x, y: m.y, z: m.z }, 'spark'); FX.emoji(m.h ? '💥' : '✦', m.x, m.y + 0.15, m.z, m.h ? 0.45 : 0.3); if (Math.hypot(ME.x - m.x, ME.z - m.z) < 3) CAM.shake = Math.min(0.6, CAM.shake + (m.h ? 0.22 : 0.1)); break; }
       case 'dmg': { // 맞은 사람만 피해를 적용(권한자) → 공격자에게 결과 통보
@@ -514,8 +515,8 @@ const NET = {
       case 'pdmg': if (G.isHost) pedDamage(PEDS[m.id], m.amt, m.f, { kind: m.k }); break;
       case 'admg': if (G.isHost) animalDamage(ANIMALS[m.id], m.amt, m.f); break;
       case 'stun': case 'wanted': case 'robRes': case 'pedTip': case 'grudge': case 'kill': case 'meat': case 'petDead': case 'adopted': case 'bounty': if (m.to === ME.id) handlePersonal(m); break;
-      case 'plotFail': if (m.to === ME.id) { ME.money += m.amt; toast('❌ ' + m.msg + ' (환불)'); } break;
-      case 'income': if (m.to === ME.id) { const r = ECON.net(m.amt * ECON.rentMul(), 'rent'); ME.money += r.net; sfx('cash'); toast(`💰 임대 수익 ${fmtMoney(r.net)} 수령${r.tax ? ` (세금 -${fmtMoney(r.tax)})` : ''}`); } break;
+      case 'plotFail': if (m.to === ME.id) { ME.money += Math.max(0, Math.floor(+m.amt || 0)); toast('❌ ' + m.msg + ' (환불)'); } break;
+      case 'income': if (m.to === ME.id) { const r = ECON.net(Math.max(0, +m.amt || 0) * ECON.rentMul(), 'rent'); ME.money += r.net; sfx('cash'); toast(`💰 임대 수익 ${fmtMoney(r.net)} 수령${r.tax ? ` (세금 -${fmtMoney(r.tax)})` : ''}`); } break;
       case 'nade': if (m.o && typeof m.o.x === 'number' && isFinite(m.o.x + m.o.y + m.o.z)) { const o = m.o; GRENADE.spawn({ id: String(o.id || '').slice(0, 40) || undefined, k: ['g', 'tb', 'mine'].includes(o.k) ? o.k : 'g', x: +o.x, y: +o.y, z: +o.z, vx: clamp(+o.vx || 0, -60, 60), vy: clamp(+o.vy || 0, -60, 60), vz: clamp(+o.vz || 0, -60, 60), by: f }); } break;
       case 'missile': if (m.o && isFinite(+m.o.x + +m.o.y + +m.o.z)) { const o = m.o; MISSILE.spawn({ id: String(o.id || '').slice(0, 40) || (f + '_m' + Math.random()), x: +o.x, y: +o.y, z: +o.z, vx: clamp(+o.vx || 0, -400, 400), vy: clamp(+o.vy || 0, -400, 400), vz: clamp(+o.vz || 0, -400, 400), tg: o.tg ? String(o.tg).slice(0, 40) : null, by: f }); } break;
       case 'mineBoom': if (!G.isHost && f === G.hostId) GRENADE.remoteBoom(String(m.id)); break;
@@ -535,7 +536,7 @@ const NET = {
       case 'tree': { const t = TREES[m.i]; if (t && t.alive) fellTree(t, m.y); if (G.isHost && t) t.cutAt = G.t; break; }
       case 'treeGrow': { const t = TREES[m.i]; if (t && !t.alive) setTreeVisible(t, true); break; }
       case 'pick': { if (!G.isHost) break; const p = PICKUPS.get(m.id); if (!p) break; removePickup(m.id); this.send({ t: 'pickRm', id: m.id, by: f, a: p.amount, l: p.loot || undefined }); break; }
-      case 'pickRm': { removePickup(m.id); if (m.by === ME.id) { const l = LOOT.clean(m.l); if (l) LOOT.apply(l); else { ME.money += m.a; sfx('cash'); toast(`💵 +${fmtMoney(m.a)}`); } } break; }
+      case 'pickRm': { removePickup(m.id); if (m.by === ME.id) { const l = LOOT.clean(m.l); if (l) LOOT.apply(l); else { const a = Math.max(0, Math.floor(+m.a || 0)); ME.money += a; sfx('cash'); toast(`💵 +${fmtMoney(a)}`); } } break; }
       case 'dropLoot': { if (!G.isHost) break; const pl = G.players.get(f); const l = LOOT.clean(m.l); if (!pl || !l || G.t < (LOOT.lastBy[f] || 0)) break; LOOT.lastBy[f] = G.t + 8; spawnPickup(+m.x || pl.x, +m.z || pl.z, 0, null, l); break; }
       case 'pickAdd': if (!G.isHost && !PICKUPS.has(m.id)) spawnPickup(m.x, m.z, m.a, m.id, LOOT.clean(m.l)); break;
       case 'buyLand': case 'build': case 'collect': if (G.isHost) { const rp = G.players.get(f); hostPlotRequest(m, f, rp ? rp.name : '?'); } break;
