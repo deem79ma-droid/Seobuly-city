@@ -48,7 +48,7 @@ const CSN = {
     $('#menu').classList.add('hidden'); UI.menuOpen = true; UI._onClose = () => this.close(true); if (document.pointerLockElement) document.exitPointerLock();
     this.refresh(); build.call(this, this.body);
   },
-  close(silent) { if (this.game && this.game.raf) cancelAnimationFrame(this.game.raf); for (const t of this.timers) clearTimeout(t), clearInterval(t); this.timers = []; this.busy = false; this.game = null; if (this.ov) { this.ov.remove(); this.ov = null; } saveGame(); },
+  close(silent) { if (this.pend) { const f = this.pend; this.pend = null; try { f(); } catch (e) { } } if (this.game && this.game.raf) cancelAnimationFrame(this.game.raf); for (const t of this.timers) clearTimeout(t), clearInterval(t); this.timers = []; this.busy = false; this.game = null; if (this.ov) { this.ov.remove(); this.ov = null; } saveGame(); },
   later(fn, ms) { const t = setTimeout(fn, ms); this.timers.push(t); return t; },
   refresh() { const t = document.getElementById('csnTk'); if (t) t.innerHTML = `토큰 <span style="color:#fff">${this.tokens.toLocaleString()}</span> <small style="opacity:.8">(₩${(this.tokens * TOKEN_WON).toLocaleString()})</small> · 현금 ${fmtMoney(Math.max(0, ME.money))}`; },
   take(n) { if (n > this.tokens) return false; this.tokens -= n; this.refresh(); return true; },
@@ -122,10 +122,11 @@ const CSN = {
           const rel = idx * seg - (1 - e) * K; const br = wr + rel; const rad = u < 0.72 ? 140 : 140 - (u - 0.72) / 0.28 * 28 + (u > 0.9 ? Math.sin((u - 0.9) * 60) * (1 - u) * 14 : 0);
           draw(wr, br, rad, true);
           if (u < 1) { R.raf = requestAnimationFrame(tick); return; }
-          R.ang = wr % TAU; R.spinning = false; this.busy = false; const w = payout(n); this.give(w); R.hist.push(n); histR();
+          this.pend = null; R.ang = wr % TAU; R.spinning = false; this.busy = false; const w = payout(n); this.give(w); R.hist.push(n); histR();
           const net = w - t; $('#rwM').innerHTML = `<span style="font-size:26px;color:#fff;background:${rouCol(n)};border:2px solid #ffd34a;border-radius:50%;padding:2px 12px;margin-right:8px">${n}</span>${w ? `<span style="color:#7dff9a">+${w}토큰 (순이익 ${net >= 0 ? '+' : ''}${net})</span>` : '<span style="color:#ff9a9a">꽝</span>'}`;
           if (w >= t * 5) announce('룰렛 대박!', `+${w}토큰`); if (w) sfx('cash'); else sfx('error'); R.bets = {}; R.stack = []; R.keepMsg = true; renderBets(); saveGame();
         };
+        this.pend = () => { R.spinning = false; const w = payout(n); if (w) { this.give(w); toast(`룰렛 결과 ${n} — +${w}토큰 (자리를 떠도 정산됨)`); } }; // 도는 중에 나가도 건 토큰이 사라지지 않게 결과를 바로 정산
         R.raf = requestAnimationFrame(tick);
       };
       renderBets();
@@ -177,12 +178,18 @@ const CSN = {
           if (!this.ov) return; const now = performance.now() - t0; let done = 0;
           for (let i = 0; i < 3; i++) { const u = Math.min(1, now / dur[i]); S.pos[i] = from[i] + (end[i] - from[i]) * ease(u); if (u >= 1) { done++; if (!S['s' + i]) { S['s' + i] = 1; sfx('coin'); } } }
           if (done < 3) { requestAnimationFrame(sp); return; }
+          this.pend = null;
           for (let i = 0; i < 3; i++) { S['s' + i] = 0; S.pos[i] = end[i] % L; }
           S.spinning = false; this.busy = false; $('#slGo').disabled = false; const c = center(); let m = 0, name = '';
           if (c[0] === c[1] && c[1] === c[2]) { m = SLOT_PAY[c[0]]; name = c[0] === '7' ? '777 잭팟!' : `${{ BAR: 'BAR', DIA: '다이아', BELL: '종', CHERRY: '체리', LEMON: '레몬' }[c[0]]} 3개!`; }
           else if (c[0] === 'CHERRY' && c[1] === 'CHERRY') { m = 3; name = '체리 2개'; } else if (c[0] === 'CHERRY') { m = 1.5; name = '체리'; }
           const w = Math.floor(S.bet * m); if (w > 0) { this.give(w); winLine = true; sfx('cash'); $('#slM').innerHTML = `<span style="color:#ffe680">${name}</span> <span style="color:#7dff9a">+${w}토큰</span>`; if (m >= 25) announce(name, `+${w}토큰`); } else { sfx('error'); $('#slM').textContent = '꽝…'; }
           saveGame();
+        };
+        this.pend = () => { // 릴이 도는 중에 나가면 그 자리에서 결과 정산 (건 토큰 증발 방지)
+          S.spinning = false; const c = [0, 1, 2].map(i => S.strip[((end[i] % L) + L) % L]);
+          const m = c[0] === c[1] && c[1] === c[2] ? SLOT_PAY[c[0]] : c[0] === 'CHERRY' && c[1] === 'CHERRY' ? 3 : c[0] === 'CHERRY' ? 1.5 : 0;
+          const w = Math.floor(S.bet * m); if (w > 0) { this.give(w); toast(`슬롯 결과 +${w}토큰 (자리를 떠도 정산됨)`); }
         };
         requestAnimationFrame(sp);
       };

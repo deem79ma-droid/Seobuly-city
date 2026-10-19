@@ -16,6 +16,7 @@
 //   · 비밀번호 확인·토큰 비교는 시간차가 없는 비교 · 8번 틀리면 10분 잠금
 //   · 계정 저장: 돈이 비정상적으로 빨리 늘면 잘라낸다 (콘솔 조작 방지 · 시간당 한도)
 const MAX_PLAYERS = 20;
+const PUB_RE = /^PUB\d{2}$/; // 로비에 보이는 공개방 (클라이언트 PUBLIC_ROOMS = PUB01~PUB20)
 const ORIGINS = ['https://deem79ma-droid.github.io'];
 const okOrigin = (o, env) => !o || ORIGINS.includes(o) || String(env.EXTRA_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean).includes(o) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
 const BASE_H = { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'", 'X-Frame-Options': 'DENY' };
@@ -104,7 +105,7 @@ export class GameRoom {
     }
     // ---- 로비(공개방 인원표) 전용 ----
     if (url.pathname === '/set') { const c = (await this.ctx.storage.get('counts')) || {}; const r = url.searchParams.get('room'); const n = +url.searchParams.get('n') || 0; if (r) { if (n > 0) c[r] = n; else delete c[r]; await this.ctx.storage.put('counts', c); } return json({ ok: true }); }
-    if (url.pathname === '/rooms') return json((await this.ctx.storage.get('counts')) || {});
+    if (url.pathname === '/rooms') { const c = (await this.ctx.storage.get('counts')) || {}; const o = {}; for (const k in c) if (PUB_RE.test(k)) o[k] = c[k]; return json(o); } // 공개방 인원만 (비공개방 코드는 절대 내보내지 않는다)
     // ---- 랭킹 (DO 하나: 계정이 저장될 때마다 돈·업적 수를 올린다) ----
     if (url.pathname === '/rankset') {
       let b = {}; try { b = await req.json(); } catch (e) { }
@@ -230,7 +231,7 @@ export class GameRoom {
     this.report(peers.size);
   }
   report(n) {
-    if (!this.room) return;
+    if (!this.room || !PUB_RE.test(this.room)) return; // 비공개방은 로비 인원표에 올리지 않는다 (/rooms로 방 코드가 새어 나가 아무나 들어오던 문제)
     const lob = this.env.GAME_ROOMS.get(this.env.GAME_ROOMS.idFromName('__lobby__'));
     this.ctx.waitUntil(lob.fetch(new Request('https://lobby/set?room=' + encodeURIComponent(this.room) + '&n=' + n)).catch(() => { }));
   }
