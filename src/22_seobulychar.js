@@ -765,15 +765,15 @@
 
   const CHILD_BLOCK = ['crop', 'tank', 'hotpants', 'mini', 'leggings', 'none'];
   const DEFAULT_COLORS = {
-    male: { skin: '#d8a688', brow: '#15110f', browBase: '#9a7564', hair: '#1d1612', iris: '#4a3222', lip: '#b98276', top: '#3d6fa8', bottom: '#2c3a52', shoe: '#e8e8e8', sole: '#f6f6f6', under: '#2f3846', underBand: '#d6dbe2', eyeshadow: '#8a5e52' },
-    female: { skin: '#efcfba', hair: '#2e211b', iris: '#3d2a1f', lip: '#cf7f7f', brow: '#5a4136', browBase: '#c9a592', top: '#e6dcd2', bottom: '#3b4f74', shoe: '#f2f2f2', sole: '#ffffff', under: '#ebcdd0', underBand: '#d7a9b0', eyeshadow: '#a26b62' },
+    male: { skin: '#d8a688', brow: '#15110f', browBase: '#9a7564', hair: '#1d1612', iris: '#4a3222', lip: '#ab7a6e', top: '#3d6fa8', bottom: '#2c3a52', shoe: '#e8e8e8', sole: '#f6f6f6', under: '#2f3846', underBand: '#d6dbe2', eyeshadow: '#8a5e52' },
+    female: { skin: '#efcfba', hair: '#2e211b', iris: '#3d2a1f', lip: '#c97d7b', brow: '#5a4136', browBase: '#c9a592', top: '#e6dcd2', bottom: '#3b4f74', shoe: '#f2f2f2', sole: '#ffffff', under: '#ebcdd0', underBand: '#d7a9b0', eyeshadow: '#a26b62' },
   };
 
   /* ---------------- 머리(얼굴) 조형 ---------------- */
   // 단위구 방향 (u=좌우, v=위아래, w=앞뒤) → 머리 표면. 코·입술·눈두덩까지 하나의 피부면으로 조각.
   const FACE = {
-    male: { noseW: 1.0, noseH: 0.2, tipV: -0.34, ml: -0.6, lipW: 0.33, ulT: 0.062, llT: 0.09, ulH: 0.03, llH: 0.046, crease: 0.02, lidFold: 0.012, blush: 0.12, stub: 0.24, eyeU: 0.392, eyeV: -0.01, er: 0.0128, tilt: 0.06, cheekFat: 0.004, smile: 0.022, apple: 0.012, aegyo: 0.014, temple: 0.08, socket: 0.08, socketW: 0.2, socket2: 0.055, muzzle: 0.016 },
-    female: { noseW: 0.7, noseH: 0.165, tipV: -0.33, ml: -0.6, lipW: 0.34, ulT: 0.064, llT: 0.095, ulH: 0.034, llH: 0.048, crease: 0.016, lidFold: 0.01, blush: 0.6, stub: 0, eyeU: 0.385, eyeV: -0.01, er: 0.0132, tilt: 0.07, cheekFat: 0.026, smile: 0.028, apple: 0.022, aegyo: 0.02, temple: 0.1, socket: 0.08, socketW: 0.2, socket2: 0.06, muzzle: 0.012 },
+    male: { noseW: 0.86, noseH: 0.19, tipV: -0.34, ml: -0.6, lipW: 0.29, ulT: 0.058, llT: 0.084, ulH: 0.023, llH: 0.036, crease: 0.02, lidFold: 0.012, blush: 0.12, stub: 0.16, eyeU: 0.378, eyeV: -0.01, er: 0.0142, tilt: 0.06, cheekFat: 0.004, smile: 0.022, apple: 0.012, aegyo: 0.014, temple: 0.08, socket: 0.08, socketW: 0.2, socket2: 0.055, muzzle: 0.016 },
+    female: { noseW: 0.64, noseH: 0.15, tipV: -0.33, ml: -0.6, lipW: 0.31, ulT: 0.062, llT: 0.09, ulH: 0.03, llH: 0.042, crease: 0.016, lidFold: 0.01, blush: 0.6, stub: 0, eyeU: 0.372, eyeV: -0.01, er: 0.0152, tilt: 0.07, cheekFat: 0.016, smile: 0.028, apple: 0.022, aegyo: 0.02, temple: 0.1, socket: 0.08, socketW: 0.2, socket2: 0.06, muzzle: 0.012 },
   };
   const ANIME = {
     male: { noseW: 0.5, noseH: 0.035, tipV: -0.36, ml: -0.56, lipW: 0.17, ulT: 0.03, llT: 0.04, ulH: 0.004, llH: 0.008, crease: 0.014, lidFold: 0.0, blush: 0.3, stub: 0, eyeU: 0.42, eyeV: -0.09, er: 0.0192, tilt: 0.05, cheekFat: 0.018, smile: 0.012 },
@@ -1009,7 +1009,8 @@
 
   // 얼굴 정점 색: 가중치 → sRGB
   function faceColor(colors) {
-    const S = hex3(colors.skin), L = hex3(colors.lip);
+    const S = hex3(colors.skin), L0 = hex3(colors.lip);
+    const L = [L0[0] * 0.72 + S[0] * 0.25, L0[1] * 0.72 + S[1] * 0.2, L0[2] * 0.72 + S[2] * 0.2]; // 입술을 피부톤에 살짝 섞어 자연스럽게 (진분홍 입술 방지)
     const BL = [S[0] * 0.98, S[1] * 0.74, S[2] * 0.72];
     const SH = [S[0] * 0.9, S[1] * 0.8, S[2] * 0.78];
     const ST = [S[0] * 0.74, S[1] * 0.72, S[2] * 0.76];
@@ -1252,8 +1253,8 @@
     const H = Object.assign({}, B.head);
     { const sh = FCfg.shape; if (sh.jaw) H.jaw += sh.jaw; if (sh.jawW) H.jawW += sh.jawW; if (sh.chin) H.chin += sh.chin; if (sh.rx) H.rx *= sh.rx; if (sh.ry) H.ry *= sh.ry; }
     H.lower = anime ? 0.84 : 0.93;
-    if (!anime && !female) { H.lower = 1.05; H.chinW = 0.1; H.chinFlat = 0.05; H.jaw = 0.16; H.jawW = 0.1; H.tuck = 0.3; }
-    if (!anime && female) { H.lower = 1.06; H.jaw = 0.25; H.chinW = 0.2; H.chinFlat = 0.06; H.chin = 0.08; H.tuck = 0.27; }
+    if (!anime && !female) { H.lower = 1.05; H.chinW = 0.1; H.chinFlat = 0.05; H.jaw = 0.25; H.jawW = 0.05; H.tuck = 0.3; H.rx *= 0.94; H.cheek *= 0.55; H.brow *= 0.75; } // 미남형: 턱선을 조금 더 갸름하게
+    if (!anime && female) { H.lower = 1.04; H.jaw = 0.33; H.chinW = 0.18; H.chinFlat = 0.06; H.chin = 0.08; H.tuck = 0.27; H.rx *= 0.935; H.cheek *= 0.55; } // 미녀형: 갸름한 V라인
     if (anime) { H.jaw += 0.08; H.chin = female ? 0.03 : 0.05; H.cheek *= 0.6; H.brow *= 0.4; head.s = 1.1; }
     if (child) { H.lower = 0.9; H.jaw = 0.3; H.jawW = 0.04; H.chin = 0.03; H.chinW = 0.3; H.tuck = 0.14; H.brow = 0.004; H.cheek = 0.045; H.ry *= 0.96; H.rx *= 1.03; }
     if (senior) { H.tuck = (H.tuck || 0) * 0.45; H.jaw -= 0.04; H.jawW += 0.04; H.brow *= 1.2; H.cheek *= 0.7; }
