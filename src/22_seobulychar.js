@@ -1,5 +1,4 @@
-// @v 2026101901
-// 서불리 시티 실사 캐릭터 (남/여 · 성인/어린이/노인 · 옷 70여 종) — 이 파일 하나만 src 폴더에 넣으면 됨
+// @v 2026101902
 /* =====================================================================
    서불리 시티 3D 기본 캐릭터 (남/여) — 절차형 모델 v2.0
    - 외부 모델 파일 없이 코드로 생성 (저작권 걱정 X)
@@ -2584,6 +2583,21 @@ function scOptions(o, hq) {
     }
     const P = this.P; P.hips.position.y += this._scHipOff;
     if (this._scAge === 'senior') { P.spine.rotation.x += 0.1; P.neck.rotation.x = 0.14; P.head.rotation.x -= 0.16; }
+    // 걷기 자세 바로잡기: 원래 코드는 같은 쪽 팔·다리가 같이 나가고, 뒤로 가는 다리의 무릎이 굽어서 뒷걸음처럼 보였다
+    const st = s.state || 'normal', act = s.action && s.actionT < 1, spd = s.speed || 0;
+    if (st === 'normal' && spd > 0.15 && s.grounded !== false && !act && !s.work) {
+      let t = P.knL.rotation.x; P.knL.rotation.x = P.knR.rotation.x; P.knR.rotation.x = t;   // 앞으로 나가는 다리 무릎이 굽게
+      const freeArms = !s.aiming && !s.guard && (!this.weapon || this.weapon === 'fist');
+      if (freeArms) { t = P.shL.rotation.x; P.shL.rotation.x = P.shR.rotation.x; P.shR.rotation.x = t; } // 팔은 반대쪽 다리와 같이
+    }
+    // 발 땅에 붙이기: 더 낮은 발바닥이 정확히 땅(y=0)에 오도록 몸 높이 보정 (서 있기·걷기·뛰기·춤·작업)
+    if ((st === 'normal' || st === 'dance') && s.grounded !== false && Math.abs(this.body.rotation.x) < 0.3 && !(act && s.action === 'pet')) {
+      const v = this._scV || (this._scV = new THREE.Vector3()), bs = this._sc.bones.body.scale.x * (this._sc.bones.body.parent ? this._sc.bones.body.parent.scale.x : 1);
+      this.root.updateMatrixWorld(true); let lo = Infinity;
+      for (const ft of [this._sc.bones.footL, this._sc.bones.footR]) { ft.getWorldPosition(v); this.root.worldToLocal(v); if (v.y < lo) lo = v.y; }
+      const sole = 0.078 * bs; // 발목 → 신발 바닥
+      if (isFinite(lo)) { const d = sole - lo; this._scLift = (this._scLift || 0) + (d - (this._scLift || 0)) * 0.5; P.hips.position.y += d / bs; }
+    }
     if (this.detail !== false) this._sc.blink(dt);
   };
 }
