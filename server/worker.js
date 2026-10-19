@@ -17,8 +17,9 @@
 //   · 계정 저장: 돈이 비정상적으로 빨리 늘면 잘라낸다 (콘솔 조작 방지 · 시간당 한도)
 const MAX_PLAYERS = 20;
 const PUB_RE = /^PUB\d{2}$/; // 로비에 보이는 공개방 (클라이언트 PUBLIC_ROOMS = PUB01~PUB20)
-const ORIGINS = ['https://deem79ma-droid.github.io'];
-const okOrigin = (o, env) => !o || ORIGINS.includes(o) || String(env.EXTRA_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean).includes(o) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
+const ORIGINS = ['https://seobuly-city.pages.dev']; // 게임 사이트 (Cloudflare Pages). 주소가 다르면 배포 때 EXTRA_ORIGINS로 자동 추가된다
+const PREVIEW_RE = /^https:\/\/[0-9a-f]{8}\.seobuly-city\.pages\.dev$/; // Pages 배포별 미리보기 주소
+const okOrigin = (o, env) => !o || ORIGINS.includes(o) || PREVIEW_RE.test(o) || String(env.EXTRA_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean).includes(o) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
 const BASE_H = { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'", 'X-Frame-Options': 'DENY' };
 const corsH = o => Object.assign({}, BASE_H, o ? { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600', 'Vary': 'Origin' } : {});
 const json = (o, s = 200, origin) => new Response(JSON.stringify(o), { status: s, headers: corsH(origin) });

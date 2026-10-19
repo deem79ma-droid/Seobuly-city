@@ -1,49 +1,77 @@
-name: Deploy to GitHub Pages
+name: Deploy to Cloudflare Pages
 on:
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
-  group: pages
+  group: deploy
   cancel-in-progress: true
+env:
+  PAGES_PROJECT: seobuly-city
 jobs:
   deploy:
     env:
       CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       # 보안: 액션은 태그 대신 커밋 지문(SHA)으로 고정 — 남이 태그를 바꿔치기해도 우리 배포엔 영향 없음
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      # 게임 서버 (Cloudflare Workers + Durable Objects) — Secret CLOUDFLARE_API_TOKEN 이 있을 때만 배포
+      - name: Cloudflare 시크릿 확인
+        if: ${{ env.CF_TOKEN == '' }}
+        run: echo "::error::CLOUDFLARE_API_TOKEN 시크릿이 없어 배포할 수 없습니다" && exit 1
+      # 사이트(Cloudflare Pages) 프로젝트 준비 — 없으면 만들고, 실제 주소(xxx.pages.dev)를 알아낸다
+      - name: Pages 프로젝트 준비
+        id: pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
+          get() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/$PAGES_PROJECT"; }
+          r=$(get)
+          if [ "$(echo "$r" | jq -r .success)" != "true" ]; then
+            echo "Pages 프로젝트가 없어서 새로 만듭니다"
+            c=$(curl -sS -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+              -d "{\"name\":\"$PAGES_PROJECT\",\"production_branch\":\"main\"}" "$api")
+            if [ "$(echo "$c" | jq -r .success)" != "true" ]; then
+              echo "::error::Pages 프로젝트를 만들 수 없습니다 (토큰에 'Account > Cloudflare Pages > Edit' 권한이 필요할 수 있음): $(echo "$c" | jq -c .errors)"
+              exit 1
+            fi
+            r=$(get)
+          fi
+          sub=$(echo "$r" | jq -r .result.subdomain)
+          [ -n "$sub" ] && [ "$sub" != "null" ] || { echo "::error::Pages 주소를 알 수 없음: $(echo "$r" | jq -c .errors)"; exit 1; }
+          echo "Pages 주소: https://$sub/"
+          echo "site=https://$sub" >> "$GITHUB_OUTPUT"
+      # 게임 서버 (Cloudflare Workers + Durable Objects) — 사이트 주소를 허용 목록(EXTRA_ORIGINS)에 넣어 배포
       - name: 게임 서버 배포 (Cloudflare)
         id: cf
-        if: ${{ env.CF_TOKEN != '' }}
         continue-on-error: true
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: server
-          command: deploy
+          command: deploy --var EXTRA_ORIGINS:${{ steps.pages.outputs.site }}
       - name: Build (관리자 비밀번호는 저장소 Secret ADMIN_PW 에서만 읽음)
         env:
           ADMIN_PW: ${{ secrets.ADMIN_PW }}
           OUT_DIR: dist
+          SITE_URL: ${{ steps.pages.outputs.site }}
           SERVER_URL: ${{ steps.cf.outputs.deployment-url || vars.SERVER_URL }}
         run: python3 build.py
-      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+      # 사이트 배포 (Cloudflare Pages) — 저장소는 비공개여도 게임 주소는 공개
+      - name: 사이트 배포 (Cloudflare Pages)
+        id: site
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
         with:
-          path: dist
-      - id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }} --branch=main --commit-dirty=true
+      - name: 주소
+        run: echo "게임 주소 ${{ steps.pages.outputs.site }}/ (이번 배포 ${{ steps.site.outputs.deployment-url }})"

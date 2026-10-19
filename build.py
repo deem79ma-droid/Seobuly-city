@@ -101,6 +101,10 @@ out_dir = os.environ.get('OUT_DIR', root)
 os.makedirs(out_dir, exist_ok=True)
 open(os.path.join(out_dir, 'game.mjs'), 'w', encoding='utf-8').write(js)
 tpl = open(os.path.join(src, 'template.html'), encoding='utf-8').read()
+# ---- 사이트 주소 (canonical · og:url · og:image · sitemap). GitHub Actions가 Cloudflare Pages 주소를 넣어준다 ----
+site = (os.environ.get('SITE_URL', '').strip() or 'https://seobuly-city.pages.dev').rstrip('/')
+if not site.startswith('http'): site = 'https://' + site
+tpl = tpl.replace('__SITE_URL__', site.replace('"', ''))
 # ---- 이모티콘 전부 지우기 (저퀄리티 느낌 → 글씨·직접 그린 아이콘으로) ----
 # ★☆ 같은 기호는 남긴다 (수배 별 등). 이모티콘 뒤에 붙은 공백 하나도 같이 지운다.
 _KEEP = set('★☆✓✔✕✖✦▲▼◀▶●○◆◇■□')
@@ -187,9 +191,14 @@ out = out.replace('<meta http-equiv="Content-Security-Policy" content="__CSP__">
 open(os.path.join(out_dir, 'index.html'), 'w', encoding='utf-8').write(out)
 # ---- 검색엔진/공유용 정적 파일 (og.png, robots.txt, sitemap.xml) → 배포 폴더로 복사 ----
 import shutil
-for f in ('og.png', 'robots.txt', 'sitemap.xml'):
+for f in ('og.png', 'robots.txt', 'sitemap.xml', '_headers'):  # _headers: Cloudflare Pages 보안 헤더 (다른 사이트 안에 끼워 넣기 차단 등)
     s_, d_ = os.path.join(root, f), os.path.join(out_dir, f)
     if os.path.exists(s_) and os.path.abspath(s_) != os.path.abspath(d_): shutil.copyfile(s_, d_)
+if os.path.abspath(out_dir) != root:  # sitemap 주소를 실제 사이트 주소로
+    _sm = os.path.join(out_dir, 'sitemap.xml')
+    if os.path.exists(_sm):
+        _x = re.sub(r'<loc>[^<]*</loc>', '<loc>' + site + '/</loc>', open(_sm, encoding='utf-8').read())
+        open(_sm, 'w', encoding='utf-8').write(_x)
 # ---- 사람 3D 모델 (models/*.glb) → 배포 폴더로 복사 ----
 for _dn, _ext in (('models', '.glb'), ('music', '.mp3')):  # 3D 모델 · 배경음악 파일 복사
     _md = os.path.join(root, _dn)

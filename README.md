@@ -2,7 +2,7 @@
 
 브라우저 오픈월드 멀티플레이 게임 (Three.js + PeerJS, 최대 20명 · P2P 또는 Cloudflare 게임 서버).
 
-▶ 바로 하기: https://deem79ma-droid.github.io/Seobuly-city/
+▶ 바로 하기: https://seobuly-city.pages.dev/
 
 ## 친구랑 같이하기 (버튼 하나)
 - **👫 친구랑 같이하기**: 방이 바로 만들어지고 초대 링크 창이 뜹니다 → **📋 링크 복사** / **📤 공유하기**로 카톡·문자에 붙여넣기
@@ -74,10 +74,11 @@
   - 방장이 매번 새 난수(챌린지)를 보내면 관리자가 서명만 돌려주고, 방장은 공개키로 서명을 확인합니다 → 서명은 그 방·그 순간에만 유효해서 재사용 불가
 - 비밀번호는 GitHub Secret `ADMIN_PW` 로만 주입됩니다 (저장소의 `index.html`에는 관리자 키가 없고, 배포할 때 Actions가 공개키를 넣음). 공개키로부터 비번을 무차별 대입할 수는 있으니 **길고 추측 어려운 비밀번호**를 쓰세요.
 
-## 배포 (GitHub Pages)
-1. 저장소 Settings → Pages → Source: **GitHub Actions**
-2. (선택) Settings → Secrets and variables → Actions → `ADMIN_PW` 시크릿 → 관리자 모드 활성화 (없으면 비활성)
-3. `main`에 push 하면 자동 빌드·배포. 주소: `https://<계정>.github.io/<저장소>/`
+## 배포 (Cloudflare Pages)
+1. Settings → Secrets and variables → Actions 에 `CLOUDFLARE_API_TOKEN`(권한: Workers Scripts Edit · Cloudflare Pages Edit), `CLOUDFLARE_ACCOUNT_ID` 시크릿
+2. (선택) `ADMIN_PW` 시크릿 → 관리자 모드 활성화 (없으면 비활성)
+3. `main`에 push 하면 자동 빌드 → 게임 서버(Workers) 배포 → 사이트(Pages 프로젝트 `seobuly-city`) 배포. 주소: `https://seobuly-city.pages.dev/`
+   - 저장소가 비공개여도 게임 주소는 공개됩니다. 보안 헤더는 `_headers` 파일에 있습니다.
 
 ## 로컬 빌드
 - `python3 build.py` → `index.html` (관리자 모드 꺼짐)
