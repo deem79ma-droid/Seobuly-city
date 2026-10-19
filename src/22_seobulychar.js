@@ -1,4 +1,4 @@
-// @v 2026101902
+// @v 2026101903
 /* =====================================================================
    서불리 시티 3D 기본 캐릭터 (남/여) — 절차형 모델 v2.0
    - 외부 모델 파일 없이 코드로 생성 (저작권 걱정 X)
@@ -1214,7 +1214,8 @@
     const neckW = spineW + B.neckUp;
     const head = add(neckN, node('head', [0, B.headUp, 0.012]));
     if (child) { head.s = 1.24; neckN.p[1] *= 0.86; }  // 아이: 몸에 비해 큰 머리, 짧은 목
-    if (senior) { spine.r[0] += 0.1; neckN.r[0] += 0.14; head.r[0] -= 0.16; }  // 노인: 살짝 굽은 등, 앞으로 나온 목
+    // 노인: 살짝 굽은 등, 앞으로 나온 목 — 바인드 자세엔 넣지 않고(옷·피부 어긋남 방지) 만든 뒤 뼈에 적용
+    const STOOP = senior ? { spine: 0.1, neck: 0.14, head: -0.16 } : null;
 
     const toLocal = (keys, base) => keys.map(k => Object.assign({}, k, { y: k.y - base }));
     const legX = (y) => -0.034 * smooth(-0.14, 0.04, y); // 허벅지 윗부분은 골반 안쪽으로
@@ -2139,7 +2140,7 @@
     (function walk(n) { for (const k in n.parts) computeNormals(n.parts[k]); (n.skin || []).forEach(computeNormals); n.children.forEach(walk); })(rootN);
 
     const colors = Object.assign({}, DEFAULT_COLORS[gender], child ? { brow: '#4a3a32', browBase: '#d9bfae' } : {}, senior ? { hair: female ? '#b9b3ad' : '#a9a6a2', brow: '#8e8883', browBase: '#c4b8ae', lip: female ? '#b87a76' : '#a87a70' } : {}, child ? { lip: '#d6898a', skin: female ? '#f2d3c0' : '#e9c1a5' } : {}, GARMENT_COLORS[outfit.top] || {}, !female && outfit.top === 'shirt' ? { top: '#26314a', topTrim: '#1e2740', button: '#2f2f33' } : {}, BOTTOM_COLORS[outfit.bottom] || {}, SHOE_COLORS[outfit.shoes] || {}, HAT_COLORS[outfit.hat] || {}, opts.colors || {});
-    return { gender, style, age, root: rootN, bones, cloth, outfit, colors, height: B.stats.heightCm / 100, stats: B.stats, params: B.params };
+    return { gender, style, age, stoop: STOOP, root: rootN, bones, cloth, outfit, colors, height: B.stats.heightCm / 100, stats: B.stats, params: B.params };
   }
 
   /* ---------------- 재질 정의 ---------------- */
@@ -2369,6 +2370,7 @@
       lids = []; bodyG.traverse(o => { if (/^lid[UD][LR]$/.test(o.name)) { lids.push(o); o.userData.base = o.rotation.x; } });
       for (const k in base) delete base[k];
       for (const k in bones) if (bones[k] && bones[k].isObject3D) base[k] = { r: bones[k].rotation.clone(), p: bones[k].position.clone() };
+      if (D.stoop) for (const k in D.stoop) if (base[k]) { base[k].r.x += D.stoop[k]; bones[k].rotation.x = base[k].r.x; }
       api.info = Object.assign({ gender: D.gender, style: D.style, age: D.age }, D.stats);
       api.height = D.stats.heightCm / 100; api.gender = D.gender;
       update(0, sp);
