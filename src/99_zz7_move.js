@@ -17,13 +17,15 @@ const PAINT = [['#d8d8dc', '펄 화이트'], ['#1a1a1e', '미드나잇 블랙'],
 const MOVE = LIFE2.reg({
   key: 'move', stops: [], subs: [], lic: false, susp: 0, pts: 0, test: null, tcard: false, xfer: -999, fuelCard: false, carIns: null, myCar: null, ride: null, _t: 0, _nav: null, _navT: 0, _sleepT: 0, _nolicT: 0, mesh: null, voice: false, _said: '',
   load(v, sv) {
-    v = v || {}; const N = LIFE2.num;
+    const had = !!v || !!(sv && sv.money !== undefined); v = v || {}; const N = LIFE2.num;
     // 예전부터 하던 사람(2차 이전 저장)은 운전면허를 가진 것으로 본다
     this.lic = v.lic !== undefined ? !!v.lic : !!(sv && (sv.money !== undefined) && (sv.w1 || (sv.career && Object.keys(sv.career.exp || {}).length)));
     this.susp = N(v.susp, 0, 1200); this.pts = N(v.pts, 0, 200); this.tcard = !!v.tcard; this.fuelCard = !!v.fuelCard; this.voice = !!v.voice;
     this.carIns = v.carIns && typeof v.carIns === 'object' ? { wait: N(v.carIns.wait, 0, 180), t: N(v.carIns.t, 0, 600, 600) } : null;
     this.myCar = v.myCar && Number.isFinite(+v.myCar.x) ? { x: +v.myCar.x, z: +v.myCar.z, n: String(v.myCar.n || '내 차').slice(0, 20) } : null;
     this.warned = !!v.warned; this.guided = !!v.guided;
+    // 웨이브3 이전 저장(guided 기록 없음): 무면허 안내는 다시 띄우지 않고, 이미 벌점·정지·범칙금 기록이 있으면 경고도 받은 것으로 친다
+    if (v.guided === undefined && had) { this.guided = true; if (this.pts > 0 || this.susp > 0 || ((ME.stats && ME.stats.fines) | 0) > 0 || v.lic) this.warned = true; }
     this.test = null; this.ride = null;
   },
   save() { return { lic: this.lic, susp: Math.round(this.susp), pts: Math.round(this.pts), tcard: this.tcard, fuelCard: this.fuelCard, voice: this.voice, carIns: this.carIns ? { wait: Math.round(this.carIns.wait), t: Math.round(this.carIns.t) } : null, myCar: this.myCar, warned: this.warned, guided: this.guided }; },

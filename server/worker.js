@@ -186,6 +186,8 @@ export class GameRoom {
       if (live && live.sid !== sid && now - live.t < 45000) return json({ err: 'busy' }); // 다른 기기에서 플레이 중 → 덮어쓰기 금지 (돈 복사 방지)
       if (live && live.sid === sid && live.t && now - live.t < 4000 && !b.end) return json({ err: 'slow' }); // 저장은 4초에 한 번까지
       const data = cleanSave(b.data); if (!data) return json({ err: 'bad' });
+      // 랭킹 업적 수 서버 검사: 업적 이름 모양 · 최대 개수 · 한 번 저장에 5개까지만 늘어난다 (업적 수 조작 방지)
+      { const prevA = await S.get('data'); const pa = prevA && Array.isArray(prevA.ach) ? prevA.ach.length : 0; let A = Array.isArray(data.ach) ? [...new Set(data.ach.filter(x => typeof x === 'string' && /^[a-z0-9_]{1,24}$/i.test(x)))] : []; if (A.length > 120) A = A.slice(0, 120); if (prevA && A.length > pa + 5) A = A.slice(0, pa + 5); data.ach = A; }
       // 돈이 늘어나는 속도 제한 (한 번에 최대 800만 원 · 초당 2만 원씩 다시 찬다 = 시간당 최대 약 7,200만 원)
       const prev = await S.get('data'); const eb = (await S.get('eb')) || { b: 8e6, t: now };
       eb.b = Math.min(8e6, eb.b + Math.max(0, now - eb.t) / 1000 * 20000); eb.t = now;
@@ -223,9 +225,21 @@ export class GameRoom {
     const sender = from; let L = this.xl.get(sender); if (!L) { if (this.xl.size > 400) this.xl.clear(); L = []; this.xl.set(sender, L); }
     while (L.length && now - L[0].t > 600000) L.shift();
     if (L.filter(x => x.k === t && now - x.t < 60000).length >= 6) return false;
-    if (t === 'xfer' && L.reduce((s, x) => s + (x.k === 'xfer' ? x.a : 0), 0) + m.a > 100000) return false;
+    if (t === 'xfer' && L.reduce((s, x) => s + (x.k === 'xfer' || x.k === 'trade' ? x.a : 0), 0) + m.a > 100000) return false;
     L.push({ t: now, k: t, a: t === 'xfer' ? m.a : 0 });
     if (!isHost) { const key = from + '|' + t + '|' + m.to + '|' + (m.a || m.k) + (t === 'parcel' ? ':' + m.n : ''); let T = this.tk.get(key); if (!T) { if (this.tk.size > 400) this.tk.clear(); T = []; this.tk.set(key, T); } T.push(now); }
+    return true;
+  }
+  // 거래(웨이브4) 서버 검사: 게스트의 보관 알림(trPut)은 송금과 같은 한도로 세고 표를 남긴다.
+  // 방장이 보내는 교환(trGo)은 '주는 사람'의 보관 표가 있어야만 전달된다 (방장이 남의 것을 찍어내기 방지 · 방장 본인 몫은 송금 한도로 센다)
+  trC(o) { if (!o || typeof o !== 'object') return null; const K = ['food', 'water', 'drink', 'ebar', 'edrink']; let tot = 0; const c = []; for (const k of K) { const n = (o.it && o.it[k]) | 0; if (n < 0 || n > 5) return null; tot += n; c.push(n); } if (o.it && Object.keys(o.it).some(k => !K.includes(k) && o.it[k])) return null; if (tot > 5 || ![0, 1000, 5000, 10000, 50000].includes(o.a | 0)) return null; return c.join('.') + ':' + (o.a | 0); }
+  quota(sender, a) { const now = Date.now(); let L = this.xl.get(sender); if (!L) { if (this.xl.size > 400) this.xl.clear(); L = []; this.xl.set(sender, L); } while (L.length && now - L[0].t > 600000) L.shift(); if (L.filter(x => x.k === 'trade' && now - x.t < 60000).length >= 6) return false; if (a && L.reduce((s, x) => s + (x.k === 'xfer' || x.k === 'trade' ? x.a : 0), 0) + a > 100000) return false; L.push({ t: now, k: 'trade', a }); return true; }
+  tradeOk(from, isHost, m) {
+    const now = Date.now(); if (!this.tr) this.tr = new Map(); for (const [k, v] of this.tr) if (now - v.t > 3600000) this.tr.delete(k);
+    if (m.t === 'trPut') { if (isHost) return true; if (typeof m.n !== 'string' || m.n.length > 12) return false; const c = this.trC(m.mine); if (c === null || this.trC(m.theirs) === null) return false; if (!this.quota(from, m.mine.a | 0)) return false; if (this.tr.size > 400) this.tr.clear(); this.tr.set(from + '|' + m.n, { c, t: now, to: null }); return true; }
+    if (m.t === 'trGo') { if (!isHost) return false; const c = this.trC(m.o); if (c === null || typeof m.g !== 'string' || typeof m.to !== 'string') return false;
+      if (m.g === from) { const k = 'h|' + m.gn; const v = this.tr.get(k); if (v) return v.to === m.to && v.c === c; if (!this.quota(from, m.o.a | 0)) return false; this.tr.set(k, { c, t: now, to: m.to }); return true; }
+      const v = this.tr.get(m.g + '|' + m.gn); if (!v || v.c !== c) return false; if (v.to && v.to !== m.to) return false; v.to = m.to; return true; }
     return true;
   }
   async webSocketMessage(ws, msg) {
@@ -242,6 +256,7 @@ export class GameRoom {
     if (!d.m || typeof d.m !== 'object' || Array.isArray(d.m)) return; // 메시지 모양 검사
     if (!isHost && d.to !== 'host') return; // 게스트는 방장에게만 보낸다 (방장이 확인하고 중계)
     if ((d.m.t === 'xfer' || d.m.t === 'giveItem' || d.m.t === 'parcel') && !this.giftOk(from, isHost, d.m)) return; // 송금·선물: 서버에서도 한도 검사
+    if ((d.m.t === 'trPut' || d.m.t === 'trGo') && !this.tradeOk(from, isHost, d.m)) return; // 거래: 보관 표 검사
     const peers = this.peers(); const out = JSON.stringify({ from, m: d.m });
     if (d.to === '*') { for (const [id, w] of peers) if (id !== from && id !== d.ex) this.send(w, out); }
     else if (d.to === 'host') { const h = peers.get(this.host); if (h && this.host !== from) this.send(h, out); }

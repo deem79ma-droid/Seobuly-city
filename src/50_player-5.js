@@ -408,7 +408,7 @@ function updatePlayer(dt) {
   const c = ME.char;
   if (ME._py !== undefined && Math.abs(ME.y - ME._py) > 6) ME.fallTop = null; // 순간이동은 낙하로 치지 않는다
   if (ME.vehicle || ME.fly || ME.sitBench) ME.fallTop = null;
-  ME.fireT -= dt; ME.actionT = Math.min(1, ME.actionT + dt * actSpeed(ME.action));
+  ME.fireT -= dt; if (ME.action === 'wave' && ME._emoUntil > performance.now()) ME.actionT = 0.5; else ME.actionT = Math.min(1, ME.actionT + dt * actSpeed(ME.action));
   if (ME.reloadT > 0) { ME.reloadT -= dt; if (ME.reloadT <= 0) finishReload(); }
   if (ME.meleeAt && G.t >= ME.meleeAt) { ME.meleeAt = 0; meleeResolve(); }
   ME.drunk = Math.max(0, ME.drunk - dt * 0.01);
@@ -573,7 +573,7 @@ function renderRemotes(dt) {
       c.update(dt, { speed: rp.spd, grounded: rp.gr, state: rp.dead ? 'dead' : rp.st || 'normal', aiming: rp.aim, aimPitch: rp.ap, action: rp.act, actionT: rp.actT, dance: rp.dance, guard: rp.guard });
       if (rp.st === 'sit') c.root.position.y = rp.y - 0.45;
     }
-    rp.actT = Math.min(1, (rp.actT ?? 1) + dt * actSpeed(rp.act));
+    if (rp.act === 'wave' && rp._emoUntil > performance.now()) rp.actT = 0.5; else rp.actT = Math.min(1, (rp.actT ?? 1) + dt * actSpeed(rp.act)); // 감정표현은 위치 갱신과 상관없이 끝까지 유지
     c.setWeapon(rp.w || 'fist');
   }
 }
