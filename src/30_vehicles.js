@@ -255,7 +255,7 @@ class Vehicle {
     const inWater = this.waterT > 0.5; if (inWater && this.kind !== 'horse') inp = { throttle: 0, steer: 0, brake: 0 };
     const spdAbs = Math.abs(this.speed);
     const steerTarget = inp.steer * M.steer / (1 + spdAbs * (this.kind === 'horse' ? 0.02 : 0.055));
-    this.steer = damp(this.steer, steerTarget, 10, dt);
+    { const into = Math.abs(steerTarget) > Math.abs(this.steer) + 1e-3 && steerTarget * this.steer >= 0; const k = this.driver && !this.ai ? (into ? 5.5 : 9) : 10; this.steer = damp(this.steer, steerTarget, k, dt); } // 사람이 몰 땐 핸들을 부드럽게 꺾고, 놓으면 조금 더 빨리 풀린다 (키보드로도 툭툭 꺾이지 않게)
     const air = this.y > this.groundY + 0.25;
     if (!air) {
       if (inp.throttle > 0) { const top = inp.pedal ? M.max * (0.3 + 0.7 * inp.throttle) : M.max; /* 액셀을 살살 밟으면 최고속도도 낮다 */ if (this.speed < -0.5) this.speed += 22 * dt; else if (this.speed <= top) this.speed += M.acc * inp.throttle * dt * Math.max(0.05, 1 - this.speed / top); else this.speed = Math.max(top, this.speed - 4 * dt); }

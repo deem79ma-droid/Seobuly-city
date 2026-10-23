@@ -195,7 +195,7 @@ function handlePersonal(m) {
   if (m.t === 'petDead') { ME.petId = null; toast('🐾 반려동물이 죽었다…'); }
   if (m.t === 'adopted') { ME.petId = m.a; toast('🐶 입양 완료! 이제 따라다닌다'); }
   if (m.t === 'plotFail') { ME.money += m.amt; toast('❌ ' + m.msg + ' (환불)'); }
-  if (m.t === 'income') { ME.money += m.amt; sfx('cash'); toast(`💰 수익 ${fmtMoney(m.amt)} 수령`); }
+  if (m.t === 'income') { const r = ECON.net(clamp(+m.amt || 0, 0, 6e5) * ECON.rentMul(), 'rent'); ME.money += r.net; sfx('cash'); toast(`💰 임대 수익 ${fmtMoney(r.net)} 수령${r.tax ? ` (세금 -${fmtMoney(r.tax)})` : ''}`); } // 방장도 다른 사람과 같이 세금
 }
 function damageArea(x, y, z, r, dmg, by) {
   if (!G.isHost && by !== ME.id) { if (!ME.dead && Math.hypot(ME.x - x, ME.z - z) < r) { const k = 1 - Math.hypot(ME.x - x, ME.z - z) / r; ME.takeDamage(dmg * k, 'boom'); ME.knock((ME.x - x) * k * 2, (ME.z - z) * k * 2); } return; }
@@ -335,7 +335,7 @@ function enterVehicle(v) {
   }
   if (v.owner !== ME.id && !ADMIN.on && !CARKEY.isPublic(v) && !v.driver && !(JOBS.id === 'police' && v.model === 'police')) CARKEY.onUseStolen(v);
   v.driver = ME.id; v.ctrl = 'local'; ME.vehicle = v; ME.seat = 'd'; ME.dance = -1; ME.sitBench = null; NET.send({ t: 'seat', v: v.id, s: 'd' }); sfx('door');
-  if (!ME._drvTip || G.t - ME._drvTip > 300) { ME._drvTip = G.t; toast(v.M.jet ? '전투기: W 가속 · S 감속 · A/D 선회 · 속도 55↑에서 Space로 이륙 · 공중 Space 상승 · Shift 하강 · 좌클릭 미사일 · 너무 빠르게 착륙하면 추락' : v.kind === 'heli' ? '헬기: W/S 앞뒤 · A/D 회전 · Space(R) 상승 · Shift(X) 하강 · 오래 누를수록 빠름, 떼면 호버링 · F 내리기 (공중에서 내리면 떨어진다)' : v.kind === 'horse' ? '말: W 달리기 · Shift 전력질주 · Space 점프' : 'W 가속 · S 브레이크/후진 · Space 브레이크 · Shift 드리프트 · H 경적 · F 하차', 5000); }
+  if (!ME._drvTip || G.t - ME._drvTip > 300) { ME._drvTip = G.t; toast(v.M.jet ? '전투기: W 가속 · S 감속 · A/D 선회 · 속도 55↑에서 Space로 이륙 · 공중 Space 상승 · Shift 하강 · 좌클릭 미사일 · 너무 빠르게 착륙하면 추락' : v.kind === 'heli' ? '헬기: W/S 앞뒤 · A/D 회전 · Space(R) 상승 · Shift(X) 하강 · 오래 누를수록 빠름, 떼면 호버링 · F 내리기 (공중에서 내리면 떨어진다)' : v.kind === 'horse' ? '말: W 달리기 · Shift 전력질주 · Space 점프' : IS_TOUCH ? '왼쪽 ◀ ▶ 핸들 · 오른쪽 페달 가속(위쪽을 누를수록 세게) · 브레이크 (서 있을 때 누르고 있으면 후진, 달리며 꺾으면 드리프트)' : 'W 가속 · S/Space 브레이크(멈추면 후진) · A/D 핸들 · Shift+핸들 드리프트 · H 경적 · E 하차', 5000); }
   if (v.kind === 'horse') sfx('neigh', v.x, v.z);
 }
 function ejectNpcDriver(v) {
@@ -388,7 +388,7 @@ function findInteract() {
   for (const [id, rp] of G.players) { if (!sameSpace(rp)) continue; const d = Math.hypot(rp.x - ME.x, rp.z - ME.z); if (d < 2.2 && !rp.veh) cand(d + 0.2, { label: `🤝 ${rp.name}`, key: 'E', fn: () => UI.openPlayer(rp) }); }
   return best;
 }
-function doInteract() { if (curInteract) curInteract.fn(); }
+function doInteract() { const it = UI.menuOpen ? null : findInteract(); if (it) { curInteract = it; UI.setPrompt(it); it.fn(); } } // 누르는 순간 다시 찾는다 (0.15초 전 후보를 쓰면 가까이 가자마자 누른 E가 무시됐다)
 // ----- player update -----
 const _tmpV = new THREE.Vector3();
 // ----- 중력 · 낙하 피해 -----
@@ -432,21 +432,21 @@ function updatePlayer(dt) {
   const pool = poolAt(ME.x, ME.z); const water = (terrainH(ME.x, ME.z) < LAND - 1.6 && ME.y < 0.5 && !(deckY(ME.x, ME.z) !== null && ME.y > 1)) || (pool && ME.y < pool.wy + 0.05);
   ME.swim = !!water; ME.waterY = pool && water ? pool.wy : 0;
   let sprint = (KEYS['shift'] || KEYS['ShiftLeft'] || INP.touchRun || (G.opt.autoRun && mag > 0.1) || (IS_TOUCH && INP.joyMag > 0.92)) && ME.stamina > 1 && !ME.aiming;
-  let speed = ME.swim ? (sprint ? 3.6 : 2.4) : ME.aiming ? 2.8 : sprint ? 9.2 + ME.skills.fit * 0.35 : (IS_TOUCH && mag < 0.5 ? 2.2 : 4.8);
+  let speed = ME.swim ? (sprint ? 3.6 : 2.4) : ME.aiming ? 2.8 : sprint ? 9.2 + ME.skills.fit * 0.35 : (IS_TOUCH && INP.joyMag > 0.05 ? lerp(1.7, 4.8, clamp((mag - 0.15) / 0.6, 0, 1)) : 4.8); // 터치: 조이스틱을 민 만큼 부드럽게 빨라진다 (걷기↔뛰기가 뚝 바뀌지 않게)
   speed *= ME.speedMul || 1; if (ME.drowsyT > 0) speed *= 0.4; // 마취 중엔 다리에 힘이 풀린다
   const SL = slopeWalk(dx, dz); speed *= SL.mul; if (mag > 0.1 && SL.stam) ME.stamina = Math.max(0, ME.stamina - SL.stam * dt * (sprint ? 1.6 : 0.6)); // 오르막은 느리고 힘들다
   if (ME.drunk > 0.4) { dx += Math.sin(G.t * 1.3) * 0.4 * ME.drunk; dz += Math.cos(G.t * 1.1) * 0.4 * ME.drunk; }
   ME.stamina = clamp(ME.stamina + (sprint && mag > 0.1 ? -dt * (14 - ME.skills.fit * 1.5) : dt * 9), 0, 100);
   if (ME.knockT > 0) { ME.knockT -= dt; speed = 0; }
   if (mag > 0.05) { ME.dance = -1; ME.sitBench = null; if (ME.sleep) SLEEP.wake('early'); }
-  const tvx = dx * speed * mag, tvz = dz * speed * mag;
-  const acc = ME.grounded ? 14 : 2.5;
+  const mEff = IS_TOUCH && INP.joyMag > 0.05 ? 1 : mag; const tvx = dx * speed * mEff, tvz = dz * speed * mEff;
+  const acc = ME.grounded ? (mag > 0.05 ? 11 : 18) : 2.5; // 출발은 살짝 묵직하게, 멈출 땐 미끄러지지 않게
   ME.vx = damp(ME.vx, tvx, ME.knockT > 0 ? 1 : acc, dt); ME.vz = damp(ME.vz, tvz, ME.knockT > 0 ? 1 : acc, dt);
   if (ME.sitBench) { const b = ME.sitBench; ME.x = b.x - Math.sin(b.yaw) * 0.05; ME.z = b.z - Math.cos(b.yaw) * 0.05; ME.yaw = b.yaw; ME.vx = ME.vz = 0; }
   { const n = Math.min(8, Math.max(1, Math.ceil(Math.hypot(ME.vx, ME.vz) * dt / 0.3))); for (let i = 0; i < n; i++) { ME.x += ME.vx * dt / n; ME.z += ME.vz * dt / n; if (n > 1) { const q = resolveCircle(ME.x, ME.z, 0.35, ME.y, 1.8); ME.x = q.x; ME.z = q.z; } } } // 빠르게 밀려날 때 얇은 벽을 뚫지 않게
   ME.spd = Math.hypot(ME.vx, ME.vz);
   if (ME.aiming || (ME.combatT > G.t && ME.fireT > -0.3 && !WEAPONS[ME.weapon].melee)) ME.yaw = dampAng(ME.yaw, CAM.yaw, 20, dt);
-  else if (ME.spd > 0.3 && !ME.sitBench) ME.yaw = dampAng(ME.yaw, Math.atan2(ME.vx, ME.vz), 12, dt);
+  else if (ME.spd > 0.3 && !ME.sitBench) ME.yaw = dampAng(ME.yaw, Math.atan2(ME.vx, ME.vz), ME.spd > 6 ? 9 : 13, dt); // 달릴 땐 회전이 조금 더 크게 돈다
   if (ME.action && ME.actionT < 1 && WEAPONS[ME.weapon].melee && !ME.aiming) ME.yaw = dampAng(ME.yaw, CAM.yaw, 10, dt);
   // collisions
   const r = resolveCircle(ME.x, ME.z, 0.35, ME.y, 1.8); ME.x = r.x; ME.z = r.z;
@@ -520,7 +520,7 @@ function updateCamera(dt) {
   let tx, ty, tz, dist, sh = 0;
   if (v) {
     tx = v.x; ty = v.y + (v.kind === 'heli' ? 3 : v.kind === 'car' ? 1.6 : 1.9); tz = v.z; dist = (v.kind === 'heli' ? (v.M.jet ? 26 : 15) : v.kind === 'car' ? 7.2 + v.M.L * 0.25 : 5.2) + Math.abs(v.speed) * (v.kind === 'heli' ? 0.08 : 0.03);
-    if (G.t - CAM.lookT > 1.3 && Math.abs(v.speed) > 2 && (ME.seat === 'd' || v.taxiCab)) { CAM.yaw = dampAng(CAM.yaw, v.yaw + (v.speed < -1 ? Math.PI : 0), 2.5, dt); CAM.pitch = damp(CAM.pitch, 0.16, 2, dt); }
+    if (G.t - CAM.lookT > 0.9 && Math.abs(v.speed) > 2 && (ME.seat === 'd' || v.taxiCab)) { CAM.yaw = dampAng(CAM.yaw, v.yaw + (v.speed < -4 ? Math.PI : 0), 2.4 + Math.min(3, Math.abs(v.speed) / 9), dt); CAM.pitch = damp(CAM.pitch, v.kind === 'heli' ? 0.22 : 0.14, 2, dt); } // 빠를수록 차 뒤로 빨리 붙는다 · 살짝 후진할 땐 카메라가 뒤집히지 않는다
     if (INP.lookBack && !ME.aiming) { // 👀 뒤보기: 3인칭 카메라를 차 앞쪽으로 돌려 뒷좌석·뒤따라오는 차를 본다
       CAM.yaw = dampAng(CAM.yaw, v.yaw + Math.PI, 7, dt); CAM.pitch = damp(CAM.pitch, 0.2, 5, dt); CAM.lookT = G.t; dist += 1.5;
     }
@@ -530,6 +530,8 @@ function updateCamera(dt) {
     if (ME.dead) { CAM.yaw += dt * 0.3; dist = 6; CAM.pitch = damp(CAM.pitch, 0.6, 2, dt); }
   }
   if (CAM.fp || scope) { dist = 0; sh = 0; }
+  // 높이 스무딩: 계단·턱·차 덜컹임에 카메라가 같이 튀지 않게 (순간이동은 바로 따라간다)
+  if (CAM._ty === undefined || Math.abs(CAM._ty - ty) > 3 || CAM.fp || scope) CAM._ty = ty; else CAM._ty = damp(CAM._ty, ty, v ? 9 : 14, dt); ty = CAM._ty;
   CAM.dist = damp(CAM.dist, dist, 10, dt); CAM.sh = damp(CAM.sh, sh, 10, dt);
   const cp = Math.cos(CAM.pitch), sp = Math.sin(CAM.pitch);
   _camF.set(Math.sin(CAM.yaw) * cp, -sp, Math.cos(CAM.yaw) * cp);
@@ -537,7 +539,9 @@ function updateCamera(dt) {
   _camT.set(tx + rx * CAM.sh, ty, tz + rz * CAM.sh);
   if (CAM.fp || scope) { if (!v) { _camT.set(ME.x + Math.sin(ME.yaw) * 0.12, ME.y + 1.68, ME.z + Math.cos(ME.yaw) * 0.12); } else { const p = ME.char.P.head.getWorldPosition(_camP); _camT.set(p.x, p.y + 0.15, p.z); } }
   let d = CAM.dist;
-  if (d > 0.2) { const back = _camF.clone().negate(); const hit = rayColliders(_camT.x, _camT.y, _camT.z, back.x, back.y, back.z, d + 0.3); if (hit.c && hit.t < d + 0.3) d = Math.max(0.4, hit.t - 0.35); }
+  if (d > 0.2) { const hit = rayColliders(_camT.x, _camT.y, _camT.z, -_camF.x, -_camF.y, -_camF.z, d + 0.3); if (hit.c && hit.t < d + 0.3) d = Math.max(0.4, hit.t - 0.35); }
+  // 벽에 가리면 바로 당기고, 벗어나면 천천히 뒤로 (벽 근처 덜컥거림 제거)
+  if (CAM._cd === undefined || d <= CAM._cd || CAM.fp || scope) CAM._cd = d; else CAM._cd = damp(CAM._cd, d, 4, dt); d = Math.min(d, CAM._cd);
   _camP.copy(_camT).addScaledVector(_camF, -d);
   const gmin = groundHeight(_camP.x, _camP.z, _camP.y) + 0.35; if (_camP.y < gmin) _camP.y = gmin;
   if (CAM.shake > 0) { CAM.shake = Math.max(0, CAM.shake - dt * 2); _camP.x += rnd(-1, 1) * CAM.shake * 0.12; _camP.y += rnd(-1, 1) * CAM.shake * 0.12; }
