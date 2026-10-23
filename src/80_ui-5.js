@@ -241,7 +241,9 @@ const UI = {
   openPlayer(rp) {
     this.openMenu(`🤝 ${displayName(rp.id, rp.name)}`, '', [
       ...(ADMIN.on && rp.jail ? [{ ic: '🔓', t: '무료 석방', p: 0, fn: () => NET.send({ t: 'free', to: rp.id }) }] : []),
-      { ic: '💸', t: '₩1,000 송금', p: 1000, fn: () => { NET.send({ t: 'chat', m: `💸 ${ME.name} → ${rp.name} ₩1,000 송금`, sys: 1 }); NET.send({ t: 'gift', to: rp.id }); } },
+      { ic: '💸', t: '송금', p: 0, d: '₩1,000 ~ ₩50,000 골라서', fn: () => setTimeout(() => XFER.menu(rp), 30) },
+      { ic: '', t: '물건 건네기', p: 0, d: '도시락·생수·음료 등 (가까이에서)', fn: () => setTimeout(() => GIVE.menu(rp), 30) },
+      ...[FRIENDS.item(rp)].filter(Boolean),
       { ic: '👋', t: '손 흔들기', p: 0, fn: () => { ME.action = 'wave'; ME.actionT = 0; NET.send({ t: 'act', a: 'wave' }); } },
       { ic: '💃', t: '같이 춤추기', p: 0, fn: () => { ME.dance = rp.dance >= 0 ? rp.dance : 0; NET.send({ t: 'chat', m: `💃 ${ME.name}님이 같이 춤추자고 한다!`, sys: 1 }); } }]);
   },
@@ -301,7 +303,7 @@ const UI = {
       { ic: '🚔', t: '경찰 신고 (112)', p: 0, d: POLICE.pending().length ? `신고할 사건 ${POLICE.pending().length}건 · 단축키 J` : '나를 공격한 사람·갱단원 신고 · 단축키 J', fn: () => setTimeout(() => POLICE.open(), 30) },
       { ic: '🔗', t: '친구 초대 (방 코드 · 링크)', p: 0, d: G.online ? `방 ${PUBLIC_ROOMS.includes(G.room) ? '공개방 ' + (PUBLIC_ROOMS.indexOf(G.room) + 1) : G.room} · ${G.players.size + 1}/${MAX_PLAYERS}명` : '누르면 비공개방을 만들고 코드·링크가 나와요', fn: () => { setTimeout(() => SHARE.open(), 30); } },
       { ic: '🩹', t: '구급상자 사용', p: 0, d: `보유 ${ME.inv.medkit}`, dis: !ME.inv.medkit, disMsg: '구급상자 없음', fn: () => { ME.inv.medkit--; ME.hp = Math.min(100, ME.hp + 60); toast('🩹 +60 HP'); } },
-      { ic: '🍱', t: '도시락 먹기', p: 0, d: `보유 ${ME.inv.food}`, dis: !ME.inv.food, disMsg: '음식 없음', fn: () => { ME.inv.food--; ME.hp = Math.min(100, ME.hp + 35); } },
+      { ic: '🍱', t: '도시락 먹기', p: 0, d: `보유 ${ME.inv.food}`, dis: !ME.inv.food, disMsg: '음식 없음', fn: () => { BAG.use('food'); } },
       { ic: '🐶', t: '반려동물 부르기', p: 0, dis: ME.petId === null, disMsg: '반려동물이 없다 (길강아지/고양이 입양)', fn: () => { const a = ANIMALS[ME.petId]; if (a && G.isHost) { a.x = ME.x + 1.5; a.z = ME.z + 1.5; } toast('🐶 이리 와!'); } },
       { ic: '💃', t: '춤', p: 0, fn: () => setTimeout(() => this.openDance(), 30) },
       { ic: '🎥', t: CAM.fp ? '3인칭 시점' : '1인칭 시점', p: 0, fn: () => { CAM.fp = !CAM.fp; } },
@@ -315,6 +317,7 @@ const UI = {
       { ic: '❓', t: '조작법 (F1)', p: 0, fn: () => setTimeout(() => this.openHelp(), 30) },
       ...QUEST.phoneItems(),
       SMS.phoneItem(),
+      ...LIFE2.phoneItems(),
       CAREER.phoneItem(),
       REP.phoneItem(),
       SYS.phoneItem(),
@@ -322,7 +325,7 @@ const UI = {
       { ic: '📸', t: '사진 모드', p: 0, d: IS_TOUCH ? '글자 없이 풍경·친구 찍기' : 'K 키 · 글자 없이 풍경·친구 찍기', fn: () => setTimeout(() => PHOTO.enter(), 60) },
     ];
     // 휴대폰 탭: 주요 · 생활 · 사회 · 설정
-    const TAB_OF = t => /직업|경력|의뢰|장소|지도|차 부르기|택시|튜토리얼|가이드/.test(t) ? 'main' : /구급|도시락|반려|춤|시점|저장|사진/.test(t) ? 'life' : /정치|일보|랭킹|업적|현상금|신고|초대|문자/.test(t) ? 'social' : 'set';
+    const TAB_OF = t => /직업|경력|의뢰|장소|지도|차 부르기|택시|튜토리얼|가이드|즐겨찾기|집으로/.test(t) ? 'main' : /구급|도시락|반려|춤|시점|저장|사진|가방|금융|가계부|목표|알람/.test(t) ? 'life' : /정치|일보|랭킹|업적|현상금|신고|초대|문자|알림 센터|친구 목록|위치 공유/.test(t) ? 'social' : 'set';
     const TABS = [['main', '주요'], ['life', '생활'], ['social', '사회'], ['set', '설정']];
     this.openMenu('📱 ' + PH.n, desc, ALL.filter(it => TAB_OF(it.t) === tab), { phone: PH.id, after: box => {
       // 폰 홈화면: 상태바(시계·신호·배터리) + 앱 그리드 + 하단 독(탭·닫기)

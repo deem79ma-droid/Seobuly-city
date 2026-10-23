@@ -497,7 +497,10 @@ const NET = {
         break;
       }
       case 'gift': { if (!f || !NET.rate('g' + f, 5, 60)) break; ME.money += 1000; sfx('cash'); const rp = G.players.get(f); toast(`${rp ? rp.name : '누군가'}님이 ₩1,000을 보냈다`); break; } // 플레이어끼리 송금 (금액 고정 · 분당 5번)
-      case 'sms': if (m.to === ME.id) SMS.recv(m, f); break; // 💬 휴대폰 문자
+      case 'sms': if (m.to === ME.id) SMS.recv(m, f); break;
+      case 'xfer': if (m.to === ME.id) XFER.recv(m, f); break; // 금액을 고르는 송금 (받는 쪽에서 금액·10분 한도 검사)
+      case 'giveItem': if (m.to === ME.id) GIVE.recv(m, f); break; // 물건 건네기
+      case 'locShare': if (m.to === ME.id) LOC.recv(m, f); break; // 위치 공유 // 💬 휴대폰 문자
       case 'chat': { if (!NET.rate((m.sys ? 's' : 'c') + (f || '?'), m.sys ? 10 : 6, 6)) break; if (m.sys) UI.chatLine(null, m.m); else { const rp = G.players.get(f); UI.chatLine(rp ? displayName(f, rp.name) : '?', m.m); if (rp) rp.char.say(m.m); } break; }
       case 'shot': { if (!Array.isArray(m.a) || !Array.isArray(m.b) || !Number.isFinite(m.a[0] + m.a[1] + m.a[2] + m.b[0] + m.b[1] + m.b[2])) break; const a = { x: m.a[0], y: m.a[1], z: m.a[2] }, b = { x: m.b[0], y: m.b[1], z: m.b[2] }; showShot(a, b, m.w, m.i); const rp = G.players.get(f); if (rp) { rp.act = 'shoot'; rp.actT = 0; } break; }
       case 'act': { const rp = G.players.get(f); if (rp) { rp.act = m.a; rp.actT = 0; if (PUNCH_MOVES[m.a] && sameSpace(rp)) sfx('whoosh', rp.x, rp.z, 0.7); } break; }
