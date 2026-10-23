@@ -245,7 +245,8 @@ const DRIVE = {
   input(v) {
     const K = KEYS; const accV = K['w'] || K['arrowup'] ? 1 : INP.dAcc ? (INP.dAccV ?? 1) : 0, acc = accV > 0, L = !!(K['a'] || K['arrowleft'] || INP.dL), R = !!(K['d'] || K['arrowright'] || INP.dR), brk = !!(K[' '] || K['s'] || K['arrowdown'] || INP.dBrk);
     const inp = { pedal: true, throttle: accV, steer: (L ? 1 : 0) - (R ? 1 : 0), brake: false, hand: false, up: false, down: false };
-    if (brk) { if (v.speed > 2.5) { inp.brake = true; inp.hand = v.speed > 6 && (L || R); inp.throttle = 0; } else if (v.speed < -2.5) inp.brake = true; else inp.throttle = -1; } // 멈췄을 때 브레이크를 누르고 있으면 천천히 후진
+    const shift = !!(K['shift'] || K['ShiftLeft'] || K['ShiftRight']); if (shift && (L || R) && v.speed > 6 && v.kind === 'car') { inp.hand = true; } // PC: Shift+핸들 = 드리프트
+    if (brk) { if (v.speed > 2.5) { inp.brake = true; inp.hand = inp.hand || (IS_TOUCH && v.speed > 11 && (L || R)); inp.throttle = 0; } /* 그냥 브레이크는 똑바로 선다 (PC에서 S+핸들이 항상 드리프트가 되던 문제) */ else if (v.speed < -2.5) inp.brake = true; else inp.throttle = -1; } // 멈췄을 때 브레이크를 누르고 있으면 천천히 후진
     return inp;
   },
   ui() {

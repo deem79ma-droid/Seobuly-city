@@ -119,7 +119,7 @@ function updateConstruction(dt, cam) {
   if (G.isHost) {
     for (const p of PLOTS) {
       if (p.state === 'building') { p.progress = Math.min(1, p.progress + dt / (BUILD_DESIGNS[p.design].time)); if (p.progress >= 1) { p.state = 'done'; syncPlotVisual(p); onBuildDone(p); NET.send({ t: 'plot', p: plotState(p) }); savePlots(); } }
-      if (p.state === 'done' && BUILD_DESIGNS[p.design].income) p.bank = (p.bank || 0) + designIncome(p) * dt / 60;
+      if (p.state === 'done' && BUILD_DESIGNS[p.design].income) p.bank = Math.min(designIncome(p) * 360, (p.bank || 0) + designIncome(p) * dt / 60); // 6시간분까지만 쌓인다 (방장이 켜 두기만 하면 무한히 쌓이던 문제)
     }
     if ((G._plotSync = (G._plotSync || 0) - dt) <= 0) { G._plotSync = 2; const act = PLOTS.filter(p => p.state === 'building'); if (act.length) NET.send({ t: 'plots', ps: act.map(plotState) }); }
   }

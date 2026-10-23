@@ -203,7 +203,11 @@ function pedFight(p, dt) {
   const tp = targetPos(p.target); if (!tp) { p.state = p.raid ? 'raid' : 'walk'; p.target = null; if (!p.raid) snapToNearestEdge(p); return; }
   if (p.hitAt && G.t >= p.hitAt) { p.hitAt = 0; if (Math.hypot(tp.x - p.x, tp.z - p.z) < 2.2) { dealDamage(p.target, p.weapon === 'bat' ? 18 : (p.kind === 'police' ? 1 : 3), 'n' + p.id, { kind: 'melee', w: p.weapon === 'bat' ? 'bat' : 'fist' }); sfx('punch', p.x, p.z); } }
   const dx = tp.x - p.x, dz = tp.z - p.z, d = Math.hypot(dx, dz);
-  const W = WEAPONS[p.weapon]; const ranged = !W.melee; const want = ranged ? (p.kind === 'police' ? 14 : 11) : 1.3;
+  const W = WEAPONS[p.weapon]; const ranged = !W.melee;
+  // 👮 경찰은 범죄 정도에 맞게: ★4 이상은 권총, 그 아래는 테이저·마취총(경고 먼저) → 쓰러지면 다가가 수갑
+  const tw0 = p.target.kind === 'me' ? ME.wanted : p.target.kind === 'player' ? (G.players.get(p.target.id)?.wanted || 0) : 9;
+  const nl = p.kind === 'police' && ranged && p.target.kind !== 'ped' && tw0 < 4 && typeof POLRX !== 'undefined';
+  const want = nl ? (POLRX.stunned(p) ? 1.2 : 9) : ranged ? (p.kind === 'police' ? 14 : 11) : 1.3;
   p.yaw = dampAng(p.yaw, Math.atan2(dx, dz), 8, dt);
   const cop = p.kind === 'police';
   // 👮 경찰 너프: 달리는 플레이어보다 느리고, 10초 이상 멀리 놓치면 추적을 포기한다 (끝까지 쫓아와 죽이지 않는다)
@@ -216,7 +220,8 @@ function pedFight(p, dt) {
   // police: low wanted → melee only
   const tgtWanted = p.target.kind === 'me' ? ME.wanted : p.target.kind === 'player' ? (G.players.get(p.target.id)?.wanted || 0) : 9;
   const useGun = ranged && !(p.kind === 'police' && tgtWanted < 4 && p.target.kind !== 'ped'); // 경찰 총은 ★4부터
-  if (p.fireT <= 0) {
+  if (p.fireT <= 0 && nl && !POLRX.stunned(p) && d < 13 && d > 2.2) { const mode = POLRX.mode(p); POLRX.shootNL(p, mode === 'gun' ? 'tranq' : mode, tp, d); }
+  else if (p.fireT <= 0) {
     if (useGun && d < 70) {
       p.fireT = W.rate * (W.auto ? rnd(1, 3) : rnd(2.5, 5)); p.act = 'shoot'; p.actT = 0;
       // LOS

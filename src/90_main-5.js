@@ -89,6 +89,7 @@ function initLobby() {
 // 폰으로 링크를 열면: 가로모드 + 데스크톱 사이트 안내 (확인 누르면 닫힘)
 function mobileTip() {
   if (document.getElementById('mobTip')) return;
+  try { if (localStorage.getItem('sbc3d_mtip') || innerWidth > innerHeight) return; localStorage.setItem('sbc3d_mtip', '1'); } catch (e) { } // 처음 한 번만, 세로 화면일 때만 (매번 화면을 막던 안내)
   const el = document.createElement('div'); el.id = 'mobTip';
   el.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(5,6,10,.82);padding:16px;font-family:inherit';
   el.innerHTML = '<div style="max-width:340px;width:100%;background:#12141c;border:1px solid #2a2f40;border-radius:16px;padding:22px 20px;text-align:center;color:#eef0f6;box-shadow:0 10px 40px rgba(0,0,0,.5)">'

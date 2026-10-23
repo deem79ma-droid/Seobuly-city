@@ -40,7 +40,7 @@ const UI = {
   updateWeapon() { const W = WEAPONS[ME.weapon]; $('#wName').textContent = `${W.icon} ${W.name}`; $('#wAmmo').textContent = W.melee ? (W.chop ? '나무를 베면 목재 획득' : '') : `${ME.mag[ME.weapon] || 0} / ${ME.ammo[ME.weapon] || 0}${ME.reloadT > 0 ? ' · 재장전…' : ''}`; this.buildHotbar(); },
   damageFlash(a) { const e = $('#dmgFlash'); e.style.transition = 'none'; e.style.opacity = Math.min(0.9, 0.3 + a); requestAnimationFrame(() => { e.style.transition = 'opacity .5s'; e.style.opacity = 0; }); },
   hitMarker() { const c = $('#cross'); c.classList.add('hit'); clearTimeout(this._hm); this._hm = setTimeout(() => c.classList.remove('hit'), 120); sfx('hit', undefined, undefined, 0.3); },
-  setPrompt(it) { const el = $('#prompt'); if (!it) { el.classList.add('hidden'); return; } el.classList.remove('hidden'); el.innerHTML = IS_TOUCH ? `<kbd>${it.key === 'F' ? '🚗' : '✋'}</kbd>${escHtml(it.label)}` : `<kbd>${escHtml(it.key)}</kbd>${escHtml(it.label)}`; },
+  setPrompt(it) { const el = $('#prompt'); if (!it) { el.classList.add('hidden'); return; } el.classList.remove('hidden'); const k = IS_TOUCH ? '누르기' : it.key; const html = `<kbd>${escHtml(k)}</kbd>${escHtml(it.label)}`; if (el._h !== html) { el._h = html; el.innerHTML = html; } },
   // ---------- chat ----------
   openChat() { const i = $('#chatIn'); i.classList.remove('hidden'); i.focus(); if (document.pointerLockElement) document.exitPointerLock(); },
   closeChat() { const i = $('#chatIn'); i.value = ''; i.classList.add('hidden'); i.blur(); },
@@ -73,7 +73,9 @@ const UI = {
       b.innerHTML = `${it.ic ? `<span class="ic">${it.ic}</span>` : ''}<span class="t"></span>${it.p !== undefined && (typeof it.p === 'number' ? it.p > 0 : it.p !== '') ? `<span class="p">${typeof it.p === 'number' ? fmtMoney(it.p) : it.p}</span>` : ''}${it.d ? `<span class="d"></span>` : ''}`;
       b.querySelector('.t').textContent = it.t; if (it.d) b.querySelector('.d').textContent = it.d;
       b.onclick = () => {
-        AU.init(); sfx('ui'); if (it.dis) { toast(it.disMsg || '사용할 수 없다'); return; }
+        AU.init(); sfx('ui'); if (it.dis) { toast(it.disMsg || '사용할 수 없다'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
+        // 비싼 물건(₩50,000 이상)은 한 번 더 눌러야 결제 — 실수로 큰돈이 나가지 않게
+        if (typeof it.p === 'number' && it.p >= 50000 && !it.free && b.dataset.cf !== '1') { b.dataset.cf = '1'; b.classList.add('confirm'); const pe = b.querySelector('.p'); if (pe) { pe._o = pe._o || pe.textContent; pe.textContent = `한 번 더 누르면 ${fmtMoney(it.p)} 결제`; } clearTimeout(b._cfT); b._cfT = setTimeout(() => { b.dataset.cf = ''; b.classList.remove('confirm'); if (pe && pe._o) pe.textContent = pe._o; }, 2600); return; }
         const go = () => { if (typeof it.p === 'number' && it.p > 0 && !it.free) { if (CREDIT.blocked()) { toast('⛔ 신용불량자 — 빚을 갚기 전엔 살 수 없다'); sfx('error'); return; } if (!CARD.pay(it._adj ?? it.p)) { toast('💸 돈이 부족하다 (현금 + 카드)'); sfx('error'); return; } } const keep = it.fn && it.fn(b); if (!keep && !it.stay) this.closeMenu(); else if (opts.refresh) opts.refresh(); };
         if (this._staff && typeof it.p === 'number' && it.p > 0 && !it.free) { it._adj = Math.max(10, Math.round(it.p * REP.priceMul() / 10) * 10); if (REP.priceMul() === 1) it._adj = it.p; STAFF.checkout(this._staff, it, go); } else { delete it._adj; go(); } // 직원이 있는 가게: 직원에게 계산
       };
@@ -215,7 +217,7 @@ const UI = {
     const D = BUILD_DESIGNS[p.design];
     if (!mine) { this.openMenu(`🏠 ${p.ownerName}의 ${D.name}`, `${R}`, [{ ic: '🔔', t: '초인종 누르기', p: 0, fn: () => { NET.send({ t: 'chat', m: `🔔 ${ME.name}님이 ${p.ownerName}님 집 초인종을 눌렀다`, sys: 1 }); toast('딩동~'); } }]); return; }
     const items = [{ ic: '🛏️', t: '휴식', p: 0, d: '체력·스태미나 회복', fn: () => { ME.hp = 100; ME.stamina = 100; ME.drunk = 0; toast('😴 푹 쉬었다'); saveGame(); } }, { ic: '📍', t: '스폰 지점으로 설정', p: 0, d: '사망 시 여기서 부활', fn: () => { ME.homePlot = p.id; toast('📍 집이 스폰 지점이 되었다'); saveGame(); } }];
-    if (D.income) items.push({ ic: '💰', t: '임대 수익 수령', p: `${fmtMoney(p.bank || 0)} 적립`, fn: () => plotRequest({ t: 'collect', p: p.id }) });
+    if (D.income) items.push({ ic: '💰', t: '임대 수익 수령', p: `${fmtMoney(p.bank || 0)} 적립`, d: `최대 ${fmtMoney(Math.round(designIncome(p) * 360))}까지 쌓인다 (6시간분) — 가득 차면 더 안 쌓이니 자주 받자`, fn: () => plotRequest({ t: 'collect', p: p.id }) });
     items.push({ ic: '🚗', t: '차고에서 차 꺼내기', p: 0, fn: () => { setTimeout(() => this.openGarage(), 50); } });
     this.openMenu(`🏠 내 ${D.name}`, R, items);
   },
@@ -247,8 +249,9 @@ const UI = {
   phIcons(box) {
     for (const b of box.querySelectorAll('.item')) {
       let ic = b.querySelector('.ic'); if (!ic) { ic = document.createElement('span'); ic.className = 'ic'; b.insertBefore(ic, b.firstChild); }
-      const t = (b.querySelector('.t').textContent || '?').trim(); const g = t.replace(/^[^가-힣A-Za-z0-9]+/, '')[0] || '?'; ic.textContent = g;
-      const h = (hashStr(t) % 360); ic.style.background = `linear-gradient(145deg,hsl(${h},55%,42%),hsl(${(h + 30) % 360},60%,26%))`; ic.style.color = '#fff'; ic.style.fontWeight = '900'; ic.style.fontSize = '22px';
+      const t = (b.querySelector('.t').textContent || '?').trim(); const A = typeof appIcon === 'function' ? appIcon(t) : null;
+      const h = A ? A.h : (hashStr(t) % 360); ic.classList.toggle('svg', !!A); if (A) ic.innerHTML = A.svg; else { ic.textContent = t.replace(/^[^가-힣A-Za-z0-9]+/, '')[0] || '?'; ic.style.fontWeight = '900'; ic.style.fontSize = '22px'; } // 직접 그린 선 아이콘 (없으면 첫 글자)
+      ic.style.background = `linear-gradient(150deg,hsl(${h},62%,52%),hsl(${(h + 25) % 360},58%,32%))`; ic.style.color = '#fff';
       const d = b.querySelector('.d'); if (d) b.title = d.textContent;
     }
   },
@@ -308,7 +311,7 @@ const UI = {
       { ic: '💾', t: '저장', p: 0, fn: () => { saveGame(); savePlots(); toast('💾 저장 완료'); } },
       { ic: '🚪', t: G.online ? '서버 나가기' : '메인 화면으로', p: 0, d: G.online ? (G.isHost ? '방장이 나가면 방이 닫히거나 방장이 넘어가요' : '저장하고 로비로 돌아가요') : '저장하고 로비로 돌아가요', fn: () => setTimeout(() => this.confirmLeave(), 30) },
       { ic: '🎯', t: '쉬운 조작 · 끼임 탈출', p: 0, d: '사격 보정 · 자동 달리기 · 끼임 탈출', fn: () => setTimeout(() => this.openEasy(), 30) },
-      { ic: '🖱️', t: '마우스 감도', p: 0, d: 'x' + (G.sens || 1), dis: IS_TOUCH, disMsg: '터치에선 필요 없어요', fn: () => setTimeout(() => this.openSens(), 30) },
+      { ic: '🖱️', t: IS_TOUCH ? '시점 감도' : '마우스 감도', p: 0, d: 'x' + (G.sens || 1), fn: () => setTimeout(() => this.openSens(), 30) },
       { ic: '❓', t: '조작법 (F1)', p: 0, fn: () => setTimeout(() => this.openHelp(), 30) },
       ...QUEST.phoneItems(),
       SMS.phoneItem(),
@@ -482,14 +485,14 @@ const UI = {
   base.style.left = knob.style.left = (jx - jox) + 'px';
   base.style.top = knob.style.top = (jy - joy0) + 'px';
 }, { passive: false });
-    joy.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === jid) { let dx = t.clientX - jx, dy = t.clientY - jy; const l = Math.hypot(dx, dy), m = 60; if (l > m) { dx *= m / l; dy *= m / l; } knob.style.left = (jx - jox + dx) + 'px'; knob.style.top = (jy - joy0 + dy) + 'px'; INP.mx = dx / m; INP.mz = -dy / m; INP.joyMag = Math.min(1, l / m); } }, { passive: false });
+    joy.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === jid) { let dx = t.clientX - jx, dy = t.clientY - jy; const l = Math.hypot(dx, dy), m = 58; if (l > m) { /* 손가락이 원 밖으로 나가면 조이스틱 중심이 따라온다 (방향 바꿀 때 다시 끌어올 필요 없음) */ const over = l - m; jx += dx / l * over; jy += dy / l * over; base.style.left = (jx - jox) + 'px'; base.style.top = (jy - joy0) + 'px'; dx *= m / l; dy *= m / l; } knob.style.left = (jx - jox + dx) + 'px'; knob.style.top = (jy - joy0 + dy) + 'px'; const raw = Math.min(1, l / m), dz = 0.14, mag = raw < dz ? 0 : (raw - dz) / (1 - dz), ll = Math.max(1e-6, Math.hypot(dx, dy)); /* 데드존: 살짝 닿은 손가락에 캐릭터가 꿈틀대지 않게 */ INP.mx = dx / ll * mag; INP.mz = -dy / ll * mag; INP.joyMag = mag; } }, { passive: false });
     UI.joyReset = () => { if (jid !== null) { jid = null; base.style.display = knob.style.display = 'none'; } };
     const jend = e => { for (const t of e.changedTouches) if (t.identifier === jid) { jid = null; INP.mx = INP.mz = 0; INP.joyMag = 0; base.style.display = knob.style.display = 'none'; } };
     joy.addEventListener('touchend', jend); joy.addEventListener('touchcancel', jend);
     // look
     const look = $('#look'); let lid = null, lx = 0, ly = 0;
     look.addEventListener('touchstart', e => { e.preventDefault(); AU.init(); const t = e.changedTouches[0]; lid = t.identifier; lx = t.clientX; ly = t.clientY; }, { passive: false });
-    look.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === lid) { const s = INP.aim ? 0.0035 : 0.0062; CAM.yaw -= (t.clientX - lx) * s; CAM.pitch = clamp(CAM.pitch + (t.clientY - ly) * s, -1.25, 1.3); lx = t.clientX; ly = t.clientY; CAM.lookT = G.t; } }, { passive: false });
+    look.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === lid) { const s = (INP.aim ? 0.0034 : 0.0058) * (G.sens || 1); const ddx = t.clientX - lx, ddy = t.clientY - ly; CAM.yaw -= ddx * s; CAM.pitch = clamp(CAM.pitch + ddy * s * 0.8, -1.25, 1.3); lx = t.clientX; ly = t.clientY; CAM.lookT = G.t; } }, { passive: false });
     const lend = e => { for (const t of e.changedTouches) if (t.identifier === lid) lid = null; }; look.addEventListener('touchend', lend); look.addEventListener('touchcancel', lend);
   },
   updateTouch() {

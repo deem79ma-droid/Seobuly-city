@@ -4,7 +4,7 @@
 //  - 카지노 안에서는 현금 대신 토큰으로 베팅한다. 토큰 1개 = ₩1,000 · 되팔 때는 95%
 //  - 토큰은 카지노 계정에 보관돼서 죽어도 잃지 않는다 (게임 저장에 들어간다)
 //  - 이모지는 빌드에서 빠지므로 카드 무늬 · 슬롯 그림은 전부 캔버스로 그린다
-const TOKEN_WON = 1000, TOKEN_SELL = 0.95;
+const TOKEN_WON = 1000, TOKEN_SELL = 0.95, TOKEN_CAP = 1000; // 현금으로 살 수 있는 보유 한도 1,000개(₩100만 · 카드 한도와 같음) — 토큰을 '죽어도 안 잃는 금고'로 쓰지 못하게. 딴 토큰은 한도를 넘어도 그대로
 const WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
 const RED_N = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 const rouCol = n => n === 0 ? '#1a8a3a' : RED_N.has(n) ? '#c8202c' : '#1a1a1e';
@@ -62,12 +62,12 @@ const CSN = {
     document.body.appendChild(ov); this.body = ov.querySelector('#csnBd'); $('#menu').classList.add('hidden'); UI.menuOpen = true; UI._onClose = () => this.close(true); if (document.pointerLockElement) document.exitPointerLock();
     ov.querySelector('#csnX').onclick = () => { if (back) back(); else UI.closeMenu(); };
     const b = this.body; const draw = () => {
-      this.refresh(); b.innerHTML = `<div class="msg" style="font-size:15px;opacity:.9">현금을 토큰으로 바꿔서 베팅한다 · 토큰 1개 = ₩${TOKEN_WON.toLocaleString()} (되팔 때 ${Math.round(TOKEN_SELL * 100)}%)<br>카드 잔액까지 합쳐서 결제된다</div><div style="font-weight:900;color:#ffd34a">토큰 사기</div><div class="row" id="exB"></div><div style="font-weight:900;color:#ffd34a;margin-top:6px">현금으로 바꾸기</div><div class="row" id="exS"></div><div class="msg" id="exM"></div>`;
-      const buy = (n) => { const cost = n * TOKEN_WON; if (n < 1) return; if (!CARD.pay(cost)) { toast('돈이 모자라다 (현금+카드)'); sfx('error'); return; } this.tokens += n; sfx('cash'); saveGame(); draw(); };
+      this.refresh(); b.innerHTML = `<div class="msg" style="font-size:15px;opacity:.9">현금을 토큰으로 바꿔서 베팅한다 · 토큰 1개 = ₩${TOKEN_WON.toLocaleString()} (되팔 때 ${Math.round(TOKEN_SELL * 100)}%)<br>카드 잔액까지 합쳐서 결제된다 · 현금으로는 ${TOKEN_CAP.toLocaleString()}개까지만 보유할 수 있다 (딴 토큰은 제한 없음)</div><div style="font-weight:900;color:#ffd34a">토큰 사기</div><div class="row" id="exB"></div><div style="font-weight:900;color:#ffd34a;margin-top:6px">현금으로 바꾸기</div><div class="row" id="exS"></div><div class="msg" id="exM"></div>`;
+      const room = Math.max(0, TOKEN_CAP - this.tokens); const buy = (n) => { n = Math.min(n, Math.max(0, TOKEN_CAP - this.tokens)); if (n < 1) { toast(`토큰은 현금으로 ${TOKEN_CAP.toLocaleString()}개까지만 살 수 있다 — 먼저 베팅하거나 바꾸자`, 3000); sfx('error'); return; } const cost = n * TOKEN_WON; if (!CARD.pay(cost)) { toast('돈이 모자라다 (현금+카드)'); sfx('error'); return; } this.tokens += n; sfx('cash'); saveGame(); draw(); };
       const sell = (n) => { n = Math.min(n, this.tokens); if (n < 1) return; this.tokens -= n; const g = Math.floor(n * TOKEN_WON * TOKEN_SELL); ME.money += g; sfx('cash'); toast(`토큰 ${n}개 → ${fmtMoney(g)}`); saveGame(); draw(); };
       const money = Math.max(0, ME.money) + CARD.bal;
-      for (const n of [10, 50, 100, 500]) { const x = document.createElement('button'); x.className = 'c'; x.textContent = `${n}개 (${fmtMoney(n * TOKEN_WON)})`; x.disabled = money < n * TOKEN_WON; x.onclick = () => buy(n); $('#exB').appendChild(x); }
-      { const x = document.createElement('button'); x.className = 'c'; x.textContent = '가진 돈 전부'; x.disabled = money < TOKEN_WON; x.onclick = () => buy(Math.floor(money / TOKEN_WON)); $('#exB').appendChild(x); }
+      for (const n of [10, 50, 100, 500]) { const x = document.createElement('button'); x.className = 'c'; x.textContent = `${n}개 (${fmtMoney(n * TOKEN_WON)})`; x.disabled = money < n * TOKEN_WON || room < n; x.onclick = () => buy(n); $('#exB').appendChild(x); }
+      { const x = document.createElement('button'); x.className = 'c'; x.textContent = room < Math.floor(money / TOKEN_WON) ? `한도까지 (${room}개)` : '가진 돈 전부'; x.disabled = money < TOKEN_WON || room < 1; x.onclick = () => buy(Math.min(room, Math.floor(money / TOKEN_WON))); $('#exB').appendChild(x); }
       for (const n of [10, 50, 100]) { const x = document.createElement('button'); x.className = 'c g'; x.textContent = `${n}개 팔기`; x.disabled = this.tokens < n; x.onclick = () => sell(n); $('#exS').appendChild(x); }
       { const x = document.createElement('button'); x.className = 'c g'; x.textContent = '토큰 전부 팔기'; x.disabled = this.tokens < 1; x.onclick = () => sell(this.tokens); $('#exS').appendChild(x); }
     }; draw();
