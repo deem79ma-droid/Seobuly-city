@@ -23,9 +23,10 @@ const MOVE = LIFE2.reg({
     this.susp = N(v.susp, 0, 1200); this.pts = N(v.pts, 0, 200); this.tcard = !!v.tcard; this.fuelCard = !!v.fuelCard; this.voice = !!v.voice;
     this.carIns = v.carIns && typeof v.carIns === 'object' ? { wait: N(v.carIns.wait, 0, 180), t: N(v.carIns.t, 0, 600, 600) } : null;
     this.myCar = v.myCar && Number.isFinite(+v.myCar.x) ? { x: +v.myCar.x, z: +v.myCar.z, n: String(v.myCar.n || '내 차').slice(0, 20) } : null;
+    this.warned = !!v.warned; this.guided = !!v.guided;
     this.test = null; this.ride = null;
   },
-  save() { return { lic: this.lic, susp: Math.round(this.susp), pts: Math.round(this.pts), tcard: this.tcard, fuelCard: this.fuelCard, voice: this.voice, carIns: this.carIns ? { wait: Math.round(this.carIns.wait), t: Math.round(this.carIns.t) } : null, myCar: this.myCar }; },
+  save() { return { lic: this.lic, susp: Math.round(this.susp), pts: Math.round(this.pts), tcard: this.tcard, fuelCard: this.fuelCard, voice: this.voice, carIns: this.carIns ? { wait: Math.round(this.carIns.wait), t: Math.round(this.carIns.t) } : null, myCar: this.myCar, warned: this.warned, guided: this.guided }; },
   // ---------- 정류장 · 역 만들기 (모형 하나로 묶음) ----------
   build() {
     if (this.mesh) return; const mb = new MB();
@@ -99,8 +100,9 @@ const MOVE = LIFE2.reg({
     this._t += dt; if (this._t < 1) return; const s = this._t; this._t = 0;
     if (ADMIN.on) return; const play = LIFE2.playing();
     if (play) { if (this.susp > 0) this.susp = Math.max(0, this.susp - s); if (this.pts > 0) this.pts = Math.max(0, this.pts - s * 5 / 600); }
-    // 무면허 단속
-    if (drv && (v.kind === 'car' || v.kind === 'bike') && v.model !== 'bicycle' && !this.canDrive() && Math.abs(v.speed || 0) > 4 && TRAFFIC_LAW.copsNear(v.x, v.z, 50) && LIFE2.pt > this._nolicT) { this._nolicT = LIFE2.pt + 120; TRAFFIC_LAW.cool = 0; TRAFFIC_LAW.fine(30000, this.lic ? '면허 정지 중 운전' : '무면허 운전', false); }
+    // 무면허 단속 (처음 걸리면 경고 · 면허 없는 새 사람에게는 처음 운전할 때 안내)
+    if (drv && !this.lic && !this.guided && !this.test && (v.kind === 'car' || v.kind === 'bike') && v.model !== 'bicycle') { this.guided = true; announce('운전면허가 없다', '경찰 근처에서 걸리면 처음엔 경고, 그다음부터 벌금 · 폰 > 교통 > 운전면허 (필기 ₩5,000 → 도로 주행)'); saveGame(); }
+    if (drv && (v.kind === 'car' || v.kind === 'bike') && v.model !== 'bicycle' && !this.canDrive() && Math.abs(v.speed || 0) > 4 && TRAFFIC_LAW.copsNear(v.x, v.z, 50) && LIFE2.pt > this._nolicT) { this._nolicT = LIFE2.pt + 120; if (!this.lic && !this.warned) { this.warned = true; sfx('error'); announce('무면허 운전 경고', '처음이라 경고만 했다 — 다음에 걸리면 벌금 ₩30,000 · 폰 > 교통 > 운전면허에서 시험을 보자'); saveGame(); } else { TRAFFIC_LAW.cool = 0; TRAFFIC_LAW.fine(30000, this.lic ? '면허 정지 중 운전' : '무면허 운전', false); } }
     // 자동차 보험료
     const I = this.carIns; if (I && play) { if (I.wait > 0) { I.wait = Math.max(0, I.wait - s); if (!I.wait) toast('자동차 보험 대기기간 끝 — 정비소 수리비 50% 할인', 3000); } if ((I.t -= s) <= 0) { I.t = 600; if (CARD.pay(4000)) toast('자동차 보험료 ₩4,000 자동이체', 2400); else { this.carIns = null; toast('보험료를 못 내서 자동차 보험이 해지됐다', 3500); } } }
     this.towTick(s);
@@ -120,11 +122,20 @@ const MOVE = LIFE2.reg({
       this._navT = 2; try { const from = ROUTE.nearestOnRoad(v.x, v.z), to = ROUTE.nearestOnRoad(wp.x, wp.z); const r = from && to ? ROUTE.astar(from, to) : null; this._nav = r ? r.nodes.map(i => NODES[i]) : null; } catch (e) { this._nav = null; }
     }
     const P = this._nav; if (!P) { LIFE2.line(null); return; }
-    let px = v.x, pz = v.z, acc = 0, msg = null; const pts = P.concat([{ x: wp.x, z: wp.z }]);
-    for (let i = 0; i < pts.length - 1 && !msg; i++) { const a = pts[i], b = pts[i + 1]; const d0 = Math.hypot(a.x - px, a.z - pz); acc += d0; if (d0 < 6 && i === 0) { acc = 0; } const ax = a.x - px, az = a.z - pz, bx = b.x - a.x, bz = b.z - a.z; const la = Math.hypot(ax, az), lb = Math.hypot(bx, bz); if (la > 1 && lb > 1) { const cr = (ax * bz - az * bx) / (la * lb), dt2 = (ax * bx + az * bz) / (la * lb); if (dt2 < 0.8) msg = [acc, cr > 0 ? '우회전' : '좌회전']; } px = a.x; pz = a.z; }
-    const dleft = Math.hypot(wp.x - v.x, wp.z - v.z);
-    if (!msg || msg[0] > dleft) { LIFE2.line(`목적지까지 <b>${distTxt(dleft)}</b> · 직진`); return; }
-    const txt = `<b>${distTxt(Math.max(10, Math.round(msg[0] / 10) * 10))}</b> 앞 ${msg[1]}`; LIFE2.line(txt);
+    // 3차: 실제 다음 갈림길만 안내 — 이미 지난 첫 교차로는 버리고, 목적지 바로 앞(80m)이나 마지막 도로점의 꺾임은 '직진'으로 본다
+    const pts = P.concat([{ x: wp.x, z: wp.z }]);
+    while (pts.length > 2) { const a = pts[0], b = pts[1]; const sx = b.x - a.x, sz = b.z - a.z, l = Math.hypot(sx, sz) || 1; const pr = ((v.x - a.x) * sx + (v.z - a.z) * sz) / l; if (pr > 2 || Math.hypot(a.x - v.x, a.z - v.z) < 6) pts.shift(); else break; }
+    let px = v.x, pz = v.z, acc = 0, msg = null, tot = 0;
+    for (let i = 0; i < pts.length; i++) { const a = pts[i]; const d0 = Math.hypot(a.x - px, a.z - pz); tot += d0;
+      if (!msg && i < pts.length - 2) { const b = pts[i + 1]; const ax = a.x - px, az = a.z - pz, bx = b.x - a.x, bz = b.z - a.z; const la = Math.hypot(ax, az), lb = Math.hypot(bx, bz); const nearDest = Math.hypot(a.x - wp.x, a.z - wp.z) < 80;
+        if (la > 6 && lb > 6 && !nearDest) { const cr = (ax * bz - az * bx) / (la * lb), dt2 = (ax * bx + az * bz) / (la * lb); if (dt2 < 0.8) msg = [tot, dt2 < -0.6 ? '유턴' : cr > 0 ? '우회전' : '좌회전']; } }
+      px = a.x; pz = a.z; }
+    const rd = m => m < 100 ? Math.max(10, Math.round(m / 10) * 10) : m < 1000 ? Math.round(m / 50) * 50 : m;
+    const dleft = Math.max(tot, Math.hypot(wp.x - v.x, wp.z - v.z) * 0.9);
+    if (Math.hypot(wp.x - v.x, wp.z - v.z) < 30) { LIFE2.line('<b>목적지 도착</b> · 안전한 곳에 세우자'); return; }
+    if (!msg) { LIFE2.line(`<b>직진</b> · 목적지까지 ${distTxt(rd(dleft))}`); return; }
+    if (msg[0] > 500) { LIFE2.line(`<b>직진 ${distTxt(rd(msg[0]))}</b> · 목적지까지 ${distTxt(rd(dleft))}`); return; }
+    const txt = `<b>${distTxt(rd(msg[0]))}</b> 앞 ${msg[1]} · 목적지까지 ${distTxt(rd(dleft))}`; LIFE2.line(txt);
     if (this.voice && msg[0] < 120 && msg[0] > 40 && this._said !== msg[1] + Math.round(msg[0] / 200)) { this._said = msg[1] + Math.round(msg[0] / 200); try { const u = new SpeechSynthesisUtterance(`${Math.round(msg[0] / 10) * 10}미터 앞 ${msg[1]}`); u.lang = 'ko-KR'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { } }
   },
   // ---------- 폰 앱 ----------
