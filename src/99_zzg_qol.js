@@ -35,8 +35,8 @@ const QOL = {
   // ---------- 191 소리 자막 ----------
   CAP: { pistol: '총소리', smg: '총소리', shotgun: '총소리', rifle: '총소리', sniper: '총소리', explode: '폭발음', horn: '경적', siren: '사이렌', roar: '맹수 울음', bark: '개 짖는 소리', missile: '미사일 소리' },
   caption(type, x, z) {
-    if (!this.o.cap || !G.started || x === undefined || z === undefined) return; const n = this.CAP[type]; if (!n) return; const dx = x - camera.position.x, dz = z - camera.position.z, d = Math.hypot(dx, dz); if (d < 4 || d > 260) return;
-    const now = performance.now(); this._ct = this._ct || {}; if (now - (this._ct[type] || 0) < 1500) return; this._ct[type] = now;
+    if (!this.o.cap || !G.started || x === undefined || z === undefined) return; const n = this.CAP[type]; if (!n) return; const dx = x - camera.position.x, dz = z - camera.position.z, d = Math.hypot(dx, dz); if (d < 4 || d > 160) return;
+    const now = performance.now(); this._ct = this._ct || {}; if (now - (this._ct[type] || 0) < 3000) return; this._ct[type] = now;
     const f = new THREE.Vector3(); camera.getWorldDirection(f); const a = Math.atan2(f.x * dz - f.z * dx, f.x * dx + f.z * dz); const dirs = ['앞', '오른쪽 앞', '오른쪽', '오른쪽 뒤', '뒤', '왼쪽 뒤', '왼쪽', '왼쪽 앞']; const i = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
     let el = document.getElementById('w4cap'); if (!el) { el = document.createElement('div'); el.id = 'w4cap'; document.body.appendChild(el); } const line = document.createElement('div'); line.textContent = `[${n}] ${dirs[(8 - i) % 8]} ${Math.round(d)}m`; el.appendChild(line); while (el.children.length > 3) el.firstChild.remove(); setTimeout(() => line.remove(), 2600);
   },
@@ -52,6 +52,7 @@ const QOL = {
   tips() { const L = document.getElementById('loading'); if (!L || document.getElementById('w4tip')) return; const t = document.createElement('div'); t.id = 'w4tip'; L.appendChild(t); let i = Math.floor(Math.random() * LOAD_TIPS.length); const show = () => { t.textContent = '팁 · ' + LOAD_TIPS[i++ % LOAD_TIPS.length]; }; show(); this._tipI = setInterval(() => { if (L.classList.contains('hidden')) return; show(); }, 3500); },
   intro() {
     let seen = ''; try { seen = localStorage.getItem('sbc3d_w4seen') || ''; } catch (e) { } if (seen) return; try { localStorage.setItem('sbc3d_w4seen', '1'); } catch (e) { }
+    if (typeof QUEST !== 'undefined' && typeof QUEST.tut === 'number') return; // 처음 시작한 사람은 튜토리얼이 먼저 (안내 카드 겹침 방지)
     REC.card('새로 생긴 것 (4차)', ['<b style="display:inline;color:#7fd8ff;font-size:12px">꾸미기</b> 미용실 · 코디 3벌 · 폰 케이스 · 번호판 · 반려동물 이름', '<b style="display:inline;color:#7fd8ff;font-size:12px">치안</b> 수배 게시판 · 자수 · 사회봉사 · 가석방 · 경비원 직업', '<b style="display:inline;color:#7fd8ff;font-size:12px">기록</b> 도감 · 탐험률 · 이달의 목표 · 하루 요약', '<b style="display:inline;color:#7fd8ff;font-size:12px">설정</b> 글자 크기 · 왼손 모드 · 색약 · 소리 자막 · 키 바꾸기'], 16000);
   },
   // ---------- 196 저장 상태 · 199 백업 ----------
