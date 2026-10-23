@@ -380,7 +380,7 @@ const NET = {
       veh: ME.vehicle ? ME.vehicle.id : null, seat: ME.seat, dead: ME.dead ? 1 : 0, j: ME.jail ? 1 : 0, bi: myBi(), rc: POLICE.rcOut(), wanted: ME.wanted, jb: JOBS.id, cr: JOBS.criminal() ? 1 : 0, inm: INMATE.on ? 1 : 0, hp: Math.round(ME.hp), g: { gangA: ME.grudge.gangA || 0, gangB: ME.grudge.gangB || 0 }, gt: G.t };
     if (ME.vehicle && ME.seat === 'd') m.vs = ME.vehicle.state();
     if (TAXI.cab) { m.tc = TAXI.cab.state(); m.tcn = TAXI.partyNow(); m.tcb = ME.vehicle === TAXI.cab ? 1 : 0; } // 내가 부른 택시 (AI 운전) 위치 동기화
-    if (G.t > (HOUSE._hkT || 0)) { HOUSE._hkT = G.t + 2; m.hk = HOUSE.keys(); } // 내 집 열쇠 목록 (가끔)
+    if (G.t > (HOUSE._hkT || 0)) { HOUSE._hkT = G.t + 2; m.hk = HOUSE.keys(); m.hl = HOME.hl(); } // 내 집 열쇠 목록 (가끔)
     return m;
   },
   worldMsg() {
@@ -475,7 +475,7 @@ const NET = {
         const rp = getRemote(f); const nbi = m.bi ?? -1; const jump = rp.first || nbi !== (rp.bi ?? -1) || Math.hypot(m.x - rp.x, m.z - rp.z) > 40; if (jump) { rp.first = false; rp.x = rp.tx = m.x; rp.y = rp.ty = m.y; rp.z = rp.tz = m.z; } rp.bi = nbi; // 건물 출입·순간이동은 미끄러지지 않고 바로 이동
         if (rp.name !== m.n) rp.name = m.n;
         Object.assign(rp, { tx: m.x, ty: m.y, tz: m.z, tyaw: m.yaw, spd: m.spd, gr: m.gr, st: m.st, aim: m.aim, ap: m.ap, w: m.w, dance: m.dance, guard: m.guard, seat: m.seat, dead: !!m.dead, jail: !!m.j, wanted: m.wanted, jb: JOB_BY[m.jb] ? m.jb : 'none', cr: m.cr ? 1 : 0, inm: m.inm ? 1 : 0, hp: m.hp, grudge: m.g || {} });
-        if (Array.isArray(m.hk)) rp.keys = m.hk.slice(0, 40).map(Number);
+        if (Array.isArray(m.hk)) rp.keys = m.hk.slice(0, 40).map(Number); if (m.hl && typeof m.hl === 'object') { const o = {}; for (const [k, v] of Object.entries(m.hl).slice(0, 40)) o[+k] = clamp(v | 0, 0, 2); rp.hl = o; }
         refreshRemoteName(rp); if (G.isHost) POLICE.observe(conn && conn.pid ? conn.pid : f, m.wanted, m.rc);
         // grudge times are sender-relative -> convert
         if (m.g) rp.grudge = { gangA: m.g.gangA ? G.t + (m.g.gangA - m.gt) : 0, gangB: m.g.gangB ? G.t + (m.g.gangB - m.gt) : 0 };
@@ -500,6 +500,11 @@ const NET = {
       case 'sms': if (m.to === ME.id) SMS.recv(m, f); break;
       case 'xfer': if (m.to === ME.id) XFER.recv(m, f); break; // 금액을 고르는 송금 (받는 쪽에서 금액·10분 한도 검사)
       case 'giveItem': if (m.to === ME.id) GIVE.recv(m, f); break; // 물건 건네기
+      case 'mOffer': if (m.to === ME.id) WORK.onMOffer(m, f); break;
+      case 'mDone': if (m.to === ME.id) WORK.onMDone(m, f); break;
+      case 'homeKey': if (m.to === ME.id) HOME.onKey(m, f); break;
+      case 'amb': if (m.to === ME.id) HEALTH.onAmb(m, f); break;
+      case 'vcol': MOVE.onVcol(m, f); break;
       case 'locShare': if (m.to === ME.id) LOC.recv(m, f); break; // 위치 공유 // 💬 휴대폰 문자
       case 'chat': { if (!NET.rate((m.sys ? 's' : 'c') + (f || '?'), m.sys ? 10 : 6, 6)) break; if (m.sys) UI.chatLine(null, m.m); else { const rp = G.players.get(f); UI.chatLine(rp ? displayName(f, rp.name) : '?', m.m); if (rp) rp.char.say(m.m); } break; }
       case 'shot': { if (!Array.isArray(m.a) || !Array.isArray(m.b) || !Number.isFinite(m.a[0] + m.a[1] + m.a[2] + m.b[0] + m.b[1] + m.b[2])) break; const a = { x: m.a[0], y: m.a[1], z: m.a[2] }, b = { x: m.b[0], y: m.b[1], z: m.b[2] }; showShot(a, b, m.w, m.i); const rp = G.players.get(f); if (rp) { rp.act = 'shoot'; rp.actT = 0; } break; }

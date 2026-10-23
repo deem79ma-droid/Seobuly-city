@@ -38,9 +38,18 @@ const CARD_LIMIT = 1000000;
 function cleanSave(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
   let s; try { s = JSON.stringify(d); } catch (e) { return null; } if (s.length > 100000) return null;
-  d = JSON.parse(s); d.money = Math.max(0, Math.min(1e11, Math.floor(+d.money || 0))); d.card = Math.max(0, Math.min(CARD_LIMIT, Math.floor(+d.card || 0))); return d;
+  d = JSON.parse(s); d.money = Math.max(0, Math.min(1e11, Math.floor(+d.money || 0))); d.card = Math.max(0, Math.min(CARD_LIMIT, Math.floor(+d.card || 0)));
+  const B = d.w1 && typeof d.w1 === 'object' && d.w1.bank && typeof d.w1.bank === 'object' ? d.w1.bank : null;
+  if (B) { // 예금 3건 · 합계 500만 원 · 대출 원금 100만 원까지
+    if (!Array.isArray(B.dep)) B.dep = []; B.dep = B.dep.slice(0, 3).filter(x => x && typeof x === 'object'); let room = 5e6; for (const x of B.dep) { x.amt = Math.max(0, Math.min(room, Math.floor(+x.amt || 0))); room -= x.amt; }
+    if (B.loan && typeof B.loan === 'object') { B.loan.p = Math.max(0, Math.min(1e6, Math.floor(+B.loan.p || 0))); B.loan.i = Math.max(0, Math.min(2e5, Math.floor(+B.loan.i || 0))); } else B.loan = null;
+  }
+  return d;
 }
-const wealth = d => (d ? (d.money | 0) + (d.card | 0) : 0);
+// 재산 = 현금 + 카드 + 정기예금 - 대출 남은 돈 - 빚 (예금으로 옮겨 속도 제한을 피하지 못하게)
+const depSum = d => { const b = d && d.w1 && d.w1.bank; if (!b || !Array.isArray(b.dep)) return 0; let s = 0; for (const x of b.dep.slice(0, 3)) s += Math.max(0, Math.floor(+(x && x.amt) || 0)); return s; };
+const loanOwed = d => { const l = d && d.w1 && d.w1.bank && d.w1.bank.loan; return l && typeof l === 'object' ? Math.max(0, Math.floor(+l.p || 0)) + Math.max(0, Math.floor(+l.i || 0)) : 0; };
+const wealth = d => (d ? (d.money | 0) + (d.card | 0) + depSum(d) - loanOwed(d) - Math.max(0, Math.min(1e9, Math.floor(+d.debt || 0))) : 0);
 const acctStub = (env, key) => env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('acct:' + key));
 const acctCall = (env, key, o) => acctStub(env, key).fetch(new Request('https://acct/acct', { method: 'POST', body: JSON.stringify(o) }));
 // IP별 요청 횟수 제한 (IP마다 작은 Durable Object 하나가 최근 요청 시각을 센다)
@@ -86,7 +95,7 @@ export default {
 
 export class GameRoom {
   constructor(ctx, env) {
-    this.ctx = ctx; this.env = env; this.host = null; this.room = null; this.rl = new Map(); this.hits = {};
+    this.ctx = ctx; this.env = env; this.host = null; this.room = null; this.rl = new Map(); this.hits = {}; this.xl = new Map(); this.tk = new Map();
     ctx.blockConcurrencyWhile(async () => { this.host = (await ctx.storage.get('host')) || null; this.room = (await ctx.storage.get('room')) || null; });
   }
   // 지금 접속 중인 플레이어: id → WebSocket (잠들었다 깨어나도 attachment로 복구)
@@ -182,12 +191,12 @@ export class GameRoom {
       eb.b = Math.min(8e6, eb.b + Math.max(0, now - eb.t) / 1000 * 20000); eb.t = now;
       if (prev && wealth(data) > wealth(prev)) { // 현금 + 카드 합계로 본다 (카드로 옮겨 우회하지 못하게)
         const inc = wealth(data) - wealth(prev);
-        if (inc > eb.b) { let cut = Math.ceil(inc - eb.b); const m = Math.min(cut, data.money); data.money -= m; cut -= m; data.card = Math.max(0, data.card - cut); eb.b = 0; a.sus = (a.sus || 0) + 1; await S.put('acct', a); } else eb.b -= inc;
+        if (inc > eb.b) { let cut = Math.ceil(inc - eb.b); const m = Math.min(cut, data.money); data.money -= m; cut -= m; const c = Math.min(cut, data.card); data.card -= c; cut -= c; const B = data.w1 && data.w1.bank; if (cut > 0 && B && Array.isArray(B.dep)) for (const x of B.dep) { const t = Math.min(cut, x.amt); x.amt -= t; cut -= t; } eb.b = 0; a.sus = (a.sus || 0) + 1; await S.put('acct', a); } else eb.b -= inc;
       }
       await S.put('eb', eb);
       await S.put('data', data); await S.put('live', { sid, t: b.end ? 0 : now });
       const R = this.env.GAME_ROOMS.get(this.env.GAME_ROOMS.idFromName('__rank__')); // 랭킹 갱신 (응답은 기다리지 않는다)
-      this.ctx.waitUntil(R.fetch(new Request('https://rank/rankset', { method: 'POST', body: JSON.stringify({ k: acctKey(a.nick), n: a.nick, m: wealth(data), a: Array.isArray(data.ach) ? data.ach.length : 0 }) })).catch(() => { }));
+      this.ctx.waitUntil(R.fetch(new Request('https://rank/rankset', { method: 'POST', body: JSON.stringify({ k: acctKey(a.nick), n: a.nick, m: Math.max(0, wealth(data)), a: Array.isArray(data.ach) ? data.ach.length : 0 }) })).catch(() => { }));
       return json({ ok: 1, money: data.money, card: data.card });
     }
     if (op === 'logout') { await S.put('toks', toks.filter(x => !safeEq(x.t, b.tok))); return json({ ok: 1 }); }
@@ -198,6 +207,24 @@ export class GameRoom {
     const now = Date.now(); let r = this.rl.get(ws); if (!r || now - r.t > 1000) { r = { t: now, n: 0, over: r ? r.over : 0 }; this.rl.set(ws, r); }
     r.n++; const max = id === this.host ? 900 : 90;
     if (r.n > max) { if (r.n === max + 1) r.over++; if (r.over > 5) { try { ws.close(4008, 'flood'); } catch (e) { } } return false; }
+    return true;
+  }
+  // 송금(xfer)·물건 선물(giveItem) 서버 검사
+  //  - 송금 금액은 1천·5천·1만·5만 원만 · 보내는 사람마다 1분 6번 · 10분 합계 10만 원까지
+  //  - 선물은 음식·음료 5종만 · 1분 6번
+  //  - 방장이 '남이 보낸 것'으로 중계할 때는 그 사람이 실제로 보낸 기록(표)이 있어야 한다 (방장이 남인 척 찍어내기 방지)
+  giftOk(from, isHost, m) {
+    const now = Date.now(); const t = m.t; const relay = isHost && typeof m.f === 'string' && m.f !== from;
+    if (t === 'xfer' && ![1000, 5000, 10000, 50000].includes(m.a)) return false;
+    if (t === 'giveItem' && !['food', 'water', 'drink', 'ebar', 'edrink'].includes(m.k)) return false;
+    if (typeof m.to !== 'string') return false;
+    if (relay) { const key = m.f + '|' + t + '|' + m.to + '|' + (m.a || m.k); const L = this.tk.get(key); while (L && L.length && now - L[0] > 30000) L.shift(); if (!L || !L.length) return false; L.shift(); if (!L.length) this.tk.delete(key); return true; }
+    const sender = from; let L = this.xl.get(sender); if (!L) { if (this.xl.size > 400) this.xl.clear(); L = []; this.xl.set(sender, L); }
+    while (L.length && now - L[0].t > 600000) L.shift();
+    if (L.filter(x => x.k === t && now - x.t < 60000).length >= 6) return false;
+    if (t === 'xfer' && L.reduce((s, x) => s + (x.k === 'xfer' ? x.a : 0), 0) + m.a > 100000) return false;
+    L.push({ t: now, k: t, a: t === 'xfer' ? m.a : 0 });
+    if (!isHost) { const key = from + '|' + t + '|' + m.to + '|' + (m.a || m.k); let T = this.tk.get(key); if (!T) { if (this.tk.size > 400) this.tk.clear(); T = []; this.tk.set(key, T); } T.push(now); }
     return true;
   }
   async webSocketMessage(ws, msg) {
@@ -213,6 +240,7 @@ export class GameRoom {
     }
     if (!d.m || typeof d.m !== 'object' || Array.isArray(d.m)) return; // 메시지 모양 검사
     if (!isHost && d.to !== 'host') return; // 게스트는 방장에게만 보낸다 (방장이 확인하고 중계)
+    if ((d.m.t === 'xfer' || d.m.t === 'giveItem') && !this.giftOk(from, isHost, d.m)) return; // 송금·선물: 서버에서도 한도 검사
     const peers = this.peers(); const out = JSON.stringify({ from, m: d.m });
     if (d.to === '*') { for (const [id, w] of peers) if (id !== from && id !== d.ex) this.send(w, out); }
     else if (d.to === 'host') { const h = peers.get(this.host); if (h && this.host !== from) this.send(h, out); }

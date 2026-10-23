@@ -19,6 +19,7 @@ const LIFE2 = {
   _err: {},
   tick(dt) {
     if (!G.started || !this.ready) return;
+    if (this.playing()) this.pt += dt;
     for (const m of this.mods) if (m.tick) { try { m.tick(dt); } catch (e) { if (!this._err[m.key]) { this._err[m.key] = 1; console.error('w1 tick ' + m.key, e); } } }
   },
   interact(cand) { if (!this.ready) return; for (const m of this.mods) if (m.interact) { try { m.interact(cand); } catch (e) { console.warn(e); } } },
@@ -67,3 +68,64 @@ body.touch #needBars{width:96px;gap:3px}body.touch #needBars .nb{font-size:9px}
 `;
   document.head.appendChild(st);
 })();
+// ================= 2차 공통 도구 =================
+// 메뉴 끼워 넣기: 기존 가게·병원·정비소 메뉴에 항목을 더하거나 가격을 바꾼다 (제목으로 찾는다)
+LIFE2.menus = [];
+LIFE2.menu = (re, fn) => { LIFE2.menus.push([re, fn]); };
+{
+  const _om = UI.openMenu; UI.openMenu = function (title, desc, items, opts) {
+    if (Array.isArray(items) && LIFE2.ready) for (const [re, fn] of LIFE2.menus) if (re.test(String(title || ''))) { try { const r = fn(items, String(title || ''), desc); if (Array.isArray(r)) items = r; } catch (e) { console.warn('w2 menu', e); } }
+    return _om.call(this, title, desc, items, opts);
+  };
+}
+// 함수 감싸기: before가 false를 돌려주면 원래 함수를 부르지 않는다 · after(결과, 인자, before 값)
+LIFE2.wrap = (obj, name, before, after) => {
+  const o = obj && obj[name]; if (typeof o !== 'function') return;
+  obj[name] = function () { let pre; if (before) { try { pre = before.apply(this, arguments); } catch (e) { console.warn('w2 wrap', name, e); } if (pre === false) return; } const r = o.apply(this, arguments); if (after) { try { after.call(this, r, arguments, pre); } catch (e) { console.warn('w2 wrap', name, e); } } return r; };
+};
+// 가까운 건물 (장르) · 가까운 시설 (종류)
+LIFE2.nearB = (test, x = anchorOf(ME).x, z = anchorOf(ME).z, max = 1e9) => { let best = null, bd = max; for (const b of BUILDINGS) { if (!b || !b.door || !test(b)) continue; const d = Math.hypot(b.door.x - x, b.door.z - z); if (d < bd) { bd = d; best = b; } } return best; };
+LIFE2.nearF = (type, x = anchorOf(ME).x, z = anchorOf(ME).z) => { let best = null, bd = 1e9; for (const f of FACILITIES) { if (f.type !== type) continue; const d = Math.hypot(f.x - x, f.z - z); if (d < bd) { bd = d; best = f; } } return best; };
+LIFE2.inB = test => { const I = INTERIOR.cur; return I && I.b && test(I.b) ? I.b : null; };
+// 플레이 시간(초) — 실제로 플레이한 시간만 센다
+LIFE2.pt = 0;
+// 객관식 시험: Q = [[질문, [보기…], 정답 번호]] · n문제 중 pass개 이상 맞히면 ok()
+LIFE2.quiz = (title, Q, n, pass, ok, fail) => {
+  const L = Q.slice().sort(() => Math.random() - 0.5).slice(0, n); let i = 0, right = 0;
+  const ask = () => {
+    if (i >= L.length) { setTimeout(() => { if (right >= pass) ok(right); else fail(right); }, 30); return; }
+    const [q, opts, a] = L[i];
+    const ord = opts.map((o, k) => k).sort(() => Math.random() - 0.5); // 보기 순서를 섞는다
+    setTimeout(() => UI.openMenu(`${title} · ${i + 1}/${L.length}`, escHtml(q), ord.map(k => ({ ic: '', t: opts[k], p: '', fn: () => { if (k === a) { right++; sfx('ui'); } else sfx('error'); i++; ask(); } }))), 40);
+  };
+  ask();
+};
+// 버튼 순서 맞히기 (요리 · 정비 미니게임)
+LIFE2.order = (title, desc, seq, choices, done) => {
+  const sh = choices.slice().sort(() => Math.random() - 0.5); let k = 0, bad = 0, fin = false;
+  UI.openMenu(title, desc, [], { extra: `<div class="w2btns">${sh.map((c, i) => `<button type="button" data-i="${i}">${escHtml(c)}</button>`).join('')}</div><div class="desc" id="w2ores" style="text-align:center;min-height:20px"></div>`, after: box => {
+    const r = box.querySelector('#w2ores');
+    const end = ok => { if (fin) return; fin = true; setTimeout(() => { UI.closeMenu(); done(ok, bad); }, ok ? 450 : 700); };
+    box.querySelectorAll('.w2btns button').forEach(b => { b.onclick = () => { if (fin || b.classList.contains('ok')) return; const c = sh[+b.dataset.i]; if (c === seq[k]) { b.classList.add('ok'); k++; sfx('ui'); if (r) r.textContent = `${k}/${seq.length}`; if (k >= seq.length) end(true); } else { bad++; b.classList.add('ng'); setTimeout(() => b.classList.remove('ng'), 300); sfx('error'); if (bad >= 2) { if (r) r.textContent = '순서가 틀렸다 — 실패'; end(false); } } }; });
+    UI._onClose = () => { if (!fin) { fin = true; done(false, bad); } };
+  } });
+};
+{
+  const st = document.createElement('style'); st.id = 'w2Css';
+  st.textContent = `
+.w2btns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.w2btns button{min-height:48px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:linear-gradient(160deg,#2a3150,#1a1f33);color:#e8ecf6;font:800 13px 'Noto Sans KR',sans-serif;cursor:pointer;padding:6px}
+.w2btns button.ok{background:linear-gradient(160deg,#2e7a4a,#1d5434);border-color:#7fd88a;color:#fff}
+.w2btns button.ng{background:linear-gradient(160deg,#8a2a2a,#5a1a1a)}
+#w2line{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));padding:6px 14px;border-radius:12px;background:rgba(12,16,28,.78);border:1px solid rgba(255,255,255,.12);color:#e8ecf6;font:800 13px 'Noto Sans KR',sans-serif;pointer-events:none;display:none;white-space:nowrap;z-index:6;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+#w2line b{color:#ffd34a}
+body.touch #w2line{bottom:auto;top:calc(56px + env(safe-area-inset-top));font-size:12px}
+#w2ride{position:fixed;inset:0;pointer-events:none;z-index:7;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(6,10,20,.25),rgba(6,10,20,.75))}
+#w2ride div{padding:14px 22px;border-radius:16px;background:rgba(12,16,28,.85);border:1px solid rgba(255,255,255,.14);color:#fff;font:800 15px 'Noto Sans KR',sans-serif;text-align:center}
+#w2ride small{display:block;opacity:.75;font-weight:600;margin-top:4px}
+#w2ride i{display:block;height:6px;border-radius:4px;background:rgba(255,255,255,.12);margin-top:10px;overflow:hidden}#w2ride i b{display:block;height:100%;background:linear-gradient(90deg,#4a9aff,#9ad0ff)}
+`;
+  document.head.appendChild(st);
+}
+// 화면 아래 안내 한 줄 (내비 · 버스 노선 · 졸음 경고) — 여러 모듈이 나눠 쓴다
+LIFE2.line = (txt) => { let el = document.getElementById('w2line'); if (!el) { el = document.createElement('div'); el.id = 'w2line'; document.body.appendChild(el); } if (!txt) { if (el.style.display !== 'none') el.style.display = 'none'; return; } if (el._t !== txt) { el._t = txt; el.innerHTML = txt; } if (el.style.display !== 'block') el.style.display = 'block'; };
