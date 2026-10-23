@@ -211,20 +211,21 @@ export class GameRoom {
   }
   // 송금(xfer)·물건 선물(giveItem) 서버 검사
   //  - 송금 금액은 1천·5천·1만·5만 원만 · 보내는 사람마다 1분 6번 · 10분 합계 10만 원까지
-  //  - 선물은 음식·음료 5종만 · 1분 6번
+  //  - 선물은 음식·음료 5종만 · 1분 6번 (우체국 택배 parcel도 같은 5종 · 한 번에 5개까지)
   //  - 방장이 '남이 보낸 것'으로 중계할 때는 그 사람이 실제로 보낸 기록(표)이 있어야 한다 (방장이 남인 척 찍어내기 방지)
   giftOk(from, isHost, m) {
     const now = Date.now(); const t = m.t; const relay = isHost && typeof m.f === 'string' && m.f !== from;
     if (t === 'xfer' && ![1000, 5000, 10000, 50000].includes(m.a)) return false;
-    if (t === 'giveItem' && !['food', 'water', 'drink', 'ebar', 'edrink'].includes(m.k)) return false;
+    if ((t === 'giveItem' || t === 'parcel') && !['food', 'water', 'drink', 'ebar', 'edrink'].includes(m.k)) return false;
+    if (t === 'parcel' && !(Number.isInteger(m.n) && m.n >= 1 && m.n <= 5)) return false; // 우체국 택배: 한 번에 5개까지
     if (typeof m.to !== 'string') return false;
-    if (relay) { const key = m.f + '|' + t + '|' + m.to + '|' + (m.a || m.k); const L = this.tk.get(key); while (L && L.length && now - L[0] > 30000) L.shift(); if (!L || !L.length) return false; L.shift(); if (!L.length) this.tk.delete(key); return true; }
+    if (relay) { const key = m.f + '|' + t + '|' + m.to + '|' + (m.a || m.k) + (t === 'parcel' ? ':' + m.n : ''); const L = this.tk.get(key); while (L && L.length && now - L[0] > 30000) L.shift(); if (!L || !L.length) return false; L.shift(); if (!L.length) this.tk.delete(key); return true; }
     const sender = from; let L = this.xl.get(sender); if (!L) { if (this.xl.size > 400) this.xl.clear(); L = []; this.xl.set(sender, L); }
     while (L.length && now - L[0].t > 600000) L.shift();
     if (L.filter(x => x.k === t && now - x.t < 60000).length >= 6) return false;
     if (t === 'xfer' && L.reduce((s, x) => s + (x.k === 'xfer' ? x.a : 0), 0) + m.a > 100000) return false;
     L.push({ t: now, k: t, a: t === 'xfer' ? m.a : 0 });
-    if (!isHost) { const key = from + '|' + t + '|' + m.to + '|' + (m.a || m.k); let T = this.tk.get(key); if (!T) { if (this.tk.size > 400) this.tk.clear(); T = []; this.tk.set(key, T); } T.push(now); }
+    if (!isHost) { const key = from + '|' + t + '|' + m.to + '|' + (m.a || m.k) + (t === 'parcel' ? ':' + m.n : ''); let T = this.tk.get(key); if (!T) { if (this.tk.size > 400) this.tk.clear(); T = []; this.tk.set(key, T); } T.push(now); }
     return true;
   }
   async webSocketMessage(ws, msg) {
@@ -240,7 +241,7 @@ export class GameRoom {
     }
     if (!d.m || typeof d.m !== 'object' || Array.isArray(d.m)) return; // 메시지 모양 검사
     if (!isHost && d.to !== 'host') return; // 게스트는 방장에게만 보낸다 (방장이 확인하고 중계)
-    if ((d.m.t === 'xfer' || d.m.t === 'giveItem') && !this.giftOk(from, isHost, d.m)) return; // 송금·선물: 서버에서도 한도 검사
+    if ((d.m.t === 'xfer' || d.m.t === 'giveItem' || d.m.t === 'parcel') && !this.giftOk(from, isHost, d.m)) return; // 송금·선물: 서버에서도 한도 검사
     const peers = this.peers(); const out = JSON.stringify({ from, m: d.m });
     if (d.to === '*') { for (const [id, w] of peers) if (id !== from && id !== d.ex) this.send(w, out); }
     else if (d.to === 'host') { const h = peers.get(this.host); if (h && this.host !== from) this.send(h, out); }
