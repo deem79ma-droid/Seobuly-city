@@ -499,6 +499,7 @@ const NET = {
       case 'gift': { if (!f || !NET.rate('g' + f, 5, 60)) break; ME.money += 1000; sfx('cash'); const rp = G.players.get(f); toast(`${rp ? rp.name : '누군가'}님이 ₩1,000을 보냈다`); break; } // 플레이어끼리 송금 (금액 고정 · 분당 5번)
       case 'sms': if (m.to === ME.id) SMS.recv(m, f); break;
       case 'xfer': if (m.to === ME.id) XFER.recv(m, f); break; // 금액을 고르는 송금 (받는 쪽에서 금액·10분 한도 검사)
+      case 'stolen': if (m.to === ME.id) LAW4.onStolen(m, f); break; // 도난 차량 신고 (받는 쪽에서 실제로 그 차를 몰고 있는지 확인)
       case 'giveItem': if (m.to === ME.id) GIVE.recv(m, f); break; // 물건 건네기
       case 'mOffer': if (m.to === ME.id) WORK.onMOffer(m, f); break;
       case 'mDone': if (m.to === ME.id) WORK.onMDone(m, f); break;
@@ -513,6 +514,9 @@ const NET = {
       case 'pq': if (m.to === ME.id) SOCIAL.onPq(m, f); break;
       case 'trOff': if (m.to === ME.id) SOCIAL.onTrOff(m, f); break;
       case 'trOk': if (m.to === ME.id) SOCIAL.onTrOk(m, f); break;
+      case 'trPut': SOCIAL.onTrPut(m, f); break; // 거래 보관 알림 (방장만 처리)
+      case 'trAsk': SOCIAL.onTrAsk(m, f); break;
+      case 'trGo': case 'trBack': if (m.to === ME.id) SOCIAL.onTrRes(m, f); break; // 방장의 교환/되돌리기 결과
       case 'notice': SOCIAL.onNotice(m, f); break;
       case 'poll': SOCIAL.onPoll(m, f); break;
       case 'vote': if (G.isHost) SOCIAL.onVote(m, f); break;
@@ -592,8 +596,8 @@ const NET = {
   },
 };
 // 방장만 보낼 수 있는 메시지 (돈·수배·사냥 보상·공지)
-const HOST_ONLY = new Set(['income', 'plotFail', 'bounty', 'meat', 'kill', 'robRes', 'wanted', 'grudge', 'pedTip', 'petDead', 'adopted', 'ann']);
-const NO_RELAY = new Set(['pol', 'pedHelp', 'hello', 'peer', 'migrate', 'nameNo', 'pdmg', 'admg', 'buyLand', 'build', 'collect', 'pick', 'jack', 'adopt', 'panic', 'adm', 'admClaim', 'admChal', 'admProof', 'hostTo', 'taxiHail', 'pedAct', 'report', 'verdict']);
+const HOST_ONLY = new Set(['trGo', 'trBack', 'income', 'plotFail', 'bounty', 'meat', 'kill', 'robRes', 'wanted', 'grudge', 'pedTip', 'petDead', 'adopted', 'ann']);
+const NO_RELAY = new Set(['trPut', 'trAsk', 'pol', 'pedHelp', 'hello', 'peer', 'migrate', 'nameNo', 'pdmg', 'admg', 'buyLand', 'build', 'collect', 'pick', 'jack', 'adopt', 'panic', 'adm', 'admClaim', 'admChal', 'admProof', 'hostTo', 'taxiHail', 'pedAct', 'report', 'verdict']);
 // tree regrowth (host)
 function hostTrees(dt) {
   if ((G._treeT = (G._treeT || 0) - dt) > 0) return; G._treeT = 5;

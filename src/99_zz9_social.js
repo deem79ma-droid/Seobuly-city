@@ -15,8 +15,11 @@ const SOCIAL = LIFE2.reg({
     this.block = Array.isArray(v.block) ? v.block.filter(n => typeof n === 'string').map(n => n.slice(0, 16)).slice(0, 30) : [];
     this.gb = Array.isArray(v.gb) ? v.gb.filter(g => g && typeof g.n === 'string' && GB_MSG[g.c | 0]).slice(-20).map(g => ({ n: cleanName(g.n), c: g.c | 0, d: String(g.d || '').slice(0, 10) })) : [];
     this.hpT = LIFE2.num(v.hpT, 0, 1800);
+    // 끝나지 않은 거래 보관분: 방에 다시 들어가면 방장에게 결과를 물어보고, 혼자이거나 1시간이 지나면 돌려받는다
+    const E = v.esc; this.esc = null;
+    if (E && typeof E.n === 'string' && typeof E.w === 'string') { const mine = this.trClean(E.mine), theirs = this.trClean(E.theirs); if (mine && theirs) this.esc = { n: E.n.slice(0, 12), w: E.w, wn: String(E.wn || '').slice(0, 16), mine, theirs, t: Number.isFinite(+E.t) ? +E.t : Date.now(), ask: 0 }; }
   },
-  save() { return { club: this.club, couple: this.couple, block: this.block, gb: this.gb, hpT: Math.round(this.hpT) }; },
+  save() { return { club: this.club, couple: this.couple, block: this.block, gb: this.gb, hpT: Math.round(this.hpT), esc: this.esc ? { n: this.esc.n, w: this.esc.w, wn: this.esc.wn, mine: this.esc.mine, theirs: this.esc.theirs, t: this.esc.t } : null }; },
   rpName(id) { const rp = G.players.get(id); return rp ? String(rp.name || '').slice(0, 16) : ''; },
   blocked(id) { const n = this.rpName(id); return !!n && this.block.includes(n); },
   near(rp, r) { return rp && sameSpace(rp) && Math.hypot(rp.x - ME.x, rp.z - ME.z) < r; },
@@ -24,8 +27,8 @@ const SOCIAL = LIFE2.reg({
   emoOpen() {
     UI.openMenu('감정 표현 · 빠른 채팅', 'Y 키로 언제든 · 머리 위 말풍선과 동작으로 보인다', EMO.map(([n, s], i) => ({ ic: '', t: n, p: '', d: s, fn: () => this.emo(i) })).concat(QUICK.map(q => ({ ic: '', t: q, p: '', d: '채팅으로 보내기', fn: () => { if (!NET.rate('me-chat', 5, 5)) return; UI.chatLine(displayName(ME.id, ME.name), q); ME.char.say(q); NET.send({ t: 'chat', m: q }); } }))));
   },
-  emo(i) { if (!NET.rate('me-emo', 6, 10)) return; const e = EMO[i]; if (!e) return; ME.char.say(e[1]); ME.action = 'wave'; ME.actionT = 0; NET.send({ t: 'emo', e: i }); LIFE2.ev('emo'); },
-  onEmo(m, f) { const rp = G.players.get(f); const e = EMO[m.e | 0]; if (!rp || !e || !NET.rate('emo' + f, 6, 10)) return; rp.char.say(e[1]); rp.act = 'wave'; rp.actT = 0; },
+  emo(i) { if (!NET.rate('me-emo', 6, 10)) return; const e = EMO[i]; if (!e) return; ME.char.say(e[1]); ME.action = 'wave'; ME.actionT = 0; ME._emoUntil = performance.now() + 1800; NET.send({ t: 'emo', e: i }); LIFE2.ev('emo'); },
+  onEmo(m, f) { const rp = G.players.get(f); const e = EMO[m.e | 0]; if (!rp || !e || !NET.rate('emo' + f, 6, 10)) return; rp.char.say(e[1]); rp.act = 'wave'; rp.actT = 0; rp._emoUntil = performance.now() + 1800; },
   // ---------- 102 파티 ----------
   partyIds() { for (const id of [...this.party]) if (!G.players.has(id)) this.party.delete(id); return [...this.party]; },
   pInvite(rp) { if (this.partyIds().length >= 3) { toast('파티는 4명까지'); return; } if (!NET.rate('pInv', 4, 60)) return; NET.send({ t: 'pInv', to: rp.id }); toast(`${rp.name}님에게 파티 초대를 보냈다`); },
@@ -73,13 +76,58 @@ const SOCIAL = LIFE2.reg({
     this.tr.theirs = { it, a }; this.tr.okMe = 0; this.tr.okThem = '';
   },
   onTrOk(m, f) { const T = this.tr; if (!T || T.id !== f) return; T.okThem = String(m.h || ''); const rp = G.players.get(f); if (rp) this.trTry(rp); },
+  // 거래 확정 (웨이브4 · 원자적 교환): 두 사람이 각자 올린 것을 먼저 '보관'(차감·저장)하고 방장에게 알린다.
+  // 방장이 양쪽 보관을 다 받고 내용이 맞으면 둘 모두에게 '교환'을, 12초 안에 안 맞으면 '되돌리기'를 보낸다.
+  // 한쪽만 받고 다른 쪽은 안 내는 일이 없다 (서버 모드에서는 서버도 보관 기록이 있어야 교환을 전달한다)
+  trC(o) { return o ? GIFT_ITEMS.map(k => (o.it && o.it[k]) | 0).join('.') + ':' + (o.a | 0) : '-'; },
+  trClean(o) { const it = {}; let tot = 0; if (!o || typeof o !== 'object') return null; for (const k of GIFT_ITEMS) { const n = (o.it && o.it[k]) | 0; if (n < 0 || n > 5) return null; if (n) { it[k] = n; tot += n; } } if (tot > 5 || ![0, 1000, 5000, 10000, 50000].includes(o.a | 0)) return null; return { it, a: o.a | 0 }; },
   trTry(rp) {
     const T = this.tr; if (!T || !T.okMe || !T.okThem) return; if (T.okThem !== this.trHash(T.mine, T.theirs)) { toast('거래 내용이 바뀌었다 — 다시 확인하자'); T.okMe = 0; T.okThem = ''; return; }
+    if (this.esc) { toast('앞의 거래를 마무리하는 중이다'); return; }
     if (!this.near(rp, 8)) { toast('너무 멀어서 거래가 취소됐다'); this.tr = null; return; }
     for (const [k, n] of Object.entries(T.mine.it)) if ((ME.inv[k] | 0) < n) { toast('가방에 물건이 모자라 거래 실패'); this.tr = null; return; }
-    if (T.mine.a && !XFER.send(rp, T.mine.a)) { this.tr = null; return; }
-    for (const [k, n] of Object.entries(T.mine.it)) for (let i = 0; i < n; i++) { ME.inv[k]--; NET.send({ t: 'giveItem', to: rp.id, k }); }
-    UI.updateInv && UI.updateInv(); this.tr = null; sfx('cash'); toast('거래 완료'); LIFE2.ev('trade'); if ((UI.menuOpen && /^거래/.test(LIFE2._title || ''))) UI.closeMenu(); saveGame();
+    if (T.mine.a && CREDIT.blocked()) { toast('신용불량 상태에서는 돈을 줄 수 없다'); this.tr = null; return; }
+    if (T.mine.a && ME.money < T.mine.a) { toast('현금이 모자라 거래 실패 (거래 돈은 현금으로)'); sfx('error'); this.tr = null; return; }
+    if (T.theirs && T.theirs.a) { const now = performance.now() / 1000; const L = (XFER.rx.get(rp.id) || []).filter(x => now - x[0] < 600); if (L.reduce((a, x) => a + x[1], 0) + T.theirs.a > XFER_CAP) { toast(`같은 사람에게서 10분에 ${fmtMoney(XFER_CAP)}까지만 받는다`); this.tr = null; return; } }
+    // 1단계: 내 것을 보관(차감)하고 저장 → 방장에게 보관 알림
+    for (const [k, n] of Object.entries(T.mine.it)) ME.inv[k] -= n; ME.money -= T.mine.a | 0;
+    this.esc = { n: Math.random().toString(36).slice(2, 10), w: rp.id, wn: rp.name, mine: this.trClean(T.mine), theirs: this.trClean(T.theirs) || { it: {}, a: 0 }, t: Date.now(), ask: 0 };
+    this.tr = null; UI.updateInv && UI.updateInv(); saveGame();
+    const put = { t: 'trPut', n: this.esc.n, w: rp.id, mine: this.esc.mine, theirs: this.esc.theirs };
+    if (G.isHost) this.onTrPut(put, ME.id); else NET.send(put);
+    toast('교환 중 — 잠깐만', 2000); if ((UI.menuOpen && /^거래/.test(LIFE2._title || ''))) UI.closeMenu();
+  },
+  // 방장: 보관 알림 모으기
+  _hq: new Map(), _hlog: new Map(),
+  hostOut(P, msg) { if (P === ME.id) this.onTrRes(msg, ME.id); else NET.send(Object.assign({ to: P }, msg)); },
+  onTrPut(m, f) {
+    if (!G.isHost || !f || typeof m.w !== 'string' || m.w === f || typeof m.n !== 'string' || m.n.length > 12) return;
+    if (f !== ME.id && !NET.rate('trput' + f, 6, 60)) return;
+    const mine = this.trClean(m.mine), theirs = this.trClean(m.theirs); if (!mine || !theirs) { this.hostOut(f, { t: 'trBack', n: m.n }); return; }
+    const key = [f, m.w].sort().join('|'); let e = this._hq.get(key); if (!e) { if (this._hq.size > 40) this._hq.clear(); e = { puts: new Map(), t: performance.now() }; this._hq.set(key, e); }
+    e.puts.set(f, { n: m.n, mine, theirs }); const o = e.puts.get(m.w); if (!o) return;
+    this._hq.delete(key); const A = e.puts.get(f);
+    const ok = this.trC(A.mine) === this.trC(o.theirs) && this.trC(A.theirs) === this.trC(o.mine) && (f === ME.id || G.players.has(f)) && (m.w === ME.id || G.players.has(m.w));
+    const out = (P, my, other, oid) => { const msg = ok ? { t: 'trGo', n: my.n, g: oid, gn: other.n, o: other.mine } : { t: 'trBack', n: my.n }; this._hlog.set(P + '|' + my.n, { msg, t: performance.now() }); this.hostOut(P, msg); };
+    out(f, A, o, m.w); out(m.w, o, A, f);
+    if (this._hlog.size > 200) { const now = performance.now(); for (const [k, v] of this._hlog) if (now - v.t > 3600e3) this._hlog.delete(k); }
+  },
+  onTrAsk(m, f) { if (!G.isHost || !f || typeof m.n !== 'string' || !NET.rate('trask' + f, 6, 60)) return; this.hostTrTick(); const r = this._hlog.get(f + '|' + m.n); if (r) { this.hostOut(f, r.msg); return; } for (const e of this._hq.values()) for (const [pid, p] of e.puts) if (pid === f && p.n === m.n) return; this.hostOut(f, { t: 'trBack', n: m.n }); },
+  hostTrTick() { if (!G.isHost) return; const now = performance.now(); for (const [k, e] of this._hq) if (now - e.t > 12000) { this._hq.delete(k); for (const [pid, p] of e.puts) { const msg = { t: 'trBack', n: p.n }; this._hlog.set(pid + '|' + p.n, { msg, t: now }); this.hostOut(pid, msg); } } },
+  // 2단계: 방장 결과 받기 (교환 또는 되돌리기)
+  onTrRes(m, f) {
+    const E = this.esc; if (!E || m.n !== E.n) return; if (f !== ME.id && f !== G.hostId) return;
+    if (m.t === 'trGo' && m.g === E.w && this.trC(this.trClean(m.o)) === this.trC(E.theirs)) {
+      const o = E.theirs; for (const [k, n] of Object.entries(o.it)) ME.inv[k] = (ME.inv[k] | 0) + n; if (o.a) { ME.money += o.a; const now = performance.now() / 1000; const L = (XFER.rx.get(E.w) || []).filter(x => now - x[0] < 600); L.push([now, o.a]); XFER.rx.set(E.w, L); }
+      this.esc = null; UI.updateInv && UI.updateInv(); sfx('cash'); toast('거래 완료'); LIFE2.ev('trade'); saveGame();
+      if (E.mine.a || o.a) NET.send({ t: 'chat', m: `${ME.name} ↔ ${E.wn || '상대'} 거래 완료`, sys: 1 });
+    } else this.trRefund(m.t === 'trBack' ? '거래가 성사되지 않아 올린 것을 돌려받았다' : '거래 내용이 맞지 않아 되돌렸다');
+  },
+  trRefund(why) { const E = this.esc; if (!E) return; for (const [k, n] of Object.entries(E.mine.it)) ME.inv[k] = (ME.inv[k] | 0) + n; ME.money += E.mine.a | 0; this.esc = null; UI.updateInv && UI.updateInv(); toast(why, 3500); saveGame(); },
+  escTick() {
+    const E = this.esc; if (!E) return; const age = Date.now() - E.t;
+    if (!G.online) { if (age > 3600e3) this.trRefund('끝나지 않은 거래를 되돌렸다 (1시간 지남)'); return; }
+    if (age > 15000 && Date.now() - E.ask > 8000) { E.ask = Date.now(); const q = { t: 'trAsk', n: E.n }; if (G.isHost) this.onTrAsk(q, ME.id); else NET.send(q); }
   },
   // ---------- 105 방 공지 · 116 방 투표 (방장) ----------
   hostOpen() {
@@ -166,7 +214,7 @@ const SOCIAL = LIFE2.reg({
   tick(dt) {
     this._t += dt; if (this._t < 1) return; const s = this._t; this._t = 0;
     if (this.hpT > 0 && LIFE2.playing()) this.hpT = Math.max(0, this.hpT - s);
-    this.pqTick(s);
+    this.pqTick(s); this.hostTrTick(); this.escTick();
     const pr = this.partner(); if (pr && this.near(pr, 20) && LIFE2.playing()) HEALTH.stress = Math.max(0, HEALTH.stress - 0.05 * s);
     if (G.isHost && this.notice && (this._nt -= s) <= 0) { this._nt = 30; NET.send({ t: 'notice', s: this.notice }); }
     for (const rp of G.players.values()) if (rp._tg && !rp.char.root.children.includes(rp._tagS) && rp._tagS) { rp._tg = null; }

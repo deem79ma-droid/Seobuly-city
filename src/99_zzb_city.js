@@ -2,7 +2,9 @@
 // ================= 3차 M. 도시 · 계절 · 새 직업 (133~150) + 길안내·면허·HUD·도움말 손질 =================
 // 일기예보 · 계절 색 · 폭염/한파 주의보 · 아침 안개 · 미세먼지 · 축제 달력 · 도시 통계 · 꽃밭 · 방송 자막 · 포장마차 · 자판기 · 공중화장실 · 도서관 공부
 // 우체국 택배 · 전입신고 · 소방관 · 빈 캔 줍기 · 야경 명소
-const SEASON = (() => { const m = new Date().getMonth() + 1; return m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter'; })();
+// 계절은 기기 날짜가 아니라 UTC 날짜 기준 · 방에서는 방장이 정한 계절을 모두가 쓴다 (예보 메시지에 실어 보냄)
+const seasonOfUTC = () => { const m = new Date().getUTCMonth() + 1; return m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter'; };
+let SEASON = seasonOfUTC();
 const SEASON_N = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
 const W_NAME = { clear: '맑음', cloudy: '흐림', rain: '비' };
 const STALL_MENU = [['떡볶이', 3000, 30, 0], ['어묵 국물', 1500, 10, 25], ['호떡', 1000, 15, 0], ['붕어빵', 1000, 12, 0]];
@@ -19,15 +21,22 @@ const CITY = LIFE2.reg({
   hostWeather() {
     if (!G.isHost) return; if (!this.fq) { this.fq = [this.rollW(), this.rollW(), this.rollW()]; this.fqT = 0; }
     if (G.weatherT < 2) { G.weather = this.fq.shift(); this.fq.push(this.rollW()); G.weatherT = rnd(240, 600); this.fqT = 0; }
-    if ((this.fqT -= 1) <= 0) { this.fqT = 20; NET.send({ t: 'fc', q: this.fq, r: Math.round(G.weatherT) }); }
+    if ((this.fqT -= 1) <= 0) { this.fqT = 20; NET.send({ t: 'fc', q: this.fq, r: Math.round(G.weatherT), s: SEASON }); }
   },
-  onFc(m, f) { if (!Array.isArray(m.q) || m.q.length !== 3 || !m.q.every(w => W_NAME[w])) return; this.fq = m.q.slice(); G.weatherT = clamp(+m.r || 300, 0, 900); },
+  onFc(m, f) { if (!Array.isArray(m.q) || m.q.length !== 3 || !m.q.every(w => W_NAME[w])) return; this.fq = m.q.slice(); G.weatherT = clamp(+m.r || 300, 0, 900); if (SEASON_N[m.s] && m.s !== SEASON) this.setSeason(m.s); },
+  // 방장 계절로 맞추기 (나무 원래 색을 기억해 두었다가 다시 칠한다 · 꽃밭도 새로)
+  setSeason(s) { if (!SEASON_N[s] || s === SEASON) return; SEASON = s; if (this._leaf0) this.seasonTint(); if (this.fMesh) { scene.remove(this.fMesh); this.fMesh.geometry.dispose(); this.fMesh = null; this.buildFlowers(); } },
+  soloSeason() { if (!G.isHost) return; const s = seasonOfUTC(); if (s !== SEASON) this.setSeason(s); },
   fcText() { if (!this.fq) return '예보 없음'; const per = 7; const L = [`지금 ${W_NAME[G.weather] || '맑음'} (약 ${Math.max(1, Math.round(G.weatherT / 60))}분 더)`]; this.fq.forEach((w, i) => L.push(`${i ? '그다음' : '다음'} ${W_NAME[w]}`)); return L.join(' → '); },
   // ---------- 134 계절 색 (실제 달 기준 · 나무 색만 바꾼다 · 한 번만) ----------
   seasonTint() {
-    if (SEASON === 'summer') return; const c = new THREE.Color(), t = new THREE.Color(); const AUT = [0xd8742a, 0xe8b030, 0xb8402a, 0xc89a3a], WIN = [0x8a8a7a, 0x9a9488, 0x7a8070], SPR = [0x9ad86a, 0xb8e888, 0x8ac85a]; const done = new Set();
+    const c = new THREE.Color(), t = new THREE.Color();
+    if (!this._leaf0) { this._leaf0 = new Map(); for (const tr of TREES) { const M = tr.mesh; if (!M || !M.leaf || !M.leaf.instanceColor) continue; M.leaf.getColorAt(M.i, c); this._leaf0.set(tr, c.getHex()); } }
+    const done = new Set(); for (const [tr, hx] of this._leaf0) { const M = tr.mesh; c.setHex(hx); M.leaf.setColorAt(M.i, c); done.add(M.leaf); }
+    for (const im of done) im.instanceColor.needsUpdate = true; done.clear();
+    if (SEASON === 'summer') return; const AUT = [0xd8742a, 0xe8b030, 0xb8402a, 0xc89a3a], WIN = [0x8a8a7a, 0x9a9488, 0x7a8070], SPR = [0x9ad86a, 0xb8e888, 0x8ac85a];
     for (const tr of TREES) { const M = tr.mesh; if (!M || !M.leaf || !M.leaf.instanceColor || ['pine', 'palm', 'rock', 'cherry', 'acacia'].includes(tr.type)) continue; const r = hash2(Math.floor(tr.x * 7), Math.floor(tr.z * 7));
-      M.leaf.getColorAt(M.i, c); const L = SEASON === 'autumn' ? AUT : SEASON === 'winter' ? WIN : SPR; t.set(L[Math.floor(r * L.length)]); c.lerp(t, SEASON === 'spring' ? 0.4 : 0.55 + r * 0.3); M.leaf.setColorAt(M.i, c); done.add(M.leaf); }
+      c.setHex(this._leaf0.get(tr)); const L = SEASON === 'autumn' ? AUT : SEASON === 'winter' ? WIN : SPR; t.set(L[Math.floor(r * L.length)]); c.lerp(t, SEASON === 'spring' ? 0.4 : 0.55 + r * 0.3); M.leaf.setColorAt(M.i, c); done.add(M.leaf); }
     for (const im of done) im.instanceColor.needsUpdate = true;
   },
   // ---------- 135 주의보 · 136 아침 안개 · 137 미세먼지 ----------
@@ -63,12 +72,18 @@ const CITY = LIFE2.reg({
     return (this._pr = P);
   },
   buildProps() {
-    const P = this.props(); const m = new MB(); const fc = SEASON === 'autumn' ? [0xe8902a, 0xd84a3a, 0xf0d04a] : SEASON === 'winter' ? [0xe8e8f0, 0xc84a5a, 0x7a9a6a] : SEASON === 'spring' ? [0xf4a6c8, 0xf8e070, 0xb88af0] : [0xff5a6a, 0xffd34a, 0x7a8aff];
-    for (const f of P.flower) { m.box(f.x, f.y, f.z, 5, 0.35, 3, C(0x6a4a30)); for (let i = 0; i < 12; i++) m.box(f.x - 2 + (i % 6) * 0.8, f.y + 0.35, f.z - 0.9 + Math.floor(i / 6) * 1.6, 0.45, 0.35, 0.45, C(fc[i % 3])); }
+    const P = this.props(); const m = new MB();
+    for (const f of P.flower) m.box(f.x, f.y, f.z, 5, 0.35, 3, C(0x6a4a30));
+    this.buildFlowers();
     for (const s of P.stall) { m.box(s.x, s.y, s.z, 3, 1.0, 1.6, C(0xb8b0a0)); m.box(s.x, s.y + 2.4, s.z, 3.6, 0.15, 2.4, C(0xd84a3a)); for (const dx of [-1.6, 1.6]) m.box(s.x + dx, s.y, s.z + 1.0, 0.1, 2.4, 0.1, C(0x555555)); addCollider(s.x - 1.5, s.z - 0.8, s.x + 1.5, s.z + 0.8, s.y + 1, 'prop'); }
     for (const v of P.vend) { m.box(v.x, v.y, v.z, 1.0, 1.9, 0.8, C(0xc8202a)); m.box(v.x, v.y + 0.9, v.z + 0.41, 0.7, 0.7, 0.02, C(0xe8f4ff)); addCollider(v.x - 0.5, v.z - 0.4, v.x + 0.5, v.z + 0.4, v.y + 1.9, 'prop'); }
     for (const w of P.wc) { m.box(w.x, w.y, w.z, 4, 2.8, 3, C(0xd8d0c0)); m.box(w.x, w.y + 2.8, w.z, 4.4, 0.25, 3.4, C(0x4a6a8a)); m.box(w.x - 1, w.y, w.z + 1.51, 0.9, 2, 0.04, C(0x3a5a8a)); m.box(w.x + 1, w.y, w.z + 1.51, 0.9, 2, 0.04, C(0xc84a5a)); addCollider(w.x - 2, w.z - 1.5, w.x + 2, w.z + 1.5, w.y + 3, 'bld'); }
     const mesh = new THREE.Mesh(m.geo(), MAT.plain); mesh.castShadow = false; mesh.receiveShadow = true; scene.add(mesh); this.mesh = mesh;
+  },
+  buildFlowers() {
+    const P = this.props(); if (!P.flower.length) return; const m = new MB(); const fc = SEASON === 'autumn' ? [0xe8902a, 0xd84a3a, 0xf0d04a] : SEASON === 'winter' ? [0xe8e8f0, 0xc84a5a, 0x7a9a6a] : SEASON === 'spring' ? [0xf4a6c8, 0xf8e070, 0xb88af0] : [0xff5a6a, 0xffd34a, 0x7a8aff];
+    for (const f of P.flower) for (let i = 0; i < 12; i++) m.box(f.x - 2 + (i % 6) * 0.8, f.y + 0.35, f.z - 0.9 + Math.floor(i / 6) * 1.6, 0.45, 0.35, 0.45, C(fc[i % 3]));
+    const mesh = new THREE.Mesh(m.geo(), MAT.plain); mesh.castShadow = false; scene.add(mesh); this.fMesh = mesh;
   },
   // ---------- 149 빈 캔 줍기 (40개 · 게임 하루마다 다시) ----------
   canSpots() { if (this._cs) return this._cs; const L = []; for (let i = 0; i < 40; i++) { const d = DISTRICTS[(i * 5 + 2) % 15]; const h = hashStr('can' + i); const an = (h % 360) / 57.3, r = 30 + (h >> 5) % 160; const p = JOBS.roadPoint(d.cx + Math.sin(an) * r, d.cz + Math.cos(an) * r); const x = p.x + ((h >> 3) % 3) - 1, z = p.z + ((h >> 7) % 3) - 1; L.push({ x, z, y: groundHeight(x, z) }); } return (this._cs = L); },
@@ -160,7 +175,7 @@ const CITY = LIFE2.reg({
     this.envTick();
     this._t += dt; if (this._t < 1) return; const s = this._t; this._t = 0;
     if (this.canDay !== G.day) { this.canDay = G.day; if (this.cans.length) { this.cans = []; this.canUpd(); } }
-    this.hostWeather(); this.alertTick(s); this.inboxTick(); this.hud();
+    this.soloSeason(); this.hostWeather(); this.alertTick(s); this.inboxTick(); this.hud();
     const t = JOBS.task; if ((t && t.kind === 'fire') !== !!this._fire || (t && this._fire && (t.x !== this._fire.x || t.z !== this._fire.z))) this.fireFx(JOBS.id === 'firefighter' ? t : null);
   },
 });
