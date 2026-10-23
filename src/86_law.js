@@ -139,8 +139,8 @@ const LAW = {
     ME.wanted = 0; ME.wantedCool = 0; UI.updateStars(); ME.dance = -1; ME.sitBench = null; ME.weapon !== 'fist' && selectWeapon('fist');
     if (!pr) { toast('🚔 체포됐지만 근처에 교도소가 없어 훈방됐다'); return; }
     const ci = hashStr(ME.id + ':' + pr.id) % pr.cells.length;
-    ME.jail = { t: s, total: s, pr: pr.id, cell: ci, escT: 0, escCool: 0 };
-    this.putInCell(pr.cells[ci]); setTimeout(() => CINE_EV.jail(pr, s), 120); this.penalize(s);
+    ME.jail = { t: s, total: s, pr: pr.id, cell: ci, escT: 0, escCool: 0, fails: 0 };
+    this.putInCell(pr.cells[ci]); INMATE.start(); /* 수감 = 죄수복 */ setTimeout(() => CINE_EV.jail(pr, s), 120); this.penalize(s);
     announce('🚔 체포!', `${pr.name} ${ci + 1}번 감방 · 형량 ${s}초${wr ? ' (신고 사건 · ' + wr.v + ')' : ''}`); NET.send({ t: 'chat', m: `🚔 ${ME.name} 체포 → ${pr.name} 수감 (형량 ${s}초)`, sys: 1 }); sfx('error');
   },
   // 수감될 때: 총기·수류탄 압수 + 벌금 (형량에 비례 · 들고 있는 현금의 10~50%)
@@ -158,7 +158,7 @@ const LAW = {
   // 저장: 수배·남은 형기·재판 중 구형·체포 영장 → 새로고침/재접속해도 그대로
   save() {
     const w = ME.warrant, j = ME.jail ? Math.ceil(ME.jail.t) : (COURT.pending ? COURT.pending.s : 0);
-    return { w: ME.wanted | 0, j: Math.max(0, j | 0), wr: w && w.until > G.t ? { s: w.s | 0, left: Math.ceil(w.until - G.t), v: w.v || '' } : null };
+    return { w: ME.wanted | 0, j: Math.max(0, j | 0), inm: INMATE.on ? 1 : 0, wr: w && w.until > G.t ? { s: w.s | 0, left: Math.ceil(w.until - G.t), v: w.v || '' } : null };
   },
   restore(o) {
     if (!o || typeof o !== 'object' || ADMIN.on) return;
@@ -166,12 +166,14 @@ const LAW = {
     if (o.wr && +o.wr.left > 0) ME.warrant = { s: clamp(+o.wr.s || 0, 0, 900), until: G.t + Math.min(900, +o.wr.left), v: cleanText(o.wr.v, 20) };
     if (j > 0) {
       const pr = this.nearestPrison(ME.x, ME.z);
-      if (pr) { if (!this.built) this.build(); const ci = hashStr(ME.id + ':' + pr.id) % pr.cells.length; ME.jail = { t: j, total: j, pr: pr.id, cell: ci, escT: 0, escCool: 0 }; this.putInCell(pr.cells[ci]); ME.wanted = 0; UI.updateStars(); announce('🔒 남은 형기', `${pr.name} · ${j}초 — 나갔다 들어와도 형기는 그대로다`); return; }
+      if (pr) { if (!this.built) this.build(); const ci = hashStr(ME.id + ':' + pr.id) % pr.cells.length; ME.jail = { t: j, total: j, pr: pr.id, cell: ci, escT: 0, escCool: 0, fails: 0 }; this.putInCell(pr.cells[ci]); INMATE.start(); ME.wanted = 0; UI.updateStars(); announce('🔒 남은 형기', `${pr.name} · ${j}초 — 나갔다 들어와도 형기는 그대로다`); return; }
     }
+    if (o.inm && JOBS.criminal()) INMATE.start(); // 탈옥수는 새로고침해도 죄수복 그대로
     if (w > 0) { ME.wanted = w; ME.wantedCool = 0; UI.updateStars(true); setTimeout(() => toast(`🚨 수배 ★${w} 그대로 — 다시 접속해도 경찰은 잊지 않는다`, 4500), 1200); }
   },
   release(msg) {
-    if (!ME.jail) return; const pr = PRISONS[ME.jail.pr]; ME.jail = null;
+    if (!ME.jail) return; const pr = PRISONS[ME.jail.pr]; ME.jail = null; INMATE.end(); // 정식 출소(형기 만료·출소카드) = 사복 반환
+    JOBS._spotCool = G.t + 90; // 출소 직후 90초는 교도소 앞 경찰이 바로 다시 수배하지 않는다
     const r = pr ? pr.release : { x: 30, z: 30 }; ME.x = r.x + rnd(-1.2, 1.2); ME.z = r.z; ME.y = groundHeight(ME.x, ME.z) + 0.1; ME.vx = ME.vz = ME.vy = 0; ME.fallTop = null; ME.wanted = 0; UI.updateStars(); ME.yaw = Math.PI; CAM.yaw = Math.PI;
     const rr = resolveCircle(ME.x, ME.z, 0.35, ME.y, 1.8); ME.x = rr.x; ME.z = rr.z; G.godT = G.t + 3; toast(msg || '🔓 출소했다'); announce('🔓 출소', pr ? pr.name + ' 정문' : ''); setTimeout(() => CINE_EV.release(pr), 150); sfx('levelup');
     NET.send({ t: 'chat', m: `🔓 ${ME.name} 출소`, sys: 1 });
@@ -179,11 +181,11 @@ const LAW = {
   // 감방 문 앞에서 E: 탈옥 시도 (3초, 약 25% 성공) — 성공하면 내 화면에서만 감방 문·정문이 열리고 수배 ★3
   interact() {
     const j = ME.jail; const c = this.cellOf(j); const card = ME.inv.card | 0;
-    if (card > 0) return { label: `🪪 출소카드 사용 (보유 ${card}장)`, key: 'E', fn: () => { ME.inv.card--; this.release(JOBS.record > 0 ? `🪪 출소카드로 출소 — 남은 형량 ${Math.ceil(JOBS.record)}초는 그대로, 경찰이 알아보면 다시 잡힌다` : '🪪 출소카드로 즉시 출소했다'); } };
+    if (card > 0) return { label: `🪪 출소카드 사용 (보유 ${card}장)`, key: 'E', fn: () => { ME.inv.card--; this.release(JOBS.record > 0 ? `🪪 출소카드로 출소 — 남은 형량 ${Math.ceil(JOBS.record)}초는 기록에 남는다 · 90초 뒤부터는 경찰이 알아보면 다시 잡힌다` : '🪪 출소카드로 즉시 출소했다'); } };
     if (c && Math.hypot(ME.x - c.dx, ME.z - (c.dz + 0.6)) < 1.7) {
       if (j.escT) return { label: '⛓️ 자물쇠 따는 중…', key: 'E', fn: () => { } };
       if (G.t < j.escCool) return { label: `⛓️ 탈옥 시도 (교도관 경계 중 ${Math.ceil(j.escCool - G.t)}초)`, key: 'E', fn: () => toast('🚨 교도관이 지켜보고 있다') };
-      return { label: '⛓️ 탈옥 시도 (성공 25% · 성공하면 수배 ★3 · 실패하면 형량 +30초)', key: 'E', fn: () => { j.escT = G.t + 3; toast('⛓️ 자물쇠를 따는 중… (3초간 문 앞에 있어야 한다)', 2500); sfx('ui'); } };
+      const pen = 30 * ((j.fails | 0) + 1); return { label: `⛓️ 탈옥 시도 (성공 25% · 성공하면 수배 ★3 · 실패하면 형량 +${pen}초)`, key: 'E', fn: () => { j.escT = G.t + 3; toast('⛓️ 자물쇠를 따는 중… (3초간 문 앞에 있어야 한다)', 2500); sfx('ui'); } };
     }
     return null;
   },
@@ -193,7 +195,7 @@ const LAW = {
       ME.jail = null; removeCollider(c.doorCol); removeCollider(pr.gateCol); pr.gateMesh.visible = false;
       this.esc = { pr, c, until: G.t + 75 };
       addWanted(3); JOBS.crime('escape'); announce('🚨 탈옥 성공!', '정문이 열렸다 — 수배 ★3, 경찰이 쫓아온다!'); CINE_EV.escape(); NET.send({ t: 'chat', m: `🚨 ${ME.name} 탈옥! (${pr.name})`, sys: 1 }); sfx('error');
-    } else { j.t += 30; j.escCool = G.t + 20; toast('❌ 탈옥 실패 — 교도관에게 들켰다! 형량 +30초', 2600); sfx('error'); CAM.shake = 0.3; }
+    } else { j.fails = (j.fails | 0) + 1; const pen = 30 * j.fails, cool = [0, 60, 120, 240][Math.min(3, j.fails)]; j.t += pen; j.escCool = G.t + cool; toast(`❌ 탈옥 실패 — 교도관에게 들켰다! 형량 +${pen}초 · ${cool}초 동안 감시 강화`, 3200); sfx('error'); CAM.shake = 0.3; } // 실패할수록 형량·감시가 늘어난다
   },
   restoreDoors() {
     const E = this.esc; if (!E) return; this.esc = null;
