@@ -125,6 +125,8 @@ body.cineGray #c{filter:grayscale(1) contrast(1.1) brightness(.85);transition:fi
   // ---------- 2D 카드 연출 (조작 안 막음) ----------
   card(html, cls, ms = 2600, setup) {
     if (!G.started || !this.enabled()) return; this.init();
+    for (const o of this.el.querySelectorAll('.ccard')) o.remove(); // 한 번에 하나만 (튜토리얼·지역 이름·사건 글자가 겹쳐 뭉개지지 않게)
+    document.body.classList.add('ccardOn'); clearTimeout(this._ccT); this._ccT = setTimeout(() => document.body.classList.remove('ccardOn'), ms + 400);
     const c = document.createElement('div'); c.className = 'ccard'; const inner = document.createElement('div'); inner.className = cls; inner.innerHTML = html; c.appendChild(inner); this.el.appendChild(c);
     if (setup) setup(inner, c);
     void inner.offsetWidth; setTimeout(() => inner.classList.add('in'), 20);
