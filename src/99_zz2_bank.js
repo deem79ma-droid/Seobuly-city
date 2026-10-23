@@ -20,10 +20,11 @@ const BANK2 = LIFE2.reg({
     this.cs = Math.round(N(v.cs, 300, 1000, 600));
     this.loan = v.loan && v.loan.p > 0 ? { id: LOANS.some(L => L.id === v.loan.id) ? v.loan.id : 'micro', p: Math.floor(N(v.loan.p, 0, 3e6)), i: Math.floor(N(v.loan.i, 0, 1e6)), left: N(v.loan.left, 0, 1800) } : null;
     if (this.loan) this.loan.T = (LOANS.find(L => L.id === this.loan.id) || LOANS[0]).term;
+    this.lc = v.lc && typeof v.lc === 'object' ? { d: N(v.lc.d, -1e7, 1e7) | 0, n: N(v.lc.n, 0, 40) | 0 } : null;
     this.auto = !!v.auto; this.pts = Math.floor(N(v.pts, 0, 1e7)); this.pct = [0, 10, 20, 30].includes(v.pct) ? v.pct : 0;
     this._lateN = null; this._debt = null;
   },
-  save() { return { dep: this.dep, cs: this.cs, loan: this.loan, auto: this.auto, pts: this.pts, pct: this.pct }; },
+  save() { return { dep: this.dep, cs: this.cs, loan: this.loan, auto: this.auto, pts: this.pts, pct: this.pct, lc: this.lc || null }; },
   // 금융 거래(예금·상환·송금)는 카드 포인트를 주지 않는다 (돌려 막기로 포인트 벌기 방지)
   pay(n) { this._np = 1; try { return CARD.pay(n); } finally { this._np = 0; } },
   depSum() { return this.dep.reduce((a, d) => a + d.amt, 0); },
@@ -59,11 +60,17 @@ const BANK2 = LIFE2.reg({
     sfx('cash'); if (!d.done || to !== 'card') toast(`예금 ${d.done ? '찾기' : '중도 해지 (이자 없음 · 수수료 1%)'} — ${fmtMoney(amt)} ${to === 'card' ? '카드로' : '현금으로'}`, 3600); saveGame();
   },
   // ---------- 대출 ----------
-  offer(L) { return Math.min(L.max, Math.max(0, Math.round(L.max * clamp((this.score() - L.min) / 200 + 0.5, 0.3, 1) / 10000) * 10000)); },
+  // 대출 한도: 신용점수 + 시민 레벨·경력 조건 + 지금까지 일해서 번 돈의 2배까지 (갓 시작한 사람이 100만 원을 바로 빌리지 못하게)
+  gate(L) { const lv = GOALS.lv | 0; if (L.id === 'std' && lv < 5) return `일반 대출은 시민 레벨 5부터 (지금 ${lv})`; if (L.id === 'prime') { if (lv < 15) return `우대 대출은 시민 레벨 15부터 (지금 ${lv})`; if (CAREER.total() < 60) return `우대 대출은 경력 60회부터 (지금 ${CAREER.total()})`; } return ''; },
+  cap() { const e = Math.max(0, (GOALS.st && GOALS.st.earned) | 0); return Math.max(50000, Math.floor(e * 2 / 10000) * 10000); },
+  offer(L) { if (this.gate(L)) return 0; return Math.min(L.max, this.cap(), Math.max(0, Math.round(L.max * clamp((this.score() - L.min) / 200 + 0.5, 0.3, 1) / 10000) * 10000)); },
+  // 대출 상환으로 오르는 신용은 게임 하루에 40점까지
+  loanCs() { if (!this.lc || this.lc.d !== G.day) this.lc = { d: G.day, n: 0 }; const n = Math.min(25, 40 - this.lc.n); if (n > 0) { this.lc.n += n; this.csAdd(n, '대출 상환'); } },
   canLoan() { if (this.loan) return '이미 대출이 있다 — 먼저 갚자'; if (CREDIT.blocked() || (ME.debt || 0) > 0) return '빚(체납)이 있으면 대출이 안 된다'; return ''; },
   borrow(L, amt) {
     const why = this.canLoan(); if (why) { toast(why); sfx('error'); return; }
     if (this.score() < L.min) { toast(`${L.n}은 신용 ${L.min}점부터`); return; }
+    { const g = this.gate(L); if (g) { toast(g); sfx('error'); return; } }
     amt = Math.min(amt, this.offer(L)); if (amt <= 0) return;
     this.loan = { id: L.id, p: amt, i: Math.round(amt * L.rate), left: L.term, T: L.term }; ME.money += amt; sfx('cash');
     toast(`${L.n} ${fmtMoney(amt)} — 이자 ${fmtMoney(this.loan.i)} · 플레이 ${Math.round(L.term / 60)}분 안에 갚기`, 4600); saveGame();
@@ -71,10 +78,10 @@ const BANK2 = LIFE2.reg({
   owed(early) { const l = this.loan; return l ? l.p + (early ? Math.ceil(l.i / 2) : l.i) : 0; },
   repay(n) {
     const l = this.loan; if (!l) return;
-    if (n === 'all') { const due = this.owed(true); if (!this.pay(due)) { toast(`돈이 모자라다 — 전액 ${fmtMoney(due)}`); sfx('error'); return; } const okCs = l.left <= (l.T || 900) / 2; this.loan = null; sfx('levelup'); toast(`대출 전액 상환 (${fmtMoney(due)}) — 일찍 갚아서 이자 절반 감면${okCs ? '' : ' · 너무 빨리 갚아 신용 점수는 그대로'}`, 3600); if (okCs) this.csAdd(25, '대출 상환'); LIFE2.ev('loanDone'); saveGame(); return; }
+    if (n === 'all') { const due = this.owed(true); if (!this.pay(due)) { toast(`돈이 모자라다 — 전액 ${fmtMoney(due)}`); sfx('error'); return; } const okCs = l.left <= (l.T || 900) / 2; this.loan = null; sfx('levelup'); toast(`대출 전액 상환 (${fmtMoney(due)}) — 일찍 갚아서 이자 절반 감면${okCs ? '' : ' · 너무 빨리 갚아 신용 점수는 그대로'}`, 3600); if (okCs) this.loanCs(); LIFE2.ev('loanDone'); saveGame(); return; }
     n = Math.min(n, l.p + l.i); if (!this.pay(n)) { toast('돈이 모자라다'); sfx('error'); return; }
     const toI = Math.min(l.i, n); l.i -= toI; l.p -= n - toI; sfx('cash');
-    if (l.p + l.i <= 0) { const okCs = l.left <= (l.T || 900) / 2; this.loan = null; if (okCs) this.csAdd(25, '대출 상환'); LIFE2.ev('loanDone'); toast('대출을 다 갚았다'); } else toast(`${fmtMoney(n)} 상환 · 남은 돈 ${fmtMoney(l.p + l.i)}`); saveGame();
+    if (l.p + l.i <= 0) { const okCs = l.left <= (l.T || 900) / 2; this.loan = null; if (okCs) this.loanCs(); LIFE2.ev('loanDone'); toast('대출을 다 갚았다'); } else toast(`${fmtMoney(n)} 상환 · 남은 돈 ${fmtMoney(l.p + l.i)}`); saveGame();
   },
   default() {
     const l = this.loan; if (!l) return; let amt = l.p + l.i; this.loan = null;
@@ -91,7 +98,7 @@ const BANK2 = LIFE2.reg({
     it.push({ ic: '', t: '정기예금 가입', p: '', d: `플레이 15분 만기 · 이자 2% · 죽어도 안전 · 예금 ${fmtMoney(this.depSum())}/${fmtMoney(DEP_MAX)}`, fn: () => setTimeout(() => this.depMenu(), 30) });
     this.dep.forEach((d, i) => it.push({ ic: '', t: d.done ? `만기 예금 찾기 ${fmtMoney(d.amt)}` : `예금 ${fmtMoney(d.amt)} · ${Math.ceil(d.left / 60)}분 남음`, p: '', d: d.done ? '현금으로 찾는다' : '두 번 누르면 중도 해지 (이자 없음 · 수수료 1%)', fn: b => { if (!d.done && !LIFE2.confirm(b, `한 번 더 누르면 해지 → ${fmtMoney(Math.floor(d.amt * 0.99))}`)) return true; this.depTake(i, 'cash'); } }));
     if (this.loan) { const l = this.loan, L = LOANS.find(x => x.id === l.id); it.push({ ic: '', t: `${L.n} 남은 돈 ${fmtMoney(l.p + l.i)}`, p: '', d: `만기까지 플레이 ${Math.ceil(l.left / 60)}분`, dis: true, disMsg: '아래에서 갚자' }, { ic: '', t: '₩10,000 갚기', p: '', fn: () => this.repay(10000) }, { ic: '', t: `전액 상환 ${fmtMoney(this.owed(true))}`, p: '', d: '만기 전에 다 갚으면 남은 이자 절반 감면', fn: () => this.repay('all') }); }
-    else for (const L of LOANS) { const ok = sc >= L.min && !why; it.push({ ic: '', t: `${L.n} (최대 ${fmtMoney(ok ? this.offer(L) : L.max)})`, p: '', d: `이자 ${Math.round(L.rate * 100)}% · 플레이 ${L.term / 60}분 · 신용 ${L.min}점 이상`, dis: !ok, disMsg: why || `신용 ${L.min}점부터 (지금 ${sc}점)`, fn: () => setTimeout(() => this.loanMenu(L), 30) }); }
+    else for (const L of LOANS) { const g = this.gate(L); const ok = sc >= L.min && !why && !g; it.push({ ic: '', t: `${L.n} (최대 ${fmtMoney(ok ? this.offer(L) : L.max)})`, p: '', d: `이자 ${Math.round(L.rate * 100)}% · 플레이 ${L.term / 60}분 · 신용 ${L.min}점 이상`, dis: !ok, disMsg: why || g || `신용 ${L.min}점부터 (지금 ${sc}점)`, fn: () => setTimeout(() => this.loanMenu(L), 30) }); }
     if ((ME.debt || 0) > 0) { it.push({ ic: '', t: '빚 ₩10,000 상환', p: '', d: `남은 빚 ${fmtMoney(ME.debt)}`, fn: () => CREDIT.repay(10000) }, { ic: '', t: '빚 가능한 만큼 상환', p: '', fn: () => CREDIT.repay(Infinity) }); }
     it.push({ ic: '', t: `공과금 자동이체 ${this.auto ? '켜짐' : '꺼짐'}`, p: '', d: '청구서가 오면 바로 자동 납부 (돈이 없으면 평소처럼 청구서)', stay: true, fn: () => { this.auto = !this.auto; toast('공과금 자동이체 ' + (this.auto ? '켜짐' : '꺼짐')); setTimeout(() => this.counter(), 20); return true; } });
     it.push(this.ptsItem());
@@ -188,7 +195,7 @@ const XFER = {
     if (!NET.rate('me-xfer', 5, 60)) { toast('송금이 너무 잦다 — 1분 뒤에'); return; }
     if (!BANK2.pay(a)) { toast('돈이 모자라다 (현금 + 카드)'); sfx('error'); return; }
     NET.send({ t: 'xfer', to: rp.id, a }); NET.send({ t: 'chat', m: `${ME.name} → ${rp.name} ${fmtMoney(a)} 송금`, sys: 1 });
-    toast(`${rp.name}님에게 ${fmtMoney(a)} 송금 완료`); LIFE2.ev('xferOut', a);
+    toast(`${rp.name}님에게 ${fmtMoney(a)} 송금 완료`); LIFE2.ev('xferOut', a); return true;
   },
   recv(m, f) {
     if (!f || !XFER_AMTS.includes(m.a)) return; const rp = G.players.get(f); if (!rp) return;
