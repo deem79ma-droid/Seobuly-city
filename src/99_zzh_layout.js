@@ -33,6 +33,10 @@ body.cine #topStack{opacity:0;transition:opacity .4s}
 /* 손가락으로 누르기 쉬운 크기 (닫기 44px) */
 body.touch #menu .xbtn{width:44px;height:44px;font-size:18px}
 body.touch .phdock .phx,body.touch .phdock button{min-width:44px;min-height:44px}
+body.touch #w4card button{min-height:40px;padding:6px 18px}
+body.touch #touch #weapon{min-height:40px}
+body.touch #driveUI .dout{height:44px}
+body.touch #driveUI .dhorn{top:calc(max(8px,env(safe-area-inset-top)) + 106px);height:42px}
 body.touch.w4lefty #tRun{right:auto!important;left:276px!important}
 @media (orientation:portrait){body.touch.w4lefty #tRun{right:auto!important;left:24px!important}}
 #midTop{z-index:6}
@@ -43,14 +47,14 @@ body.touch.w4lefty #tRun{right:auto!important;left:276px!important}
  body.touch #midTop #toasts .toast:nth-last-child(n+3){display:none}
  body.touch #midTop>#w4cap div:nth-last-child(n+2){display:none}
  body.touch #midTop>#w4card{font-size:11px;line-height:1.4;padding:6px 10px}
- body.touch #midTop>#w4card button{margin-top:3px;min-height:30px}
+ body.touch #midTop>#w4card button{margin-top:3px;min-height:38px;padding:4px 18px}
  /* 안내 카드가 떠 있는 동안은 알림·자막을 접고 카드가 잘리지 않게 */
  body.touch #midTop:has(>#w4card.on){max-height:calc(100vh - 150px)}
  body.touch #midTop:has(>#w4card.on)>#toasts,body.touch #midTop:has(>#w4card.on)>#w4cap{display:none!important}
 }
 /* 폰 세로: 왼쪽 열(위치·지도·게이지) 옆 오른쪽 열에 안내를 쌓는다. 운전 버튼(내리기·경적) 아래부터 */
 @media (orientation:portrait){
- body.touch #midTop{top:calc(max(8px,env(safe-area-inset-top)) + 152px)!important;left:auto!important;right:max(8px,env(safe-area-inset-right))!important;transform:none!important;width:calc(100vw - 148px)!important;max-height:34vh;overflow:hidden;align-items:flex-end}
+ body.touch #midTop{top:calc(max(8px,env(safe-area-inset-top)) + 160px)!important;left:auto!important;right:max(8px,env(safe-area-inset-right))!important;transform:none!important;width:calc(100vw - 148px)!important;max-height:34vh;overflow:hidden;align-items:flex-end}
  body.touch #midTop>#toasts{align-items:flex-end}
  body.touch #midTop #toasts .toast:nth-last-child(n+3){display:none}
  body.touch #midTop>#w3tick{display:none!important}
