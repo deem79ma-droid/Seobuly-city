@@ -33,7 +33,7 @@ const SKY2 = {
     if (!this.ready) { this.init(); if (!this.ready) return; }
     if (ENV.stars.visible) ENV.stars.visible = false; if (ENV.moon && ENV.moon.visible) ENV.moon.visible = false;
     const fx = ME.vehicle ? ME.vehicle : ME; const f = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
-    const night = ENV.night || 0, day = 1 - night, rain = G.rainAmt || 0, D = ENV.sunDir; const inside = !!INTERIOR.cur || (typeof WARD2 !== 'undefined' && WARD2.hide());
+    const night = ENV.night || 0, day = 1 - night, rain = G.rainAmt || 0, D = ENV.sunDir; const inside = !!INTERIOR.cur || (typeof SUB2 !== 'undefined' && SUB2.on);
     // 해: 해가 뜬 방향
     const sunUp = D.y > -0.05; const sa = inside || !sunUp ? 0 : clamp((D.y + 0.05) * 6, 0, 1) * (1 - rain * 0.9);
     this.sun.visible = this.sunGlow.visible = sa > 0.01;
