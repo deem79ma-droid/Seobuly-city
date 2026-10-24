@@ -406,6 +406,7 @@ const NET = {
     if (!G.started && m.t !== 'full') { if (m.t !== 'p' && m.t !== 'w') this.queue.push([m, conn]); return; }
     if (G.isHost && conn && !conn.pid && m.t === 'hello') conn.pid = m.id;
     if (G.isHost && m.t === 'copArrest' && !arrestHostOk(m)) return; // 공중에 있는 사람은 체포 불가 (방장 확인)
+    if (G.isHost && (m.t === 'nade' || m.t === 'c4det') && typeof GRENADE.hostOk === 'function' && !GRENADE.hostOk(m, f)) return; // 개수·금지구역·거리 규칙 위반은 버린다
     if (G.isHost && !NO_RELAY.has(m.t)) this.relay(m, conn);
     if (G.isHost && conn && conn.pid && (m.t === 'hitAck' || (m.t === 'dmg' && m.to !== ME.id))) POLICE.hostSee(m, conn.pid); // 방장: 신고 수사용 사건 기록
     if (m.to && m.to !== ME.id) return;
@@ -559,8 +560,9 @@ const NET = {
       case 'stun': case 'wanted': case 'robRes': case 'pedTip': case 'grudge': case 'kill': case 'meat': case 'petDead': case 'adopted': case 'bounty': if (m.to === ME.id) handlePersonal(m); break;
       case 'plotFail': if (m.to === ME.id) { ME.money += Math.max(0, Math.floor(+m.amt || 0)); toast('❌ ' + m.msg + ' (환불)'); } break;
       case 'income': if (m.to === ME.id) { const r = ECON.net(Math.max(0, +m.amt || 0) * ECON.rentMul(), 'rent'); ME.money += r.net; sfx('cash'); toast(`💰 임대 수익 ${fmtMoney(r.net)} 수령${r.tax ? ` (세금 -${fmtMoney(r.tax)})` : ''}`); } break;
-      case 'nade': if (m.o && typeof m.o.x === 'number' && isFinite(m.o.x + m.o.y + m.o.z)) { const o = m.o; GRENADE.spawn({ id: String(o.id || '').slice(0, 40) || undefined, k: ['g', 'tb', 'mine'].includes(o.k) ? o.k : 'g', x: +o.x, y: +o.y, z: +o.z, vx: clamp(+o.vx || 0, -60, 60), vy: clamp(+o.vy || 0, -60, 60), vz: clamp(+o.vz || 0, -60, 60), by: f }); } break;
+      case 'nade': if (m.o && typeof m.o.x === 'number' && isFinite(m.o.x + m.o.y + m.o.z)) { const o = m.o; GRENADE.spawn({ id: String(o.id || '').slice(0, 40) || undefined, k: ['g', 'tb', 'mine', 'c4'].includes(o.k) ? o.k : 'g', sv: o.sv != null ? String(o.sv).slice(0, 40) : undefined, x: +o.x, y: +o.y, z: +o.z, vx: clamp(+o.vx || 0, -60, 60), vy: clamp(+o.vy || 0, -60, 60), vz: clamp(+o.vz || 0, -60, 60), by: f }); } break;
       case 'missile': if (m.o && isFinite(+m.o.x + +m.o.y + +m.o.z)) { const o = m.o; MISSILE.spawn({ id: String(o.id || '').slice(0, 40) || (f + '_m' + Math.random()), x: +o.x, y: +o.y, z: +o.z, vx: clamp(+o.vx || 0, -400, 400), vy: clamp(+o.vy || 0, -400, 400), vz: clamp(+o.vz || 0, -400, 400), tg: o.tg ? String(o.tg).slice(0, 40) : null, by: f }); } break;
+      case 'c4det': if (Array.isArray(m.ids)) for (const id of m.ids.slice(0, 3)) { const g = GRENADE.list.find(q => q.id === String(id)); if (g && g.by === f && g.k === 'c4') GRENADE.remoteBoom(g.id); } break;
       case 'mineBoom': if (!G.isHost && f === G.hostId) GRENADE.remoteBoom(String(m.id)); break;
       case 'seat': {
         const v = vehicles.get(m.v); if (!v) break;
