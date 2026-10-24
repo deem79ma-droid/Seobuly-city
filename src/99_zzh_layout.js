@@ -47,6 +47,7 @@ body.touch.w4lefty #tRun{right:auto!important;left:276px!important}
  body.touch #midTop #toasts .toast:nth-last-child(n+3){display:none}
  body.touch #midTop>#w4cap div:nth-last-child(n+2){display:none}
  body.touch #midTop>#w4card{font-size:11px;line-height:1.4;padding:6px 10px}
+ body.touch #joy::after{bottom:14px;width:96px;height:96px}
  body.touch #midTop>#w4card button{margin-top:3px;min-height:38px;padding:4px 18px}
  /* 안내 카드가 떠 있는 동안은 알림·자막을 접고 카드가 잘리지 않게 */
  body.touch #midTop:has(>#w4card.on){max-height:calc(100vh - 150px)}
@@ -54,7 +55,8 @@ body.touch.w4lefty #tRun{right:auto!important;left:276px!important}
 }
 /* 폰 세로: 왼쪽 열(위치·지도·게이지) 옆 오른쪽 열에 안내를 쌓는다. 운전 버튼(내리기·경적) 아래부터 */
 @media (orientation:portrait){
- body.touch #midTop{top:calc(max(8px,env(safe-area-inset-top)) + 160px)!important;left:auto!important;right:max(8px,env(safe-area-inset-right))!important;transform:none!important;width:calc(100vw - 148px)!important;max-height:34vh;overflow:hidden;align-items:flex-end}
+ body.touch #midTop{top:calc(max(8px,env(safe-area-inset-top)) + 160px)!important;left:auto!important;right:max(8px,env(safe-area-inset-right))!important;transform:none!important;width:calc(100vw - 148px)!important;max-height:min(34vh,calc(100vh - 430px));overflow:hidden;align-items:flex-end}
+ body.touch #touch #weapon{left:max(12px,env(safe-area-inset-left))!important;right:auto!important;transform:none!important;bottom:calc(42vh + 10px)!important}
  body.touch #midTop>#toasts{align-items:flex-end}
  body.touch #midTop #toasts .toast:nth-last-child(n+3){display:none}
  body.touch #midTop>#w3tick{display:none!important}
@@ -82,7 +84,10 @@ body.touch.w4lefty #tRun{right:auto!important;left:276px!important}
 @media (orientation:portrait) and (max-width:340px){
  body.touch #money{font-size:17px}
  body.touch #regionName{font-size:14px}
- body.touch #midTop{width:calc(100vw - 132px)!important}
+ body.touch #midTop{width:calc(100vw - 146px)!important}
+ body.touch #topL{max-width:108px}
+ body.touch #roomInfo{display:none}
+ body.touch.driving #topR{right:calc(max(10px,env(safe-area-inset-right)) + 90px)}
 }
 `; document.head.appendChild(st);
   setInterval(() => { try { LAYOUT.tick(); } catch (e) { } }, 400);
