@@ -546,7 +546,7 @@ function buildCustomizer(el, o, onChange) {
   }
 }
 function applyQualityLive() {
-  const q = Q(); renderer.setPixelRatio(Math.min(devicePixelRatio, q.pr)); composer && composer.setPixelRatio && composer.setPixelRatio(Math.min(devicePixelRatio, q.pr));
+  const q = Q(); renderer.setPixelRatio(effPR()); composer && composer.setPixelRatio && composer.setPixelRatio(effPR());
   if (bloomPass) bloomPass.enabled = q.bloom; renderer.shadowMap.enabled = !!q.shadow; onResize();
 }
 

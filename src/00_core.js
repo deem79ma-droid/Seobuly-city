@@ -66,6 +66,11 @@ const QUALITY = [
   { pr: 2.0, shadow: 4096, bloom: true, grass: 30000, trees: 1, view: 2400, npcView: 180, lamps: 8, aa: true },
 ];
 const Q = () => QUALITY[G.quality];
+// 폰: 같은 단계라도 GPU 부담이 큰 것(블룸·가로등 조명 수·큰 그림자 지도)은 줄인다 — 모양은 그대로, 픽셀 비율은 최대 1.5
+if (IS_TOUCH) { QUALITY[1].lamps = 2; QUALITY[2].bloom = false; QUALITY[2].lamps = 3; QUALITY[2].grass = 12000; QUALITY[3].shadow = 2048; QUALITY[3].lamps = 4; }
+let PR_SCALE = 1; try { const v = +localStorage.getItem('sbc3d_prs'); if (v >= 0.6 && v <= 1) PR_SCALE = v; } catch (e) { }
+// 실제로 쓰는 픽셀 비율: 품질 단계 상한 · 폰은 1.5 상한 · 자동 조절 배율
+function effPR() { const q = Q(); let m = Math.min(devicePixelRatio || 1, q.pr); if (IS_TOUCH) m = Math.min(m, 1.5); return Math.max(0.6, m * PR_SCALE); }
 
 // ================= AUDIO (synth) =================
 const AU = {

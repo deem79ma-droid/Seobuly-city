@@ -42,7 +42,7 @@ function onResize() {
 function initThree() {
   const q = Q();
   renderer = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: q.aa && !q.bloom, powerPreference: 'high-performance', stencil: false });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, q.pr)); renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(effPR()); renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.6;
   renderer.shadowMap.enabled = !!q.shadow; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.localClippingEnabled = true;
   ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
