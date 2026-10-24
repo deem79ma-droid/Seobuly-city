@@ -15,7 +15,7 @@
 //   · 소켓마다 초당 메시지 수 · 크기 제한 (도배·과부하 차단)
 //   · 비밀번호 확인·토큰 비교는 시간차가 없는 비교 · 8번 틀리면 10분 잠금
 //   · 계정 저장: 돈이 비정상적으로 빨리 늘면 잘라낸다 (콘솔 조작 방지 · 시간당 한도)
-const MAX_PLAYERS = 20;
+const MAX_PLAYERS = 40; // 부하 시험(로컬 workerd): 40명 한곳에 몰려도 지연 p95 약 20ms · 50명부터 방장 중계량·몰림 시 지연이 급히 늘어남
 const PUB_RE = /^PUB\d{2}$/; // 로비에 보이는 공개방 (클라이언트 PUBLIC_ROOMS = PUB01~PUB20)
 const ORIGINS = ['https://seobuly-city.pages.dev']; // 게임 사이트 (Cloudflare Pages). 주소가 다르면 배포 때 EXTRA_ORIGINS로 자동 추가된다
 const PREVIEW_RE = /^https:\/\/[0-9a-f]{8}\.seobuly-city\.pages\.dev$/; // Pages 배포별 미리보기 주소

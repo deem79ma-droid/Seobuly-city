@@ -1,14 +1,15 @@
 // @v 2026101809
 
 // ================= NETWORK (PeerJS P2P · 방장 권한형 · 원클릭 초대 · 자동 재접속 · 관리자 방장 이전) =================
-const MAX_PLAYERS = 20;
+// 한 방 최대 인원: 서버(Cloudflare) 방 40명 · 서버 없이 P2P(방장 브라우저가 모두에게 직접 전송)일 땐 20명
+const MAX_P2P = 20; let MAX_PLAYERS = 40;
 const ROOM_PREFIX = 'sbc3d-v1-';
 const PUBLIC_ROOMS = ['PUB01','PUB02','PUB03','PUB04','PUB05','PUB06','PUB07','PUB08','PUB09','PUB10','PUB11','PUB12','PUB13','PUB14','PUB15','PUB16','PUB17','PUB18','PUB19','PUB20'];
 const NET_ERR = {
   iddup: '같은 아이디로 이미 접속 중이에요 — 다른 탭을 닫고 다시 시도해 주세요', slow: '접속 시도가 너무 많아요 — 1분 뒤에 다시 해 주세요',
   namelock: '이 닉네임은 가입된 계정이에요 — 비밀번호로 로그인하거나 다른 닉네임을 써 주세요',
   'peer-unavailable': '방을 찾을 수 없어요 — 친구가 게임 화면을 켜 두었는지 확인해 주세요',
-  'unavailable-id': '이미 사용 중인 방 코드예요', full: `방이 가득 찼어요 (최대 ${MAX_PLAYERS}명)`, allfull: '공개방이 모두 가득 찼어요 — 잠시 후 다시 시도하거나 링크로 초대해 보세요',
+  'unavailable-id': '이미 사용 중인 방 코드예요', get full() { return `방이 가득 찼어요 (최대 ${NET && NET.wsMode ? MAX_PLAYERS : MAX_P2P}명)`; }, allfull: '공개방이 모두 가득 찼어요 — 잠시 후 다시 시도하거나 링크로 초대해 보세요',
   network: '매칭 서버에 연결할 수 없어요 (인터넷 연결 확인)', 'server-error': '매칭 서버 오류 — 잠시 후 다시 시도해 주세요', 'socket-error': '매칭 서버 연결 오류 — 다시 시도해 주세요', 'socket-closed': '매칭 서버 연결이 끊겼어요',
   'browser-incompatible': '이 브라우저는 P2P(WebRTC)를 지원하지 않아요 — 크롬/사파리 최신 버전을 써 주세요', webrtc: 'P2P 연결 실패 (방화벽/공유기 문제) — 같은 와이파이에 연결하거나 LTE로 바꿔서 다시 시도해 보세요',
   namedup: '이 방에 같은 닉네임이 있어요 — 닉네임을 바꾸고 다시 참가해 주세요', namebad: '"관리자"가 들어간 닉네임은 쓸 수 없어요',
@@ -160,7 +161,7 @@ const NET = {
     bc.onmessage = (e) => {
       const d = e.data; if (d.to !== self.localId) return;
       let c = self.conns.find(x => x.peerId === d.from);
-      if (!c) { if (!host) return; if (self.conns.length >= MAX_PLAYERS - 1) { bc.postMessage({ to: d.from, from: self.localId, m: { t: 'full' } }); return; } c = mk(d.from); self.conns.push(c); }
+      if (!c) { if (!host) return; if (self.conns.length >= MAX_P2P - 1) { bc.postMessage({ to: d.from, from: self.localId, m: { t: 'full' } }); return; } c = mk(d.from); self.conns.push(c); }
       c.lastRx = performance.now(); self.onData(d.m, c);
     };
     if (!host) { const c = mk('HOST'); this.conns.push(c); this.hostConn = c; return Promise.resolve(c); }
@@ -184,9 +185,9 @@ const NET = {
   },
   accept(conn) {
     // 로비의 공개방 목록이 인원만 물어보는 연결(probe): 플레이어로 받지 않고 인원만 알려준 뒤 닫는다
-    if (conn.metadata && conn.metadata.probe) { conn.on('open', () => { try { conn.send({ t: 'cnt', n: this.conns.length + 1, max: MAX_PLAYERS }); } catch (e) { } setTimeout(() => { try { conn.close(); } catch (e) { } }, 1500); }); return; }
+    if (conn.metadata && conn.metadata.probe) { conn.on('open', () => { try { conn.send({ t: 'cnt', n: this.conns.length + 1, max: MAX_P2P }); } catch (e) { } setTimeout(() => { try { conn.close(); } catch (e) { } }, 1500); }); return; }
     conn.on('open', () => {
-      if (this.conns.length >= MAX_PLAYERS - 1) { try { conn.send({ t: 'full' }); } catch (e) { } setTimeout(() => { try { conn.close(); } catch (e) { } }, 600); return; }
+      if (this.conns.length >= MAX_P2P - 1) { try { conn.send({ t: 'full' }); } catch (e) { } setTimeout(() => { try { conn.close(); } catch (e) { } }, 600); return; }
       if (conn.metadata && conn.metadata.n != null) { const np = this.nameProblem(conn.metadata.n, conn); if (np) { try { conn.send({ t: 'nameNo', r: np }); } catch (e) { } setTimeout(() => { try { conn.close(); } catch (e) { } }, 600); return; } }
       this.recovering = false; if (!G.isHost) this.becomeAuthority();
       conn.lastRx = performance.now(); this.conns.push(conn);
@@ -250,7 +251,7 @@ const NET = {
       for (const code of codes) {
         let c; try { c = pp.connect(ROOM_PREFIX + code, { metadata: { probe: 1 }, serialization: 'json', reliable: true }); } catch (e) { fin(code, null); continue; }
         if (!c) { fin(code, null); continue; }
-        c.on('data', m => { if (!m) return; if (m.t === 'cnt') fin(code, +m.n || 0); else if (m.t === 'full') fin(code, MAX_PLAYERS); else if (m.t === 'acc') fin(code, 1); try { c.close(); } catch (e) { } });
+        c.on('data', m => { if (!m) return; if (m.t === 'cnt') fin(code, +m.n || 0); else if (m.t === 'full') fin(code, MAX_P2P); else if (m.t === 'acc') fin(code, 1); try { c.close(); } catch (e) { } });
         c.on('error', () => { });
       }
       setTimeout(() => { for (const code of codes) fin(code, null); }, ms);
@@ -364,14 +365,14 @@ const NET = {
     const el = $('#roomInfo'); if (!el || !G.started) return;
     if (!G.online) { el.textContent = '혼자 플레이'; return; }
     const n = G.players.size + 1; const pub = PUBLIC_ROOMS.includes(G.room); const pubName = pub ? ('공개방 ' + (PUBLIC_ROOMS.indexOf(G.room)+1)) : G.room;
-    el.innerHTML = `${pub ? '⚡ ' + pubName : '🔒 비공개 방'} <b>${pub ? '' : G.room}</b> · ${n}/${MAX_PLAYERS}명 · ${G.isHost ? '👑 방장' : '게스트'}${this.recovering ? ' · 🔄 재접속 중…' : ''}${this.wsMode ? (this.wsUp ? ' · 🟢 서버' : ' · 🔴 서버 재접속 중…') : ''}`;
+    el.innerHTML = `${pub ? '⚡ ' + pubName : '🔒 비공개 방'} <b>${pub ? '' : G.room}</b> · ${n}/${this.wsMode ? MAX_PLAYERS : MAX_P2P}명 · ${G.isHost ? '👑 방장' : '게스트'}${this.recovering ? ' · 🔄 재접속 중…' : ''}${this.wsMode ? (this.wsUp ? ' · 🟢 서버' : ' · 🔴 서버 재접속 중…') : ''}`;
   },
   // ---- outgoing ticks ----
   tick(dt) {
     this.wsSaveTick(dt);
     if (!G.online || !this.conns.length) return;
     this.lastP -= dt; this.lastW -= dt;
-    if (this.lastP <= 0) { this.lastP = G.players.size > 7 ? 1 / 10 : 1 / 15; this.send(this.playerMsg()); } // 8명 이상이면 초당 10번
+    if (this.lastP <= 0) { this.lastP = G.players.size > 24 ? 1 / 7.5 : G.players.size > 7 ? 1 / 10 : 1 / 15; this.send(this.playerMsg()); } // 8명 이상이면 초당 10번, 25명 이상이면 7.5번
     if (G.isHost && this.lastW <= 0) { this.lastW = 1 / 10; this.send(this.worldMsg()); }
   },
   playerMsg() {
@@ -410,7 +411,7 @@ const NET = {
     // 돈·수배·보상처럼 방장만 보낼 수 있는 메시지: 방장 연결에서 방장 이름으로 온 것만 받는다
     if (HOST_ONLY.has(m.t) && (G.isHost || conn !== this.hostConn || (f && f !== G.hostId))) return;
     switch (m.t) {
-      case 'full': toast(`방이 가득 찼다 (최대 ${MAX_PLAYERS}명)`); break;
+      case 'full': toast(`방이 가득 찼다 (최대 ${NET.wsMode ? MAX_PLAYERS : MAX_P2P}명)`); break;
       case 'hello': {
         if (!G.isHost || !conn) break;
         if (!m.id || m.id === ME.id || [...this.conns].some(c => c !== conn && c.pid === m.id)) { conn.pid = null; try { conn.send({ t: 'reid', f: ME.id }); } catch (e) { } break; } // 같은 브라우저 탭 등 id 충돌 → 새 id 요청
@@ -603,3 +604,5 @@ function hostTrees(dt) {
   if ((G._treeT = (G._treeT || 0) - dt) > 0) return; G._treeT = 5;
   for (const t of TREES) if (!t.alive && t.cutAt && G.t - t.cutAt > 240) { if (nearestPlayerDist(t.x, t.z) < 25) continue; setTreeVisible(t, true); t.hp = 4; t.cutAt = 0; NET.send({ t: 'treeGrow', i: t.idx }); }
 }
+
+if (!NET.server()) MAX_PLAYERS = MAX_P2P; // 서버 주소가 없으면 P2P 인원 한도
