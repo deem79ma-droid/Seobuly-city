@@ -32,11 +32,11 @@ function lawbookHtml() {
 }
 const JOB_LIST = [
   { id: 'none', icon: '🙂', name: '무직', d: '자유롭게 생활' },
-  { id: 'paper', icon: '🗞️', name: '신문 배달', d: '누구나 (신용불량·범죄자도 가능) · 동네 집집마다 신문 넣기 · 한 부당 조금씩' },
+  { id: 'paper', icon: '🗞️', name: '신문 배달', d: '신용불량·범죄 기록이 있어도 가능 · 동네 집집마다 신문 넣기 · 한 부당 조금씩' },
   { id: 'police', icon: '👮', name: '경찰', clean: 1, d: '근무 수당 · 순찰 · 수배자 체포(E) · 갱단원 제압 수당', u: { top: 'police', topColor: '#22305a', bottom: 'slacks', bottomColor: '#1a2240', hat: 'police', hatColor: '#1a2240', shoes: '#111111' } },
   { id: 'soldier', icon: '🪖', name: '군인', clean: 1, d: '근무 수당 · 군부대 경계 근무 · 부대 출입 허가', u: { top: 'jacket', topColor: '#4a5a32', bottom: 'cargo', bottomColor: '#3e4a2a', hat: 'helmet', hatColor: '#4a5a32', shoes: '#1a1a12' } },
   { id: 'doctor', icon: '🩺', name: '의사', clean: 1, d: '근무 수당 · 🤕 환자 치료 · 다친 플레이어 치료(E)', u: { top: 'doctor', topColor: '#ffffff', bottom: 'slacks', bottomColor: '#4a6a8a', hat: 'none' } },
-  { id: 'realtor', icon: '🏠', name: '부동산중개인', clean: 1, d: '빈 땅(🪧)을 찾아가 매물 감정 · 먼 매물일수록 수수료 ↑', u: { top: 'suit', topColor: '#2a2a4a', bottom: 'slacks', bottomColor: '#22223a', shoes: '#2a1a10' } },
+  { id: 'realtor', icon: '🏠', name: '부동산중개인', clean: 1, d: '빈 땅(팻말)을 찾아가 매물 감정 · 먼 매물일수록 수수료 ↑', u: { top: 'suit', topColor: '#2a2a4a', bottom: 'slacks', bottomColor: '#22223a', shoes: '#2a1a10' } },
   { id: 'lawyer', icon: '⚖️', name: '변호사', clean: 1, d: '법원에서 법률 상담 · 재판 받는 플레이어 변론 수임 (₩20,000)', u: { top: 'suit', topColor: '#1c1c22', bottom: 'slacks', bottomColor: '#1c1c22', glasses: 'glasses' } },
   { id: 'civil', icon: '🏛️', name: '공무원', clean: 1, d: '정부청사 민원 처리 · 근무 수당 · 시험과 경력 필요', u: { top: 'suit', topColor: '#3a4a5a', bottom: 'slacks', bottomColor: '#2a3340', shoes: '#1a1a1a' } },
   { id: 'statoff', icon: '📊', name: '통계청 직원', clean: 1, d: '통계청 집계 업무 · 주민 등록 현황(도시별 인구) 열람 가능', u: { top: 'suit', topColor: '#2f4a44', bottom: 'slacks', bottomColor: '#24352f', glasses: 'glasses' } },

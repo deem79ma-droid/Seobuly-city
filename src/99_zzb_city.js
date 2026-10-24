@@ -181,7 +181,7 @@ const CITY = LIFE2.reg({
 });
 // ---------- 소방관 직업 등록 ----------
 {
-  const J = { id: 'firefighter', icon: '', name: '소방관', clean: 1, d: '차량·건물 화재 현장에 출동해 불 끄기 · 범죄 기록 없어야 함', u: { top: 'jacket', topColor: '#2a2a2a', bottom: 'cargo', bottomColor: '#2a2a2a', hat: 'cap', hatColor: '#d8b020' } };
+  const J = { id: 'firefighter', icon: '', name: '소방관', clean: 1, d: '차량·건물 화재 현장에 출동해 불 끄기', u: { top: 'jacket', topColor: '#2a2a2a', bottom: 'cargo', bottomColor: '#2a2a2a', hat: 'cap', hatColor: '#d8b020' } };
   const gi = JOB_LIST.findIndex(j => j.id === 'gangA'); JOB_LIST.splice(gi < 0 ? JOB_LIST.length : gi, 0, J); JOB_BY[J.id] = J;
   CAREER_REQ.firefighter = { tot: 12 }; CAREER_PAYK.firefighter = 0.6; JOB_TIER.firefighter = 1;
   LIFE2.wrap(JOBS, 'newTask', function () { if (this.id === 'firefighter') { this.task = CITY.fireTask(); if (this.task.kind === 'idle') this.task.retry = G.t + 15; CITY.fireFx(this.task); this.updateHud(); return false; } });

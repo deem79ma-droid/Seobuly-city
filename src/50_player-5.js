@@ -88,6 +88,7 @@ function initInput() {
     if (document.activeElement && document.activeElement.tagName === 'INPUT') { if (e.key === 'Enter' && document.activeElement.id === 'chatIn') { if (e.isComposing || e.keyCode === 229) { const ci = document.activeElement; if (!ci._imeWait) { ci._imeWait = true; ci.addEventListener('compositionend', () => setTimeout(() => { ci._imeWait = false; if (!ci.classList.contains('hidden')) UI.sendChat(); }, 0), { once: true }); } } else UI.sendChat(); } if (e.key === 'Escape') { document.activeElement.blur(); UI.closeChat(); } return; }
     if (!G.started) return; const k = keyOf(e); KEYS[k] = true; KEYS[e.code] = true;
     if (PHOTO.on) { PHOTO.key(k, true); if (k === ' ' || k === 'tab' || k === 'enter') e.preventDefault(); return; } // 📸 사진 모드: 키를 가로챈다
+    if (UI.mapOpen && !UI.menuOpen && (k === 'm' || k === 'escape' || k === 'tab' || k === 'p')) { e.preventDefault(); if (!e.repeat) UI.closeMap(); return; } // 큰 지도: M · Esc로 닫기 (전에는 X 버튼으로만 닫혔고 Esc는 지도 위에 폰을 띄웠다)
     if (k === 'k' && !e.repeat && !UI.menuOpen && !DRIVE.on()) { PHOTO.enter(); return; }
     if (DRIVE.on() && !UI.menuOpen) { if (!e.repeat) { if (k === 'e' || k === 'f') doInteract(); else if (k === 'h') { sfx('horn', ME.x, ME.z); NET.send({ t: 'horn' }); } else if (k === 'm') UI.openMap(); else if (k === 'z') INP.lookBack = !INP.lookBack; else if (k === 'p' || k === 'escape' || k === 'tab') { e.preventDefault(); UI.openPhone(); } } if (k === ' ' || k.startsWith('arrow')) e.preventDefault(); return; } // 🚗 운전 중: 방향·가속·브레이크(드리프트)·내리기 + 경적(H)·지도(M)·폰(P)
     if (k === 'tab' || k === 'f1' || k === 'f2') e.preventDefault();
@@ -335,7 +336,7 @@ function enterVehicle(v) {
   }
   if (v.owner !== ME.id && !ADMIN.on && !CARKEY.isPublic(v) && !v.driver && !(JOBS.id === 'police' && v.model === 'police')) CARKEY.onUseStolen(v);
   v.driver = ME.id; v.ctrl = 'local'; ME.vehicle = v; ME.seat = 'd'; ME.dance = -1; ME.sitBench = null; NET.send({ t: 'seat', v: v.id, s: 'd' }); sfx('door');
-  if (!ME._drvTip || G.t - ME._drvTip > 300) { ME._drvTip = G.t; toast(v.M.jet ? '전투기: W 가속 · S 감속 · A/D 선회 · 속도 55↑에서 Space로 이륙 · 공중 Space 상승 · Shift 하강 · 좌클릭 미사일 · 너무 빠르게 착륙하면 추락' : v.kind === 'heli' ? '헬기: W/S 앞뒤 · A/D 회전 · Space(R) 상승 · Shift(X) 하강 · 오래 누를수록 빠름, 떼면 호버링 · F 내리기 (공중에서 내리면 떨어진다)' : v.kind === 'horse' ? '말: W 달리기 · Shift 전력질주 · Space 점프' : IS_TOUCH ? '왼쪽 ◀ ▶ 핸들 · 오른쪽 페달 가속(위쪽을 누를수록 세게) · 브레이크 (서 있을 때 누르고 있으면 후진, 달리며 꺾으면 드리프트)' : 'W 가속 · S/Space 브레이크(멈추면 후진) · A/D 핸들 · Shift+핸들 드리프트 · H 경적 · E 하차', 5000); }
+  if (!ME._drvTip || G.t - ME._drvTip > 300) { ME._drvTip = G.t; toast(v.M.jet ? '전투기: W 가속 · S 감속 · A/D 선회 · 속도 55↑에서 Space로 이륙 · 공중 Space 상승 · Shift 하강 · 좌클릭 미사일 · 너무 빠르게 착륙하면 추락' : v.kind === 'heli' ? '헬기: W/S 앞뒤 · A/D 회전 · Space(R) 상승 · Shift(X) 하강 · 오래 누를수록 빠름, 떼면 호버링 · F 내리기 (공중에서 내리면 떨어진다)' : v.kind === 'horse' ? '말: W 달리기 · Shift 전력질주 · Space 점프' : IS_TOUCH ? '◀ ▶ 핸들 · 엑셀(위를 누를수록 세게) · 브레이크 꾹 = 후진' : 'W 가속 · S/Space 브레이크(멈추면 후진) · A/D 핸들 · Shift+핸들 드리프트 · H 경적 · E 하차', 5000); }
   if (v.kind === 'horse') sfx('neigh', v.x, v.z);
 }
 function ejectNpcDriver(v) {

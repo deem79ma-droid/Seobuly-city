@@ -133,7 +133,7 @@ const LAW4 = LIFE2.reg({
   const _cr = JOBS.crime; JOBS.crime = function (kind) { const r0 = this.record; const r = _cr.apply(this, arguments); try { LAW4.onCrime(kind, r0); } catch (e) { } return r; };
   const _wi = LAWX.witness; LAWX.witness = function () { const r = _wi.apply(this, arguments); if (r && LAW4.disg && r !== ME && r.kind !== 'police' && Math.random() < 0.35) return null; return r; };
   const _li = LAW.interact; LAW.interact = function () { const r = _li.apply(this, arguments); if (r) return r; try { return LAW4.jailCand(); } catch (e) { return null; } };
-  const J = { id: 'guard', icon: '', name: '경비원', clean: 1, d: '백화점·박물관·전자상가 주변 순찰 (3곳 확인) · 범죄 기록 없어야 함', u: { top: 'shirt', topColor: '#2a3a5a', bottom: 'slacks', bottomColor: '#1c1c22', hat: 'cap', hatColor: '#1c1c22' } };
+  const J = { id: 'guard', icon: '', name: '경비원', clean: 1, d: '백화점·박물관·전자상가 주변 순찰 (3곳 확인)', u: { top: 'shirt', topColor: '#2a3a5a', bottom: 'slacks', bottomColor: '#1c1c22', hat: 'cap', hatColor: '#1c1c22' } };
   const gi = JOB_LIST.findIndex(j => j.id === 'gangA'); JOB_LIST.splice(gi < 0 ? JOB_LIST.length : gi, 0, J); JOB_BY[J.id] = J;
   CAREER_REQ.guard = { tot: 6 }; CAREER_PAYK.guard = 0.55; JOB_TIER.guard = 1;
   LIFE2.wrap(JOBS, 'newTask', function () { if (this.id === 'guard') { this.task = LAW4.guardTask(); if (this.task.kind === 'idle') this.task.retry = G.t + 15; this.updateHud(); return false; } });

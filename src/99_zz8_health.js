@@ -9,8 +9,8 @@ const PHARM = [
   ['파스', 800, '체력 +12 · 스트레스 -3', () => true, 0],
 ];
 const HEALTH = LIFE2.reg({
-  key: 'health', kg: 70, stress: 0, fAge: 0, _fN: 0, ex: {}, blood: 0, _t: 0, _jog: 0, _px: null, _pz: 0, _dead: false, _relax: {}, ambBoost: false,
-  load(v) { v = v || {}; const N = LIFE2.num; this.kg = N(v.kg, 45, 120, 70); this.stress = N(v.stress, 0, 100); this.fAge = N(v.fAge, 0, 1e5); this.blood = N(v.blood, 0, 1200); this.ex = {}; if (v.ex && typeof v.ex === 'object') for (const [d, o] of Object.entries(v.ex).slice(-14)) if (o && typeof o === 'object') this.ex[d] = { j: N(o.j, 0, 1e6) | 0, g: N(o.g, 0, 99) | 0 }; },
+  key: 'health', kg: 66, stress: 0, fAge: 0, _fN: 0, ex: {}, blood: 0, _t: 0, _jog: 0, _px: null, _pz: 0, _dead: false, _relax: {}, ambBoost: false,
+  load(v) { v = v || {}; const N = LIFE2.num; this.kg = N(v.kg, 45, 120, 66); this.stress = N(v.stress, 0, 100); this.fAge = N(v.fAge, 0, 1e5); this.blood = N(v.blood, 0, 1200); this.ex = {}; if (v.ex && typeof v.ex === 'object') for (const [d, o] of Object.entries(v.ex).slice(-14)) if (o && typeof o === 'object') this.ex[d] = { j: N(o.j, 0, 1e6) | 0, g: N(o.g, 0, 99) | 0 }; },
   save() { return { kg: Math.round(this.kg * 10) / 10, stress: Math.round(this.stress), fAge: Math.round(this.fAge), blood: Math.round(this.blood), ex: this.ex }; },
   bmi() { return this.kg / (1.72 * 1.72); },
   kgTxt() { const b = this.bmi(); return `${this.kg.toFixed(1)}kg (${b < 18.5 ? '저체중' : b < 23 ? '정상' : b < 25 ? '과체중' : '비만'})`; },

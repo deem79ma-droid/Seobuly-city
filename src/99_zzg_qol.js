@@ -103,7 +103,8 @@ QOL.load();
   { const _ce = console.error; console.error = function () { try { QOL.errs.push(`${new Date().toTimeString().slice(0, 8)} ${[...arguments].map(a => String(a && a.message || a)).join(' ').slice(0, 200)}`); if (QOL.errs.length > 30) QOL.errs.shift(); } catch (e) { } return _ce.apply(this, arguments); }; }
   // 200 뒤로가기: 메뉴가 열려 있으면 메뉴만 닫는다
   const _om = UI.openMenu; UI.openMenu = function () { try { if (!(history.state && history.state.sbcMenu)) history.pushState({ sbcMenu: 1 }, ''); } catch (e) { } return _om.apply(this, arguments); };
-  addEventListener('popstate', () => { if (UI.menuOpen) UI.closeMenu(); else if (typeof SHARE !== 'undefined' && SHARE.isOpen && SHARE.isOpen()) SHARE.hide(); });
+  const _omap = UI.openMap; UI.openMap = function () { try { if (!(history.state && history.state.sbcMenu)) history.pushState({ sbcMenu: 1 }, ''); } catch (e) { } return _omap.apply(this, arguments); };
+  addEventListener('popstate', () => { if (UI.menuOpen) UI.closeMenu(); else if (UI.mapOpen) UI.closeMap(); else if (typeof SHARE !== 'undefined' && SHARE.isOpen && SHARE.isOpen()) SHARE.hide(); });
   LIFE2.reg({ key: 'qol', phone() { return { ic: '', t: '접근성 · 편의 설정', p: 0, d: QOL.saveTxt(), fn: () => setTimeout(() => QOL.open(), 30) }; }, tick() { if (!this._i) { this._i = 1; QOL.applyCss(); setTimeout(() => QOL.intro(), 6000); } } });
   const st = document.createElement('style'); st.textContent = `#w4tip{max-width:min(520px,86vw);text-align:center;font:600 13px 'Noto Sans KR',sans-serif;color:#9fb0c8;min-height:20px}
 #w4cap{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none}#w4cap div{padding:2px 10px;border-radius:8px;background:rgba(0,0,0,.62);font:800 12px 'Noto Sans KR',sans-serif;color:#fff;white-space:nowrap}

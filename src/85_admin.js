@@ -194,5 +194,5 @@ UI.openHelp = function () {
 };
 UI.openSens = function () {
   const set = v => { G.sens = v; try { localStorage.setItem('sbc3d_sens', v); } catch (e) { } toast('🖱️ 감도 x' + v); };
-  UI.openMenu('🖱️ 마우스 감도', '현재 x' + (G.sens || 1), [[0.5, '느리게'], [0.75, '조금 느리게'], [1, '보통'], [1.5, '빠르게'], [2.2, '매우 빠르게']].map(([v, t]) => ({ t: `${t} (x${v})`, p: '', fn: () => set(v) })));
+  UI.openMenu(IS_TOUCH ? '시점 감도' : '마우스 감도', '현재 x' + (G.sens || 1), [[0.5, '느리게'], [0.75, '조금 느리게'], [1, '보통'], [1.5, '빠르게'], [2.2, '매우 빠르게']].map(([v, t]) => ({ t: `${t} (x${v})`, p: '', fn: () => set(v) })));
 };

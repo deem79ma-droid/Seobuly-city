@@ -31,7 +31,7 @@ const POLICE = {
   open() {
     const L = this.pending();
     const items = L.map(e => ({ ic: e.kind === 'player' ? '👤' : e.a && PEDS[+e.a.slice(1)] && PEDS[+e.a.slice(1)].kind === 'gangA' ? '🔴' : '🔵', t: e.name, p: '신고', d: `${Object.keys(e.ws).map(wName).join('·')} · ${e.hits}회 · 피해 ${Math.round(e.dmg)} · ${this.outcome(e)} · ${Math.max(0, Math.round(G.t - e.lastT))}초 전`, fn: () => this.report(e) }));
-    if (!items.length) items.push({ ic: 'ℹ️', t: '신고할 사건이 없다', d: '최근 5분 안에 나를 공격한 사람·갱단원이 있으면 여기에 떠요', dis: true, disMsg: '신고할 사건이 없다' });
+    if (!items.length) items.push({ ic: 'ℹ️', t: '신고할 사건이 없다', d: '최근 5분 안에 나를 공격한 사람·갱단원이 있으면 여기에 뜬다', dis: true, disMsg: '신고할 사건이 없다' });
     UI.openMenu('🚔 경찰 신고 (112)', '누가 나를 공격했나요? 경찰이 기록을 보고 <b>실수인지 고의인지</b>, 무기·피해·전과로 처분을 정해요.', items);
   },
   report(e) {

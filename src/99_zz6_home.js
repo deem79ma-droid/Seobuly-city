@@ -64,13 +64,15 @@ const HOME = LIFE2.reg({
   },
   // ---------- 시세 (72): 지역·날짜·청결도 → 0.8 ~ 1.2 ----------
   idx(region, day = G.day) { let h = 0; for (const c of String(region || 'x')) h = (h * 31 + c.charCodeAt(0)) % 997; const v = 1 + 0.1 * Math.sin(day * 0.9 + h) + 0.05 * Math.sin(day * 0.37 + h * 2) + ((SYS.d && Number.isFinite(SYS.d.clean) ? SYS.d.clean : 50) - 50) / 1000; return clamp(v, 0.8, 1.2); },
+  // 건물에는 지역 값이 따로 없어서(그래서 '지역별 시세'에 undefined가 나왔다) 문 위치로 지역을 구한다
+  reg(b) { if (!b) return ''; if (b.region) return b.region; if (b._rg === undefined) { const x = b.door ? b.door.x : b.x, z = b.door ? b.door.z : b.z; b._rg = Number.isFinite(x) && Number.isFinite(z) ? regionAt(x, z) : ''; } return b._rg; },
   graph(region) { const L = []; for (let k = 6; k >= 0; k--) L.push(this.idx(region, G.day - k)); const ch = '▁▂▃▄▅▆▇'; return L.map(v => ch[clamp(Math.round((v - 0.8) / 0.4 * 6), 0, 6)]).join(''); },
   // ---------- 부동산 앱 (73) ----------
   open() {
     const a = anchorOf(ME); const it = [];
     for (const b of this.myHouses()) { const h = String(b.id); const t = this.ten[h] !== undefined; it.push({ ic: '', t: `${b.name}${t ? ' · 세입자' : ''}`, p: '', d: `시세 ${fmtMoney(HOUSE.price(b))} · 도어락 ${this.dl[h] | 0}단계 · ${t ? '10분마다 1% 수입' : '눌러서 관리'}`, fn: () => setTimeout(() => this.manage(b), 30) }); }
     if (this.rent) { const b = BUILDINGS[this.rent.b]; if (b) it.push({ ic: '', t: `월세 · ${b.name}`, p: '', d: `남은 기간 ${Math.ceil(this.rent.left / 60)}분 · 눌러서 길안내`, fn: () => NAV.mark(b.door.x, b.door.z, b.name) }); }
-    const regs = [...new Set(BUILDINGS.filter(b => b && HOUSE_PRICE[b.kind]).map(b => b.region))].slice(0, 6);
+    const regs = [...new Set(BUILDINGS.filter(b => b && HOUSE_PRICE[b.kind]).map(b => this.reg(b)))].filter(r => r && REGIONS[r]).slice(0, 6);
     it.push({ ic: '', t: '지역별 시세 (7일)', p: '', d: regs.map(r => `${(REGIONS[r] || {}).name || r} ${this.graph(r)} ${Math.round(this.idx(r) * 100)}%`).join('<br>'), dis: true, disMsg: '시세는 날마다 바뀐다 · 동네가 깨끗하면 조금 오른다' });
     const fs = BUILDINGS.filter(b => b && HOUSE_PRICE[b.kind] && b.door && !HOUSE.keys().includes(b.id) && !HOUSE.ownerName(b)).map(b => [b, Math.hypot(b.door.x - a.x, b.door.z - a.z)]).sort((p, q) => p[1] - q[1]).slice(0, 5);
     for (const [b, d] of fs) it.push({ ic: '', t: `매물 · ${b.name}`, p: '', d: `${fmtMoney(HOUSE.price(b))} · 월세 ${fmtMoney(this.rentPrice(b))}/일 · ${distTxt(d)}`, fn: () => NAV.mark(b.door.x, b.door.z, b.name) });
@@ -87,7 +89,7 @@ const HOME = LIFE2.reg({
       { ic: '', t: '친구 초대 (30분 출입)', p: '', d: '같은 방에 있는 사람에게 이 집 출입 허락', dis: !G.players.size, disMsg: '같은 방에 다른 사람이 없다', fn: () => setTimeout(() => UI.openMenu('누구를 초대할까?', b.name, [...G.players.values()].slice(0, 8).map(rp => ({ ic: '', t: rp.name || '이웃', p: '', d: '30분 동안 이 집 문이 열린다', fn: () => { if (!NET.rate('homeKey', 6, 60)) return; NET.send({ t: 'homeKey', to: rp.id, b: b.id }); toast(`${rp.name}님을 ${b.name}에 초대했다`); } }))), 30) },
       { ic: '', t: '이사 (수납장·냉장고 옮기기)', p: 5000, d: others.length ? `보관한 물건을 다른 내 집으로` : '옮길 다른 집이 없다', dis: !others.length || !Object.keys(this.st[h] || {}).length, disMsg: others.length ? '옮길 물건이 없다' : '내 집이 하나뿐이다', fn: () => setTimeout(() => UI.openMenu('어디로 옮길까?', '이삿짐센터 ₩5,000 (이미 냈다)', others.map(q => ({ ic: '', t: q.name, p: '', d: '', fn: () => { this.move(h, this.hid(q)); toast(`${q.name}(으)로 짐을 옮겼다`); } }))), 30) },
     ];
-    UI.openMenu(b.name, `시세 ${fmtMoney(HOUSE.price(b))} (지역 지수 ${Math.round(this.idx(b.region) * 100)}%) · 팔면 60%`, it);
+    UI.openMenu(b.name, `시세 ${fmtMoney(HOUSE.price(b))} (지역 지수 ${Math.round(this.idx(this.reg(b)) * 100)}%) · 팔면 60%`, it);
   },
   move(from, to) { const A = this.st[from]; if (!A) return; const B = this.st[to] || (this.st[to] = {}); for (const [k, n] of Object.entries(A)) B[k] = (B[k] | 0) + n; delete this.st[from]; saveGame(); },
   // ---------- 온라인 쇼핑 · 택배 (75·76) ----------
@@ -121,7 +123,7 @@ BILL_KIND.rep = '집 수리비';
   // 세 놓은 집은 못 들어간다
   LIFE2.wrap(INTERIOR, 'enter', function (b) { if (b && HOME.ten[String(b.id)] !== undefined && HOUSE.keys().includes(b.id) && !ADMIN.on) { toast('세입자가 살고 있다 — 부동산 앱에서 계약을 끝내야 들어갈 수 있다', 3000); return false; } });
   // 시세 (72)
-  const _price = HOUSE.price; HOUSE.price = function (b) { return Math.round(_price.call(this, b) * HOME.idx(b && b.region) / 1000) * 1000; };
+  const _price = HOUSE.price; HOUSE.price = function (b) { return Math.round(_price.call(this, b) * HOME.idx(b && HOME.reg(b)) / 1000) * 1000; };
   // 도어락 (77)
   const _ch = HOUSE.chance; HOUSE.chance = function () { let c = _ch.call(this); const b = (this.picking && this.picking.b) || HOME._door; if (b && !b.plot) { const oid = this.ownerId(b); const rp = oid && G.players.get(oid); const lv = rp && rp.hl ? rp.hl[b.id] | 0 : 0; if (lv) c *= [1, 0.6, 0.35][lv] || 1; } return c; };
   // 문 앞 메뉴에 '월세로 빌리기'
