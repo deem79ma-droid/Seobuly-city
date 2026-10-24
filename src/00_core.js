@@ -66,11 +66,14 @@ const QUALITY = [
   { pr: 2.0, shadow: 4096, bloom: true, grass: 30000, trees: 1, view: 2400, npcView: 180, lamps: 8, aa: true },
 ];
 const Q = () => QUALITY[G.quality];
-// 폰: 같은 단계라도 GPU 부담이 큰 것(블룸·가로등 조명 수·큰 그림자 지도)은 줄인다 — 모양은 그대로, 픽셀 비율은 최대 1.5
-if (IS_TOUCH) { QUALITY[1].lamps = 2; QUALITY[2].bloom = false; QUALITY[2].lamps = 3; QUALITY[2].grass = 12000; QUALITY[3].shadow = 2048; QUALITY[3].lamps = 4; }
-let PR_SCALE = 1; try { const v = +localStorage.getItem('sbc3d_prs'); if (v >= 0.6 && v <= 1) PR_SCALE = v; } catch (e) { }
-// 실제로 쓰는 픽셀 비율: 품질 단계 상한 · 폰은 1.5 상한 · 자동 조절 배율
-function effPR() { const q = Q(); let m = Math.min(devicePixelRatio || 1, q.pr); if (IS_TOUCH) m = Math.min(m, 1.5); return Math.max(0.6, m * PR_SCALE); }
+// 폰: 보이는 화면은 선명하게 — 높음 이상은 기기 본래 해상도(최대 2배)까지. 블룸·조명·그림자는 PC와 같은 단계 그대로
+if (IS_TOUCH) { QUALITY[2].pr = 2; }
+let PR_SCALE = 1; try {
+  // 예전(#15) 자동 조절이 낮춰 둔 해상도·그래픽 단계는 한 번 되돌린다 (그때는 해상도 → 단계 순서로 낮추며 sbc3d_prs를 남겼다)
+  if (!localStorage.getItem('sbc3d_sharp1')) { const o = localStorage.getItem('sbc3d_prs'); if (o === '1') localStorage.removeItem('sbc3d_q'); localStorage.removeItem('sbc3d_prs'); localStorage.setItem('sbc3d_sharp1', '1'); }
+  const v = +localStorage.getItem('sbc3d_prs'); if (v >= 0.85 && v <= 1) PR_SCALE = v; } catch (e) { }
+// 실제로 쓰는 픽셀 비율: 품질 단계 상한 · 폰은 2배 상한 · 자동 조절은 최대 15%까지만 낮춤
+function effPR() { const q = Q(); let m = Math.min(devicePixelRatio || 1, q.pr); if (IS_TOUCH) m = Math.min(m, 2); return Math.max(0.6, m * Math.max(0.85, PR_SCALE)); }
 
 // ================= AUDIO (synth) =================
 const AU = {

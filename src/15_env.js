@@ -46,7 +46,7 @@ function initEnv() {
   for (let i = 0; i < q.lamps; i++) { const l = new THREE.PointLight(0xffc880, 0, 22, 1.6); scene.add(l); ENV.lampLights.push(l); }
   ENV.carLight = new THREE.SpotLight(0xfff2dd, 0, 60, 0.55, 0.5, 1.2); scene.add(ENV.carLight, ENV.carLight.target);
   ENV.clubLights = [];
-  for (let i = (!IS_TOUCH && G.quality >= 2) ? 0 : 1, i1 = (!IS_TOUCH && G.quality >= 2) ? 3 : 2; i < i1; i++) { const l = new THREE.SpotLight(0xff00ff, 0, 60, 0.35, 0.4, 1); l.position.set(CLUB.x + (i - 1) * 14, LAND + 12, CLUB.z - CLUB.d / 2 + 2); scene.add(l, l.target); ENV.clubLights.push(l); }
+  for (let i = G.quality >= 2 ? 0 : 1, i1 = G.quality >= 2 ? 3 : 2; i < i1; i++) { const l = new THREE.SpotLight(0xff00ff, 0, 60, 0.35, 0.4, 1); l.position.set(CLUB.x + (i - 1) * 14, LAND + 12, CLUB.z - CLUB.d / 2 + 2); scene.add(l, l.target); ENV.clubLights.push(l); }
 }
 const _skyCol = new THREE.Color(), _c2 = new THREE.Color();
 function updateEnv(dt, focus) {
