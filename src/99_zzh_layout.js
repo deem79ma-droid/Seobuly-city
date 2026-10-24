@@ -3,7 +3,7 @@
 // 위쪽 가운데 한 줄(쌓기)로 모은다. 폰은 기존 #midTop, PC는 #topStack.
 // 구역: 왼쪽 위 = 위치·지도·게이지 / 오른쪽 위 = 돈·별·버튼 / 위쪽 가운데 = 안내 쌓기 / 가운데 = 비움(상호작용 버튼만) / 아래 = 조작
 const LAYOUT = {
-  ids: ['navWp', 'w2line', 'w4eta', 'w3notice', 'questHud', 'jobHud', 'w3tick', 'toasts', 'w4cap', 'w4card'],
+  ids: ['jailHud', 'navWp', 'w2line', 'w4eta', 'w3notice', 'questHud', 'jobHud', 'w3tick', 'toasts', 'w4cap', 'w4card'],
   stack() {
     if (IS_TOUCH) return document.getElementById('midTop');
     let s = document.getElementById('topStack'); if (!s) { s = document.createElement('div'); s.id = 'topStack'; document.body.appendChild(s); } return s;
@@ -18,6 +18,7 @@ const LAYOUT = {
   const st = document.createElement('style'); st.textContent = `
 #topStack{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + 40px);width:min(560px,56vw);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;z-index:12}
 #topStack>*,#midTop>*{position:static!important;transform:none!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;margin:0!important;max-width:100%!important;box-sizing:border-box}
+#topStack>#jailHud,#midTop>#jailHud{order:0;font-size:13px!important;padding:6px 12px!important}
 #topStack>#navWp,#midTop>#navWp{order:1}#topStack>#w2line,#midTop>#w2line{order:2}#topStack>#w4eta,#midTop>#w4eta{order:3}#topStack>#w3notice,#midTop>#w3notice{order:4}
 #midTop>#questHud,#midTop>#jobHud{order:5}#topStack>#w3tick,#midTop>#w3tick{order:6}#topStack>#toasts,#midTop>#toasts{order:7;width:100%;align-items:center}
 #topStack>#w4cap,#midTop>#w4cap{order:8}#topStack>#w4card,#midTop>#w4card{order:9;pointer-events:auto;width:min(320px,100%)!important}
