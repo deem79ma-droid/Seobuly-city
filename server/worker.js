@@ -15,7 +15,7 @@
 //   · 소켓마다 초당 메시지 수 · 크기 제한 (도배·과부하 차단)
 //   · 비밀번호 확인·토큰 비교는 시간차가 없는 비교 · 8번 틀리면 10분 잠금
 //   · 계정 저장: 돈이 비정상적으로 빨리 늘면 잘라낸다 (콘솔 조작 방지 · 시간당 한도)
-const MAX_PLAYERS = 20;
+const MAX_PLAYERS = 40; // 부하 시험(로컬 workerd): 40명 한곳에 몰려도 지연 p95 약 20ms · 50명부터 방장 중계량·몰림 시 지연이 급히 늘어남
 const PUB_RE = /^PUB\d{2}$/; // 로비에 보이는 공개방 (클라이언트 PUBLIC_ROOMS = PUB01~PUB20)
 const ORIGINS = ['https://seobuly-city.pages.dev']; // 게임 사이트 (Cloudflare Pages). 주소가 다르면 배포 때 EXTRA_ORIGINS로 자동 추가된다
 const PREVIEW_RE = /^https:\/\/[0-9a-f]{8}\.seobuly-city\.pages\.dev$/; // Pages 배포별 미리보기 주소
@@ -89,9 +89,70 @@ export default {
     }
     if (url.pathname === '/rank' && req.method === 'GET') { const r = await env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('__rank__')).fetch(new Request('https://rank/rank')); return new Response(await r.text(), { status: r.status, headers: corsH(O) }); }
     if (url.pathname === '/rooms' && req.method === 'GET') { const r = await env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('__lobby__')).fetch(new Request('https://lobby/rooms')); return new Response(await r.text(), { status: r.status, headers: corsH(O) }); }
+    if (url.pathname === '/cb' && (req.method === 'GET' || req.method === 'POST')) return communityFront(req, env, url, O);
     return json({ ok: true, name: '서불리 시티 서버' }, 200, O);
   },
 };
+
+// ================= 커뮤니티 게시판 (DO 하나 '__community__' · SQLite) =================
+//  · 글/댓글은 글자로만 다룬다 (게임 화면도 textContent로만 그림 → 스크립트 끼워넣기 불가)
+//  · IP마다 글 10분에 3개 · 댓글 분당 6개 · 좋아요/신고 분당 20번, 같은 내용 반복 금지, 링크 금지, 욕설은 가림
+//  · 계정이 있는 닉네임은 로그인 토큰이 맞아야 쓸 수 있다 (남 사칭 차단)
+//  · 숨기기/지우기는 관리자 서명(Ed25519, ADMIN_PUB)이 맞아야 한다. 신고 5명이면 자동으로 숨김
+const CB_CATS = ['free', 'qna', 'brag', 'idea'];
+const CB_BAD = ['씨발', '시발', '씨바', '시바ㄹ', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '븅신', '좆', '존나', '졸라', 'ㅈㄴ', '개새', '개색', '지랄', 'ㅈㄹ', '미친놈', '미친년', '닥쳐', '꺼져', '엠창', '느금', '니애미', '니미', '애미', '애비', '창녀', '걸레', 'fuck', 'shit', 'bitch'];
+const cbClean = (v, max) => {
+  if (typeof v !== 'string') return '';
+  v = v.normalize('NFC').replace(/[\u0000-\u0008\u000B-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/(.)\1{9,}/gu, '$1$1$1$1$1').trim();
+  return [...v].slice(0, max).join('');
+};
+const cbMask = v => { let o = v; for (const w of CB_BAD) { const re = new RegExp(w.split('').map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s.·_\\-0-9]*'), 'gi'); o = o.replace(re, m => '○'.repeat(Math.min(4, [...m].length))); } return o; };
+const cbLink = v => /(https?:\/\/|www\.|\.(com|net|kr|io|gg|xyz|ly|me)\b|discord\.gg|open\.kakao|t\.me\/)/i.test(v);
+async function cbVerify(env, msg, sig) {
+  const pub = String(env.ADMIN_PUB || ''); if (!/^[0-9a-f]{64}$/.test(pub) || !/^[0-9a-f]{128}$/.test(String(sig || ''))) return false;
+  const un = h => new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)));
+  for (const alg of [{ name: 'Ed25519' }, { name: 'NODE-ED25519', namedCurve: 'NODE-ED25519' }]) {
+    try { const k = await crypto.subtle.importKey('raw', un(pub), alg, false, ['verify']); return await crypto.subtle.verify(alg, k, un(sig), new TextEncoder().encode(msg)); } catch (e) { }
+  }
+  return false;
+}
+async function communityFront(req, env, url, O) {
+  const stub = env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('__community__'));
+  const ip = req.headers.get('CF-Connecting-IP') || 'local';
+  const who = (await sha('cb:' + ip)).slice(0, 24); // IP 원문은 저장하지 않는다
+  if (req.method === 'GET') {
+    if (await limited(env, req, 'cbr', 90, 60)) return json({ err: 'slow' }, 429, O);
+    const sp = new URLSearchParams(url.searchParams);
+    if (sp.get('adm') === '1') { const ts = +sp.get('ts') || 0; if (Math.abs(Date.now() - ts) > 300000 || !(await cbVerify(env, `cb-admin|list|0|0|${ts}`, sp.get('sig')))) sp.delete('adm'); } // 숨긴 글 보기는 관리자 서명이 있을 때만
+    sp.delete('sig'); sp.delete('ts');
+    const r = await stub.fetch(new Request('https://cb/cb/get?' + sp.toString(), { headers: { 'x-who': who } }));
+    return new Response(await r.text(), { status: r.status, headers: corsH(O) });
+  }
+  if (Number(req.headers.get('content-length') || 0) > 8000) return json({ err: 'big' }, 413, O);
+  const txt = await req.text(); if (txt.length > 8000) return json({ err: 'big' }, 413, O);
+  let b; try { b = JSON.parse(txt); } catch (e) { return json({ err: 'bad' }, 400, O); }
+  if (!b || typeof b !== 'object' || typeof b.op !== 'string') return json({ err: 'bad' }, 400, O);
+  const lim = { post: ['cbp', 3, 600], cmt: ['cbc', 6, 60], like: ['cbl', 20, 60], report: ['cbl', 20, 60], admin: ['cba', 60, 60] }[b.op];
+  if (!lim) return json({ err: 'bad' }, 400, O);
+  if (await limited(env, req, lim[0], lim[1], lim[2])) return json({ err: 'slow' }, 429, O);
+  if (b.op === 'post' || b.op === 'cmt') {
+    const nick = typeof b.nick === 'string' ? b.nick.normalize('NFC').trim() : '';
+    if (!NICK_RE.test(nick)) return json({ err: 'nick' }, 200, O);
+    const key = acctKey(nick); // 계정 닉네임이면 본인 확인
+    let j = {}; try { j = await (await acctCall(env, key, { op: 'check', tok: typeof b.tok === 'string' ? b.tok : '' })).json(); } catch (e) { }
+    if (j.err === 'tok') return json({ err: 'namelock' }, 200, O);
+    b.nick = nick; b.ver = j.ok ? 1 : 0;
+  }
+  if (b.op === 'admin') {
+    const ts = +b.ts || 0; if (Math.abs(Date.now() - ts) > 300000) return json({ err: 'time' }, 200, O);
+    const msg = `cb-admin|${b.act}|${b.pid | 0}|${b.cid | 0}|${ts}`;
+    if (!(await cbVerify(env, msg, b.sig))) return json({ err: 'auth' }, 403, O);
+    b.okAdmin = 1;
+  }
+  delete b.tok; delete b.sig;
+  const r = await stub.fetch(new Request('https://cb/cb/do', { method: 'POST', body: JSON.stringify(b), headers: { 'x-who': who } }));
+  return new Response(await r.text(), { status: r.status, headers: corsH(O) });
+}
 
 export class GameRoom {
   constructor(ctx, env) {
@@ -105,8 +166,82 @@ export class GameRoom {
     return m;
   }
   send(ws, o) { try { ws.send(typeof o === 'string' ? o : JSON.stringify(o)); } catch (e) { } }
+  cbInit() {
+    if (this._cb) return; this._cb = 1; const q = this.ctx.storage.sql;
+    q.exec(`CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY AUTOINCREMENT, cat TEXT, nick TEXT, ver INTEGER, title TEXT, body TEXT, t INTEGER, likes INTEGER DEFAULT 0, cc INTEGER DEFAULT 0, hid INTEGER DEFAULT 0, rep INTEGER DEFAULT 0, who TEXT)`);
+    q.exec(`CREATE TABLE IF NOT EXISTS cmts (id INTEGER PRIMARY KEY AUTOINCREMENT, pid INTEGER, nick TEXT, ver INTEGER, body TEXT, t INTEGER, hid INTEGER DEFAULT 0, rep INTEGER DEFAULT 0, who TEXT)`);
+    q.exec(`CREATE TABLE IF NOT EXISTS acts (k TEXT PRIMARY KEY, t INTEGER)`); // 좋아요·신고 한 번만
+    q.exec(`CREATE INDEX IF NOT EXISTS cm_pid ON cmts(pid)`);
+  }
+  async cb(url, req) {
+    this.cbInit(); const q = this.ctx.storage.sql, who = req.headers.get('x-who') || 'x', now = Date.now();
+    const rows = (sql, ...a) => q.exec(sql, ...a).toArray();
+    const pubP = p => ({ id: p.id, cat: p.cat, nick: p.nick, ver: p.ver, title: p.title, body: p.body, t: p.t, likes: p.likes, cc: p.cc, hid: p.hid, mine: p.who === who ? 1 : 0 });
+    if (url.pathname === '/cb/get') {
+      const sp = url.searchParams, adm = sp.get('adm') === '1';
+      if (sp.get('id')) {
+        const id = +sp.get('id') | 0; const p = rows('SELECT * FROM posts WHERE id = ?', id)[0];
+        if (!p || (p.hid && !adm)) return json({ err: 'none' });
+        const c = rows('SELECT * FROM cmts WHERE pid = ? ORDER BY id ASC LIMIT 200', id).filter(c => adm || !c.hid).map(c => ({ id: c.id, nick: c.nick, ver: c.ver, body: c.body, t: c.t, hid: c.hid, mine: c.who === who ? 1 : 0 }));
+        const liked = rows('SELECT k FROM acts WHERE k = ?', `l:${id}:${who}`).length > 0;
+        return json({ post: pubP(p), cmts: c, liked });
+      }
+      const cat = CB_CATS.includes(sp.get('cat')) ? sp.get('cat') : null, sort = sp.get('sort') === 'top' ? 'top' : 'new', pg = Math.max(0, Math.min(50, +sp.get('pg') | 0));
+      const where = (adm ? '1=1' : 'hid = 0') + (cat ? ' AND cat = ?' : '');
+      const order = sort === 'top' ? 'likes DESC, cc DESC, id DESC' : 'id DESC';
+      const args = cat ? [cat] : [];
+      const L = rows(`SELECT * FROM posts WHERE ${where} ${sort === 'top' ? 'AND t > ' + (now - 30 * 864e5) : ''} ORDER BY ${order} LIMIT 20 OFFSET ${pg * 20}`, ...args);
+      const n = rows(`SELECT COUNT(*) AS n FROM posts WHERE ${where}`, ...args)[0].n;
+      return json({ posts: L.map(p => Object.assign(pubP(p), { body: [...p.body].slice(0, 80).join('') })), n, pg });
+    }
+    let b = {}; try { b = await req.json(); } catch (e) { }
+    if (b.op === 'post') {
+      const cat = CB_CATS.includes(b.cat) ? b.cat : 'free', title = cbClean(b.title, 40), body = cbClean(b.body, 500);
+      if ([...title].length < 2) return json({ err: 'title' }); if ([...body].length < 2) return json({ err: 'body' });
+      if (cbLink(title) || cbLink(body)) return json({ err: 'link' });
+      const dup = rows('SELECT id FROM posts WHERE who = ? AND (body = ? OR title = ?) AND t > ?', who, body, title, now - 3600e3); if (dup.length) return json({ err: 'dup' });
+      q.exec('INSERT INTO posts (cat, nick, ver, title, body, t, who) VALUES (?, ?, ?, ?, ?, ?, ?)', cat, b.nick, b.ver ? 1 : 0, cbMask(title), cbMask(body), now, who);
+      const id = rows('SELECT last_insert_rowid() AS id')[0].id;
+      const cnt = rows('SELECT COUNT(*) AS n FROM posts')[0].n; // 너무 많으면 오래된 것부터 정리 (3000개 유지)
+      if (cnt > 3000) { const old = rows('SELECT id FROM posts ORDER BY id ASC LIMIT ?', cnt - 3000).map(r => r.id); for (const o of old) { q.exec('DELETE FROM cmts WHERE pid = ?', o); q.exec('DELETE FROM posts WHERE id = ?', o); } }
+      return json({ ok: 1, id });
+    }
+    if (b.op === 'cmt') {
+      const pid = +b.pid | 0, body = cbClean(b.body, 200); const p = rows('SELECT id, hid FROM posts WHERE id = ?', pid)[0];
+      if (!p || p.hid) return json({ err: 'none' }); if ([...body].length < 1) return json({ err: 'body' }); if (cbLink(body)) return json({ err: 'link' });
+      if (rows('SELECT COUNT(*) AS n FROM cmts WHERE pid = ?', pid)[0].n >= 200) return json({ err: 'full' });
+      if (rows('SELECT id FROM cmts WHERE who = ? AND body = ? AND t > ?', who, body, now - 600e3).length) return json({ err: 'dup' });
+      q.exec('INSERT INTO cmts (pid, nick, ver, body, t, who) VALUES (?, ?, ?, ?, ?, ?)', pid, b.nick, b.ver ? 1 : 0, cbMask(body), now, who);
+      q.exec('UPDATE posts SET cc = cc + 1 WHERE id = ?', pid);
+      return json({ ok: 1 });
+    }
+    if (b.op === 'like') {
+      const pid = +b.pid | 0, k = `l:${pid}:${who}`; const p = rows('SELECT id, who FROM posts WHERE id = ? AND hid = 0', pid)[0]; if (!p) return json({ err: 'none' });
+      if (p.who === who) return json({ err: 'self' });
+      if (rows('SELECT k FROM acts WHERE k = ?', k).length) { q.exec('DELETE FROM acts WHERE k = ?', k); q.exec('UPDATE posts SET likes = MAX(0, likes - 1) WHERE id = ?', pid); return json({ ok: 1, liked: false }); }
+      q.exec('INSERT INTO acts (k, t) VALUES (?, ?)', k, now); q.exec('UPDATE posts SET likes = likes + 1 WHERE id = ?', pid);
+      return json({ ok: 1, liked: true });
+    }
+    if (b.op === 'report') {
+      const pid = +b.pid | 0, cid = +b.cid | 0, tb = cid ? 'cmts' : 'posts', id = cid || pid, k = `r:${tb}:${id}:${who}`;
+      if (!rows(`SELECT id FROM ${tb} WHERE id = ?`, id).length) return json({ err: 'none' });
+      if (rows('SELECT k FROM acts WHERE k = ?', k).length) return json({ ok: 1, already: 1 });
+      q.exec('INSERT INTO acts (k, t) VALUES (?, ?)', k, now); q.exec(`UPDATE ${tb} SET rep = rep + 1, hid = CASE WHEN rep + 1 >= 5 THEN 1 ELSE hid END WHERE id = ?`, id);
+      return json({ ok: 1 });
+    }
+    if (b.op === 'admin' && b.okAdmin) {
+      const pid = +b.pid | 0, cid = +b.cid | 0, tb = cid ? 'cmts' : 'posts', id = cid || pid;
+      if (b.act === 'hide' || b.act === 'show') q.exec(`UPDATE ${tb} SET hid = ?, rep = 0 WHERE id = ?`, b.act === 'hide' ? 1 : 0, id);
+      else if (b.act === 'del') { if (cid) { const c = rows('SELECT pid FROM cmts WHERE id = ?', cid)[0]; q.exec('DELETE FROM cmts WHERE id = ?', cid); if (c) q.exec('UPDATE posts SET cc = MAX(0, cc - 1) WHERE id = ?', c.pid); } else { q.exec('DELETE FROM cmts WHERE pid = ?', pid); q.exec('DELETE FROM posts WHERE id = ?', pid); } }
+      else return json({ err: 'bad' });
+      return json({ ok: 1 });
+    }
+    return json({ err: 'bad' }, 400);
+  }
   async fetch(req) {
     const url = new URL(req.url);
+    // ---- 커뮤니티 게시판 ----
+    if (url.pathname.startsWith('/cb/')) return this.cb(url, req);
     // ---- IP 요청 횟수 세기 (이 DO가 IP 하나를 맡는다 · 메모리에만 보관) ----
     if (url.pathname === '/hit') {
       const k = url.searchParams.get('k') || 'x', max = +url.searchParams.get('max') || 30, win = (+url.searchParams.get('win') || 60) * 1000, now = Date.now();
@@ -258,7 +393,18 @@ export class GameRoom {
     if ((d.m.t === 'xfer' || d.m.t === 'giveItem' || d.m.t === 'parcel') && !this.giftOk(from, isHost, d.m)) return; // 송금·선물: 서버에서도 한도 검사
     if ((d.m.t === 'trPut' || d.m.t === 'trGo') && !this.tradeOk(from, isHost, d.m)) return; // 거래: 보관 표 검사
     const peers = this.peers(); const out = JSON.stringify({ from, m: d.m });
-    if (d.to === '*') { for (const [id, w] of peers) if (id !== from && id !== d.ex) this.send(w, out); }
+    // 위치(p) 메시지: 보낸 사람 위치를 기억하고, 멀리 있는 사람에게는 덜 자주 보낸다 (120m+ 절반 · 300m+ 5번에 1번)
+    // → 인원이 많아도 각자 받는 양이 '가까운 사람 수'에 비례해서 늘어난다 (차를 운전 중인 위치는 줄이지 않는다)
+    const isP = d.m.t === 'p' && Number.isFinite(d.m.x) && Number.isFinite(d.m.z);
+    if (isP) { const sid = typeof d.m.f === 'string' && isHost ? d.m.f : from; if (!this.pos) this.pos = new Map(); if (this.pos.size > MAX_PLAYERS * 3) this.pos.clear(); const q = this.pos.get(sid) || { x: 0, z: 0, n: 0 }; q.x = d.m.x; q.z = d.m.z; q.n++; this.pos.set(sid, q); d._sid = sid; d._n = q.n; }
+    if (d.to === '*') {
+      const thin = isP && !d.m.vs && peers.size > 6, P = this.pos;
+      for (const [id, w] of peers) {
+        if (id === from || id === d.ex) continue;
+        if (thin) { const r = P.get(id); if (r) { const dx = Math.abs(r.x - d.m.x), dz = Math.abs(r.z - d.m.z), far = dx > 300 || dz > 300, mid = dx > 120 || dz > 120; if ((far && d._n % 5) || (mid && d._n % 2)) continue; } }
+        this.send(w, out);
+      }
+    }
     else if (d.to === 'host') { const h = peers.get(this.host); if (h && this.host !== from) this.send(h, out); }
     else if (typeof d.to === 'string') { const w = peers.get(d.to); if (w) this.send(w, out); }
   }

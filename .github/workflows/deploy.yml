@@ -48,6 +48,12 @@ jobs:
           [ -n "$sub" ] && [ "$sub" != "null" ] || { echo "::error::Pages 주소를 알 수 없음: $(echo "$r" | jq -c .errors)"; exit 1; }
           echo "Pages 주소: https://$sub/"
           echo "site=https://$sub" >> "$GITHUB_OUTPUT"
+      # 커뮤니티 게시판 관리자 확인용 공개키 (비밀번호에서 계산 · 공개돼도 안전한 값만 서버에 넘긴다)
+      - name: 관리자 공개키 계산
+        id: adm
+        env:
+          ADMIN_PW: ${{ secrets.ADMIN_PW }}
+        run: echo "pub=$(python3 adminkey.py)" >> "$GITHUB_OUTPUT"
       # 게임 서버 (Cloudflare Workers + Durable Objects) — 사이트 주소를 허용 목록(EXTRA_ORIGINS)에 넣어 배포
       - name: 게임 서버 배포 (Cloudflare)
         id: cf
@@ -57,7 +63,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: server
-          command: deploy --var EXTRA_ORIGINS:${{ steps.pages.outputs.site }}
+          command: deploy --var EXTRA_ORIGINS:${{ steps.pages.outputs.site }} --var ADMIN_PUB:${{ steps.adm.outputs.pub }}
       - name: Build (관리자 비밀번호는 저장소 Secret ADMIN_PW 에서만 읽음)
         env:
           ADMIN_PW: ${{ secrets.ADMIN_PW }}

@@ -407,7 +407,7 @@ class Character {
         if (s.aiming && !WEAPONS[w]?.melee) {
           const ap = -(Math.PI / 2) - (s.aimPitch || 0);
           p.rSx = ap; p.rSz = 0.05; p.rE = -0.05; p.rSy = 0;
-          if (twoH) { p.rSx = ap + 0.1; p.rE = -0.25; p.lSx = ap + 0.15; p.lSz = -0.55; p.lE = -0.9; p.spY = 0.35; p.hdY = -0.3; }
+          if (twoH) { p.rSx = ap + 0.9; p.rE = -0.9; p.rSz = 0.32; p.rSy = 0; p.lSx = ap + 0.5; p.lSz = -0.45; p.lE = -0.9; p.spY = 0.5; p.hdY = -0.45; } // 개머리판을 어깨에 붙이고 팔꿈치를 굽혀 견착
           else { p.lSx = ap + 0.25; p.lSz = -0.35; p.lE = -0.45; p.spY = 0.15; }
           p.pitch = 0.04;
         } else if (twoH) { p.rSx = -0.45; p.rE = -1.25; p.lSx = -0.85; p.lSz = -0.3; p.lE = -1.0; p.spY = 0.2; }
