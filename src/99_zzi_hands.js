@@ -64,7 +64,8 @@ const HANDS = {
     // 주먹: 맨손 막기·주먹질 중·주먹질 뒤 1.5초는 두 손 다, 걷기·서기는 살짝만
     if (act && PUNCH_MOVES[act]) ch._fistT = 1.5; else if (ch._fistT) ch._fistT = Math.max(0, ch._fistT - (s._dt || 0.016));
     let kL = 0.12, kR = 0.12;
-    if (alive && w === 'fist' && (s.guard || ch._fistT > 0)) kL = kR = 1;
+    if (alive && w === 'fist' && (s.guard || ch._fistT > 0)) kL = kR = 1; // 싸우는 중: 두 손 꽉
+    else if (alive && w === 'fist' && st === 'normal' && !(s.dance >= 0) && !s.work && !act) kL = kR = 0.6; // 맨손: 가볍게 쥔 주먹
     else if (w !== 'fist') { kR = 0.85; kL = this.TWO[w] && st === 'normal' && alive ? 0.7 : 0.12; } // 무기를 쥔 손
     if (w === 'axe' || w === 'bat') kL = st === 'normal' && (act === 'axe' || act === 'bat') ? 0.85 : kL;
     this.curl(ch, 'L', kL); this.curl(ch, 'R', kR);
