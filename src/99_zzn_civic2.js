@@ -152,7 +152,9 @@ const WARD2 = {
     if (W.ph === 'lie') {
       this.lie(ME.char, Math.min(1, W.t / 0.6));
       if ((W.sec && W.t >= W.sec) || (!W.sec && !ME.recov)) { W.ph = 'up'; W.t = 0; }
-    } else { this.lie(ME.char, 1 - Math.min(1, W.t / 1.0)); if (W.t >= 1.0) this.finish(); }
+    } else { this.lie(ME.char, 1 - Math.min(1, W.t / 1.0)); if (W.t >= 1.0) { this.finish(); return; } }
+    // 치료실 천장(3.2m) 아래 고정 카메라: 침대 발치 대각선에서 누운 모습을 본다
+    if (!(typeof CINE !== 'undefined' && CINE.on)) { const sw = Math.sin(W.t * 0.25) * 0.4; camera.position.set(O.x - 3.4 + sw, O.y + 2.35, O.z + 3.3); camera.lookAt(O.x - 0.2, O.y + 0.7, O.z - 0.2); }
   },
 };
 {
