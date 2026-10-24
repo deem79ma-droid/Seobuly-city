@@ -19666,4 +19666,4 @@ const PREWARM = {
 };
 setTimeout(function pw() { if (!G.started) return setTimeout(pw, 3000); const go = () => PREWARM.run(); if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go(); }, 20000);
 
-if (window.__SBC) Object.assign(window.__SBC, { CROWD2, VLOD, PERF2, AUTOQ, PREWARM, TERRAIN_CHUNKS, effPR, get PR_SCALE() { return PR_SCALE; } });
+if (window.__SBC) Object.assign(window.__SBC, { CROWD2, VLOD, PERF2, AUTOQ, PREWARM, TERRAIN_CHUNKS, effPR, applyQualityLive, get PR_SCALE() { return PR_SCALE; } });

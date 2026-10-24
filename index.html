@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="google-site-verification" content="6bog7EXcQvXpF35GhbPdJgBkD5aAElbaMYkgYsVpZt4" />
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-F8D/ERyRlpLKRXKS4bu0CWj1oDIpPKqU33jnlMLg7MQ=' 'sha256-xcjYCZyOgJ2vcKX+0cAHFybB/D82sxx0jqinFfK1pGw=' 'sha256-NOjokGtHrKtcTHW4GblfDDbW08WJ05S+HG76cu8MsTc=' 'sha256-oDxtSeEt2YlqBRUOG4uVmqRkTLArVZWRlKGoo2Uhgos=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'self'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-F8D/ERyRlpLKRXKS4bu0CWj1oDIpPKqU33jnlMLg7MQ=' 'sha256-xcjYCZyOgJ2vcKX+0cAHFybB/D82sxx0jqinFfK1pGw=' 'sha256-NOjokGtHrKtcTHW4GblfDDbW08WJ05S+HG76cu8MsTc=' 'sha256-Ho+MWyFjAfEs28zHP4vaX2hPIRmXZjogYSP2OOGgHfs=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#07080c">
@@ -20012,7 +20012,7 @@ const PREWARM = {
 };
 setTimeout(function pw() { if (!G.started) return setTimeout(pw, 3000); const go = () => PREWARM.run(); if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go(); }, 20000);
 
-if (window.__SBC) Object.assign(window.__SBC, { CROWD2, VLOD, PERF2, AUTOQ, PREWARM, TERRAIN_CHUNKS, effPR, get PR_SCALE() { return PR_SCALE; } });
+if (window.__SBC) Object.assign(window.__SBC, { CROWD2, VLOD, PERF2, AUTOQ, PREWARM, TERRAIN_CHUNKS, effPR, applyQualityLive, get PR_SCALE() { return PR_SCALE; } });
 
 </script>
 
