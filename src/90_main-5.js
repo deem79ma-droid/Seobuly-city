@@ -19,7 +19,7 @@ function uid() {
   ME.id = id; uidBeat(); if (!uid._iv) { uid._iv = setInterval(() => uidBeat(), 2000); addEventListener('pagehide', () => uidBeat(true)); }
   return id;
 }
-function loadSave() { if (ACCT.on) return ACCT.data; try { return JSON.parse(localStorage.getItem('sbc3d_save') || 'null'); } catch (e) { return null; } }
+function loadSave() { if (ACCT.on) return ACCT.data; if (NET.wsMode && NET.pOn) return NET.pData; /* 서버 방 손님: 서버 저장 */ try { return JSON.parse(localStorage.getItem('sbc3d_save') || 'null'); } catch (e) { return null; } }
 function leaveServer() {
   try { saveGame(); savePlots(); } catch (e) { }
   try { NET.send({ t: 'bye' }); } catch (e) { }
@@ -32,7 +32,9 @@ function leaveServer() {
 function saveGame() {
   if (!G.started) return;
   let o; try { o = { name: ME.name, outfit: WARDROBE.base || (ADMIN.on && ADMIN.prev ? ADMIN.prev.outfit : ME.outfit), ...WARDROBE.save(), ...LIFE2.save(), money: Math.floor(ADMIN.on && ADMIN.prev ? ADMIN.prev.money : ME.money), debt: Math.max(0, Math.floor(ME.debt || 0)), weapons: ME.weapons, ammo: ME.ammo, mag: ME.mag, inv: ME.inv, skills: ME.skills, garage: ME.garage, homePlot: ME.homePlot, kills: ME.kills, job: JOBS.id, rec: Math.ceil(JOBS.record), law: LAW.save(), card: CARD.bal, phone: PHONE.id, ...CAREER.save(), ...CSN.save(), ...REP.save(), ...SYS.save(), life: LIFE.save(), keys: HOUSE.keys(), carKeys: CARKEY.list(), ...QUEST.save() }; } catch (e) { return; }
+  try { const a = anchorOf(ME); if (isFinite(a.x + a.z) && !ME.dead) o.pos = { x: Math.round(a.x * 10) / 10, z: Math.round(a.z * 10) / 10, yaw: Math.round((ME.yaw || 0) * 100) / 100 }; } catch (e) { }
   if (ACCT.on) { ACCT.data = o; ACCT.push(o); return; } // 로그인: 서버에 저장
+  if (NET.wsMode && NET.pOn) { NET.pData = o; PSAVE.push(o); return; } // 서버 방 손님: 서버에 저장 (방장·이 기기에 저장하지 않는다)
   try { localStorage.setItem('sbc3d_save', JSON.stringify(o)); } catch (e) { }
 }
 function onResize() {
@@ -180,7 +182,7 @@ async function loadWorld() {
   if (!sv && !ME.weapons.axe) { ME.weapons.axe = 1; } // 처음 시작할 때만 도끼 지급 (사망으로 잃은 건 돌려주지 않는다)
   JOBS.load(sv); QUEST.load(sv); CARD.load(sv); PHONE.load(sv); CAREER.load(sv); CSN.load(sv); REP.load(sv); SYS.load(sv); LIFE.load(sv); CARKEY.load(sv); LIFE2.load(sv); WARDROBE.base = Object.assign({}, ME.outfit); WARDROBE.load(sv); ME.outfit = WARDROBE.outfit(); // 로비 외형 = 기본 옷, 그 위에 산 옷
   ME.char = new Character(ME.outfit); scene.add(ME.char.root); ME.char.setName(null);
-  const sx = G.isHost ? 10 : -10; ME.x = sx; ME.z = 52; ME.y = groundHeight(ME.x, ME.z); ME.yaw = Math.PI; CAM.yaw = Math.PI;
+  const sx = G.isHost ? 10 : -10; ME.x = sx; ME.z = 52; ME.y = groundHeight(ME.x, ME.z); ME.yaw = Math.PI; CAM.yaw = Math.PI; if (NET.wsMode && sv && sv.pos) PSAVE.restorePos(sv.pos); // 서버 방: 마지막 위치에서 이어서
   setLoad(1, '완료!'); await tick();
   // warm up: compile shaders
   updateEnv(0.01, { x: ME.x, y: ME.y, z: ME.z }); updateCamera(0.016); try { renderer.compile(scene, camera); } catch (e) { }

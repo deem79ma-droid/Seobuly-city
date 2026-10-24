@@ -51,6 +51,38 @@ function cleanSave(d) {
 const depSum = d => { const b = d && d.w1 && d.w1.bank; if (!b || !Array.isArray(b.dep)) return 0; let s = 0; for (const x of b.dep.slice(0, 3)) s += Math.max(0, Math.floor(+(x && x.amt) || 0)); return s; };
 const loanOwed = d => { const l = d && d.w1 && d.w1.bank && d.w1.bank.loan; return l && typeof l === 'object' ? Math.max(0, Math.floor(+l.p || 0)) + Math.max(0, Math.floor(+l.i || 0)) : 0; };
 const wealth = d => (d ? (d.money | 0) + (d.card | 0) + depSum(d) - loanOwed(d) - Math.max(0, Math.min(1e9, Math.floor(+d.debt || 0))) : 0);
+// 저장 검사 (계정·서버 손님 저장 공통): 업적 수는 한 번에 5개까지만 늘고, 재산이 늘어나는 속도를 제한한다
+// (한 번에 최대 800만 원 · 초당 2만 원씩 다시 찬다 = 시간당 최대 약 7,200만 원) → 넘치면 현금 → 카드 → 예금 순서로 잘라낸다
+async function guardSave(S, data, now) {
+  const prev = await S.get('data');
+  { const pa = prev && Array.isArray(prev.ach) ? prev.ach.length : 0; let A = Array.isArray(data.ach) ? [...new Set(data.ach.filter(x => typeof x === 'string' && /^[a-z0-9_]{1,24}$/i.test(x)))] : []; if (A.length > 120) A = A.slice(0, 120); if (prev && A.length > pa + 5) A = A.slice(0, pa + 5); data.ach = A; }
+  const eb = (await S.get('eb')) || { b: 8e6, t: now }; let cutM = 0, cutC = 0, sus = false;
+  eb.b = Math.min(8e6, eb.b + Math.max(0, now - eb.t) / 1000 * 20000); eb.t = now;
+  if (prev && wealth(data) > wealth(prev)) { // 현금 + 카드 + 예금 합계로 본다 (카드·예금으로 옮겨 우회하지 못하게)
+    const inc = wealth(data) - wealth(prev);
+    if (inc > eb.b) { let cut = Math.ceil(inc - eb.b); cutM = Math.min(cut, data.money); data.money -= cutM; cut -= cutM; cutC = Math.min(cut, data.card); data.card -= cutC; cut -= cutC; const B = data.w1 && data.w1.bank; if (cut > 0 && B && Array.isArray(B.dep)) for (const x of B.dep) { const t = Math.min(cut, x.amt); x.amt -= t; cut -= t; } eb.b = 0; sus = true; } else eb.b -= inc;
+  }
+  await S.put('eb', eb);
+  return { cutM, cutC, sus };
+}
+// 처음 서버에 올리는 손님 저장(이 기기에 있던 진행): 재산 합계 100만 원까지 · 물건·탄약 개수 상한 · 다른 세계의 집·땅 소유는 가져오지 않는다
+const IMPORT_CAP = 1000000;
+function cleanImport(d) {
+  d = cleanSave(d); if (!d) return null;
+  let over = wealth(d) - IMPORT_CAP;
+  if (over > 0) { const m = Math.min(over, d.money); d.money -= m; over -= m; const c = Math.min(over, d.card); d.card -= c; over -= c; const B = d.w1 && d.w1.bank; if (over > 0 && B && Array.isArray(B.dep)) for (const x of B.dep) { const t = Math.min(over, x.amt); x.amt -= t; over -= t; } }
+  const capObj = (o, max, n = 60) => { if (!o || typeof o !== 'object' || Array.isArray(o)) return {}; const r = {}; let i = 0; for (const k of Object.keys(o)) { if (i++ >= n || !/^[A-Za-z0-9_]{1,20}$/.test(k)) continue; const v = Math.floor(+o[k] || 0); if (v > 0) r[k] = Math.min(max, v); } return r; };
+  const INV = { grenade: 10, tbomb: 3, mine: 6, c4: 4 };
+  d.inv = capObj(d.inv, 99); for (const k in INV) if (d.inv[k] > INV[k]) d.inv[k] = INV[k];
+  d.ammo = capObj(d.ammo, 999); d.mag = capObj(d.mag, 200); d.weapons = capObj(d.weapons, 1, 40);
+  if (Array.isArray(d.garage)) d.garage = d.garage.slice(0, 12); else d.garage = [];
+  d.homePlot = null; d.keys = []; delete d.pos; // 다른 세계의 집·위치는 이 서버 세계와 맞지 않는다
+  d.debt = Math.max(0, Math.min(1e9, Math.floor(+d.debt || 0)));
+  return d;
+}
+const profStub = (env, pf) => env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName(pf));
+const profCall = async (env, pf, o) => { try { return await (await profStub(env, pf).fetch(new Request('https://gst/gst', { method: 'POST', body: JSON.stringify(o) }))).json(); } catch (e) { return { err: 'net' }; } };
+const GID_RE = /^[0-9a-f]{24}$/, GK_RE = /^[0-9a-f]{32}$/;
 const acctStub = (env, key) => env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('acct:' + key));
 const acctCall = (env, key, o) => acctStub(env, key).fetch(new Request('https://acct/acct', { method: 'POST', body: JSON.stringify(o) }));
 // IP별 요청 횟수 제한 (IP마다 작은 Durable Object 하나가 최근 요청 시각을 센다)
@@ -75,7 +107,12 @@ export default {
       // 계정이 있는 닉네임은 로그인한 본인만 쓸 수 있다
       const key = acctKey(url.searchParams.get('n') || '');
       if (key) { let j = {}; try { j = await (await acctCall(env, key, { op: 'check', tok: url.searchParams.get('tok') || '' })).json(); } catch (e) { } if (j.err === 'tok') return wsRefuse('namelock', 4003); }
-      return env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('room:' + room)).fetch(req);
+      // 서버 방의 손님(로그인 안 함) 진행 저장: 기기마다 손님 id + 비밀값 → 손님 저장소(DO) 하나. 방장은 남의 데이터를 저장하지 않는다
+      const H = new Headers(req.headers); H.delete('X-Prof'); H.delete('X-IPH'); // 밖에서 붙여 온 값은 버린다
+      const gid = url.searchParams.get('gid') || '', gk = url.searchParams.get('gk') || '';
+      if (!url.searchParams.get('tok') && GID_RE.test(gid) && GK_RE.test(gk)) { const r = await profCall(env, 'gst:' + gid, { op: 'gauth', gk }); if (r.ok) H.set('X-Prof', 'gst:' + gid); }
+      H.set('X-IPH', (await sha('imp:' + (req.headers.get('CF-Connecting-IP') || 'local'))).slice(0, 24));
+      return env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('room:' + room)).fetch(new Request(req.url, { method: req.method, headers: H }));
     }
     if (url.pathname === '/acct' && req.method === 'POST') {
       if (Number(req.headers.get('content-length') || 0) > 120000) return json({ err: 'big' }, 413, O);
@@ -270,6 +307,7 @@ export class GameRoom {
     }
     // ---- 계정 (Durable Object 하나 = 계정 하나) ----
     if (url.pathname === '/acct') { let b = {}; try { b = await req.json(); } catch (e) { } return this.acct(b || {}); }
+    if (url.pathname === '/gst') { let b = {}; try { b = await req.json(); } catch (e) { } return this.gst(b || {}); }
     // ---- 게임 방 접속 ----
     const id = (url.searchParams.get('id') || '').slice(0, 40); const room = (url.searchParams.get('room') || '').toUpperCase(); const sk = (url.searchParams.get('sk') || '').slice(0, 64);
     if (!id) return json({ error: 'no id' }, 400);
@@ -284,10 +322,12 @@ export class GameRoom {
       try { old.serializeAttachment(null); old.close(4000, 'replaced'); } catch (e) { } peers.delete(id);
     }
     if (peers.size >= MAX_PLAYERS) { this.send(server, { sys: 'full' }); try { server.close(4001, 'full'); } catch (e) { } return new Response(null, { status: 101, webSocket: client }); }
-    server.serializeAttachment({ id, t: Date.now(), sk });
+    const pf = /^gst:[0-9a-f]{24}$/.test(req.headers.get('X-Prof') || '') ? req.headers.get('X-Prof') : null, ps = (await sha('ps:' + sk)).slice(0, 16);
+    server.serializeAttachment({ id, t: Date.now(), sk, pf, ps, ih: String(req.headers.get('X-IPH') || '').slice(0, 24) });
     if (!this.host || !peers.has(this.host)) { this.host = id; await this.ctx.storage.put('host', id); }
     const save = (await this.ctx.storage.get('save')) || null;
-    this.send(server, { sys: 'init', you: id, host: this.host, peers: [...peers.keys()], save });
+    let P = null; if (pf) { const r = await profCall(this.env, pf, { op: 'gload', sid: ps }); if (r.ok) P = r; }
+    this.send(server, { sys: 'init', you: id, host: this.host, peers: [...peers.keys()], save, pon: P ? 1 : 0, pdata: P ? P.data : null, pbusy: P ? P.busy : 0, pimp: P ? P.canImp : 0 });
     if (this.host !== id) { const h = peers.get(this.host); if (h) this.send(h, { sys: 'join', id }); }
     this.report(peers.size + 1);
     return new Response(null, { status: 101, webSocket: client });
@@ -323,21 +363,62 @@ export class GameRoom {
       if (live && live.sid === sid && live.t && now - live.t < 4000 && !b.end) return json({ err: 'slow' }); // 저장은 4초에 한 번까지
       const data = cleanSave(b.data); if (!data) return json({ err: 'bad' });
       // 랭킹 업적 수 서버 검사: 업적 이름 모양 · 최대 개수 · 한 번 저장에 5개까지만 늘어난다 (업적 수 조작 방지)
-      { const prevA = await S.get('data'); const pa = prevA && Array.isArray(prevA.ach) ? prevA.ach.length : 0; let A = Array.isArray(data.ach) ? [...new Set(data.ach.filter(x => typeof x === 'string' && /^[a-z0-9_]{1,24}$/i.test(x)))] : []; if (A.length > 120) A = A.slice(0, 120); if (prevA && A.length > pa + 5) A = A.slice(0, pa + 5); data.ach = A; }
-      // 돈이 늘어나는 속도 제한 (한 번에 최대 800만 원 · 초당 2만 원씩 다시 찬다 = 시간당 최대 약 7,200만 원)
-      const prev = await S.get('data'); const eb = (await S.get('eb')) || { b: 8e6, t: now };
-      eb.b = Math.min(8e6, eb.b + Math.max(0, now - eb.t) / 1000 * 20000); eb.t = now;
-      if (prev && wealth(data) > wealth(prev)) { // 현금 + 카드 합계로 본다 (카드로 옮겨 우회하지 못하게)
-        const inc = wealth(data) - wealth(prev);
-        if (inc > eb.b) { let cut = Math.ceil(inc - eb.b); const m = Math.min(cut, data.money); data.money -= m; cut -= m; const c = Math.min(cut, data.card); data.card -= c; cut -= c; const B = data.w1 && data.w1.bank; if (cut > 0 && B && Array.isArray(B.dep)) for (const x of B.dep) { const t = Math.min(cut, x.amt); x.amt -= t; cut -= t; } eb.b = 0; a.sus = (a.sus || 0) + 1; await S.put('acct', a); } else eb.b -= inc;
-      }
-      await S.put('eb', eb);
+      const g = await guardSave(S, data, now); if (g.sus) { a.sus = (a.sus || 0) + 1; await S.put('acct', a); }
       await S.put('data', data); await S.put('live', { sid, t: b.end ? 0 : now });
       const R = this.env.GAME_ROOMS.get(this.env.GAME_ROOMS.idFromName('__rank__')); // 랭킹 갱신 (응답은 기다리지 않는다)
       this.ctx.waitUntil(R.fetch(new Request('https://rank/rankset', { method: 'POST', body: JSON.stringify({ k: acctKey(a.nick), n: a.nick, m: Math.max(0, wealth(data)), a: Array.isArray(data.ach) ? data.ach.length : 0 }) })).catch(() => { }));
       return json({ ok: 1, money: data.money, card: data.card });
     }
     if (op === 'logout') { await S.put('toks', toks.filter(x => !safeEq(x.t, b.tok))); return json({ ok: 1 }); }
+    return json({ err: 'op' });
+  }
+  // ---- 서버 방 손님 진행 저장 ----
+  pq(a) { if (!this.pend) this.pend = new Map(); let q = this.pend.get(a.id); if (!q || q.pf !== a.pf) { q = { v: null, t: 0, pf: a.pf }; this.pend.set(a.id, q); } return q; }
+  async pflush(ws, a, end) {
+    const q = this.pq(a); const now = Date.now();
+    if (!q.v) { if (end) await profCall(this.env, a.pf, { op: 'gend', sid: a.ps }); return; }
+    if (!end && now - q.t < 4500) return; // 4.5초에 한 번까지 (남은 것은 다음 메시지·나갈 때)
+    const v = q.v; q.v = null; q.t = now;
+    const r = await profCall(this.env, a.pf, { op: 'gsave', sid: a.ps, data: v, end: end ? 1 : 0 });
+    if (r.err === 'net' && !q.v) q.v = v; // 실패하면 다시 보낼 수 있게 남긴다
+    if (ws) this.send(ws, { sys: 'psaved', ok: r.ok ? 1 : 0, err: r.err || null, cutM: r.cutM || 0, cutC: r.cutC || 0 });
+  }
+  async pimport(ws, a, v) {
+    let r = { err: 'bad' };
+    if (v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= 100000) {
+      const lim = await this.env.GAME_ROOMS.get(this.env.GAME_ROOMS.idFromName('iph:' + (a.ih || 'x'))).fetch(new Request('https://ip/hit?k=imp&max=3&win=86400')).then(x => x.status === 429).catch(() => false);
+      r = lim ? { err: 'slow' } : await profCall(this.env, a.pf, { op: 'gimport', sid: a.ps, data: v }); // 기기(IP)당 하루 3번까지
+    }
+    this.send(ws, { sys: 'pimported', ok: r.ok ? 1 : 0, err: r.err || null, data: r.data || null });
+  }
+  // 방 상태(땅·건물·시간·경제) 모양 검사
+  cleanWorld(v) {
+    let s; try { s = JSON.stringify(v); } catch (e) { return null; } if (s.length > 100000) return null;
+    v = JSON.parse(s); if (!Array.isArray(v.plots)) v.plots = []; v.plots = v.plots.slice(0, 1500).filter(p => p && typeof p === 'object' && !Array.isArray(p));
+    v.time = Number.isFinite(+v.time) ? +v.time : 0; if (v.econ && (typeof v.econ !== 'object' || Array.isArray(v.econ))) v.econ = null; v.at = Date.now();
+    return v;
+  }
+  // 손님 저장소 (DO 하나 = 손님 하나): gauth 비밀값 확인(처음이면 등록) · gload · gsave(재산 증가 속도 검사) · gimport(한 번만, 상한) · gend
+  async gst(b) {
+    const S = this.ctx.storage, now = Date.now(), op = b.op, sid = String(b.sid || '').slice(0, 20);
+    if (op === 'gauth') { if (!GK_RE.test(String(b.gk || ''))) return json({ err: 'bad' }); const h = await S.get('gk'); const mine = await sha('gk:' + b.gk); if (!h) { await S.put('gk', mine); await S.put('ct', now); return json({ ok: 1, new: 1 }); } return json(safeEq(h, mine) ? { ok: 1 } : { err: 'gk' }); }
+    if (!(await S.get('gk'))) return json({ err: 'noacct' });
+    const live = await S.get('live'), busy = !!(live && live.sid !== sid && now - live.t < 45000);
+    if (op === 'gload') { const data = (await S.get('data')) || null; return json({ ok: 1, data, busy: busy ? 1 : 0, canImp: !data && !(await S.get('imp')) ? 1 : 0 }); }
+    if (op === 'gend') { if (live && live.sid === sid) await S.put('live', { sid, t: 0 }); return json({ ok: 1 }); }
+    if (op === 'gsave') {
+      if (busy) return json({ err: 'busy' }); // 같은 손님이 다른 탭·기기에서 플레이 중 → 덮어쓰기 금지
+      const data = cleanSave(b.data); if (!data) return json({ err: 'bad' });
+      const g = await guardSave(S, data, now); if (g.sus) await S.put('sus', ((await S.get('sus')) || 0) + 1);
+      await S.put('data', data); await S.put('live', { sid, t: b.end ? 0 : now });
+      return json({ ok: 1, cutM: g.cutM, cutC: g.cutC });
+    }
+    if (op === 'gimport') {
+      if (busy) return json({ err: 'busy' }); if ((await S.get('data')) || (await S.get('imp'))) return json({ err: 'have' });
+      const data = cleanImport(b.data); if (!data) return json({ err: 'bad' });
+      await S.put('data', data); await S.put('imp', now); await S.put('eb', { b: 8e6, t: now }); await S.put('live', { sid, t: now });
+      return json({ ok: 1, data });
+    }
     return json({ err: 'op' });
   }
   // 소켓마다 초당 메시지 수 제한: 방장은 모두의 메시지를 중계하니 넉넉하게, 게스트는 적게 · 심하게 넘치면 연결을 끊는다
@@ -400,12 +481,15 @@ export class GameRoom {
   }
   async webSocketMessage(ws, msg) {
     let a = null; try { a = ws.deserializeAttachment(); } catch (e) { } if (!a || !a.id) return; const from = a.id; const isHost = from === this.host;
-    if (typeof msg !== 'string' || msg.length > (isHost ? 400000 : 64000)) return;
+    if (typeof msg !== 'string' || msg.length > (isHost ? 400000 : msg.startsWith('{"sys":"p') ? 110000 : 64000)) return; // 내 진행 저장(psave·pimport)은 100KB까지
     if (!this.rate(ws, from)) return;
     let d; try { d = JSON.parse(msg); } catch (e) { return; }
     if (!d || typeof d !== 'object') return;
+    if (a.pf && !d.sys) { const q = this.pend && this.pend.get(a.id); if (q && q.v && Date.now() - q.t > 4500) this.ctx.waitUntil(this.pflush(ws, a, false)); } // 미뤄 둔 저장은 다음 메시지 때 보낸다
     if (d.sys) {
-      if (d.sys === 'save' && isHost && d.v && typeof d.v === 'object' && !Array.isArray(d.v)) { if (JSON.stringify(d.v).length <= 100000) await this.ctx.storage.put('save', d.v); } // 방 상태 저장 (방장만)
+      if (d.sys === 'save' && isHost && d.v && typeof d.v === 'object' && !Array.isArray(d.v)) { const v = this.cleanWorld(d.v); if (v) await this.ctx.storage.put('save', v); } // 방 상태 저장 (방장만 · 모양 검사)
+      else if (d.sys === 'psave' && a.pf && d.v && typeof d.v === 'object' && !Array.isArray(d.v)) { if (msg.length > 110000) return; this.pq(a).v = d.v; await this.pflush(ws, a, !!d.end); } // 내 진행 저장 → 서버(손님 저장소)
+      else if (d.sys === 'pimport' && a.pf) await this.pimport(ws, a, d.v);
       else if (d.sys === 'sethost' && isHost) { const peers = this.peers(); if (peers.has(d.id)) { this.host = d.id; await this.ctx.storage.put('host', d.id); for (const w of peers.values()) this.send(w, { sys: 'host', id: d.id }); } } // 관리자에게 방장 넘기기
       return;
     }
@@ -437,6 +521,7 @@ export class GameRoom {
   async left(ws) {
     let a = null; try { a = ws.deserializeAttachment(); } catch (e) { } if (!a || !a.id) return;
     try { ws.serializeAttachment(null); } catch (e) { }
+    if (a.pf) await this.pflush(null, a, true); // 나갈 때 마지막 저장 (끊겨도 서버가 들고 있던 최신 것을 저장)
     const peers = this.peers(ws); peers.delete(a.id);
     if (a.id === this.host) { // 방장이 나감 → 가장 오래 있던 사람이 새 방장
       let best = null; for (const [id, w] of peers) { let t = 0; try { t = w.deserializeAttachment().t; } catch (e) { } if (!best || t < best.t) best = { id, t }; }
