@@ -34,4 +34,4 @@ def admin_pub(pw): return ed25519_pub(admin_seed(pw)).hex()
 if __name__ == '__main__':
     # 배포용: 환경변수 ADMIN_PW(또는 ADMIN_PUB)로 공개키 출력. 비밀번호는 출력하지 않는다
     p = os.environ.get('ADMIN_PUB', '').strip().lower() or (admin_pub(os.environ['ADMIN_PW']) if os.environ.get('ADMIN_PW') else '')
-    print(p)
+    print(p or 'none')
