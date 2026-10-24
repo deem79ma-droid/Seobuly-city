@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="google-site-verification" content="6bog7EXcQvXpF35GhbPdJgBkD5aAElbaMYkgYsVpZt4" />
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-F8D/ERyRlpLKRXKS4bu0CWj1oDIpPKqU33jnlMLg7MQ=' 'sha256-xcjYCZyOgJ2vcKX+0cAHFybB/D82sxx0jqinFfK1pGw=' 'sha256-NOjokGtHrKtcTHW4GblfDDbW08WJ05S+HG76cu8MsTc=' 'sha256-thg/07vZrDkD+8pHmgIcppoNxC4BTZpvNv0NXbVLq5M=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'self'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-F8D/ERyRlpLKRXKS4bu0CWj1oDIpPKqU33jnlMLg7MQ=' 'sha256-xcjYCZyOgJ2vcKX+0cAHFybB/D82sxx0jqinFfK1pGw=' 'sha256-NOjokGtHrKtcTHW4GblfDDbW08WJ05S+HG76cu8MsTc=' 'sha256-DewU2sKw1ZTKfMx1mo355tRm6YjtLpknbKkpIVsQFms=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#07080c">
@@ -19267,6 +19267,7 @@ const SKY2 = {
   },
 };
 LIFE2.reg({ key: 'sky2', tick() { try { SKY2.tick(); } catch (e) { if (!SKY2._e) { SKY2._e = 1; console.warn('sky2', e); } } } });
+if (window.__SBC) Object.assign(window.__SBC, { SKY2 });
 
 // @v 2026102501
 // ================= 법정 판결 컷신 · 병원 침대 회복 · 공중 체포 불가 · 군부대 전투기 초계 =================
@@ -19509,6 +19510,7 @@ body.touch #adfBan{font-size:11.5px;padding:5px 10px}`;
   document.head.appendChild(st);
   if (typeof LAYOUT !== 'undefined' && !LAYOUT.ids.includes('adfBan')) LAYOUT.ids.splice(2, 0, 'adfBan');
 }
+if (window.__SBC) Object.assign(window.__SBC, { COURT2, WARD2, ADF, ARMY, CINE, CINE_EV, COURT, inAirMe, inAirRp, arrestHostOk, aglAt, LAW });
 
 // @v 2026102501
 // ================= 시내버스(실제로 달리는 버스) · 지하철(열차 객차 탑승) · 학교 정규 수업 =================
@@ -19718,6 +19720,7 @@ body.touch #busBan{font-size:11.5px;padding:5px 10px}`;
   document.head.appendChild(st);
   if (typeof LAYOUT !== 'undefined' && !LAYOUT.ids.includes('busBan')) LAYOUT.ids.splice(4, 0, 'busBan');
 }
+if (window.__SBC) Object.assign(window.__SBC, { BUS2, SUB2, STN2, SCHOOL2, MOVE, ROUTE, CAM, INP });
 
 </script>
 

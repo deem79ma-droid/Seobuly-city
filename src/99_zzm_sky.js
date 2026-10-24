@@ -17,12 +17,12 @@ const SKY2 = {
       // 바다(어두운 평원)
       for (const [mx, my, mr] of [[96, 92, 34], [150, 80, 26], [140, 140, 40], [90, 160, 22], [175, 170, 18]]) { const M2 = x.createRadialGradient(mx, my, 0, mx, my, mr); M2.addColorStop(0, 'rgba(120,124,132,.55)'); M2.addColorStop(1, 'rgba(120,124,132,0)'); x.fillStyle = M2; x.beginPath(); x.arc(mx, my, mr, 0, Math.PI * 2); x.fill(); }
       // 크레이터
-      for (let i = 0; i < 26; i++) { const cx = 20 + r() * 216, cy = 20 + r() * 216, cr = 2 + r() * 9; x.fillStyle = 'rgba(90,92,100,.35)'; x.beginPath(); x.arc(cx, cy, cr, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(255,255,250,.35)'; x.beginPath(); x.arc(cx - cr * 0.25, cy - cr * 0.25, cr * 0.7, 0, Math.PI * 2); x.fill(); }
+      for (let i = 0; i < 40; i++) { const cx = 20 + r() * 216, cy = 20 + r() * 216, cr = 1.5 + r() * 6; x.fillStyle = 'rgba(90,92,100,.2)'; x.beginPath(); x.arc(cx, cy, cr, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(255,255,250,.22)'; x.beginPath(); x.arc(cx - cr * 0.25, cy - cr * 0.25, cr * 0.7, 0, Math.PI * 2); x.fill(); }
       x.restore();
     }, { repeat: false });
     const mk = (tex, size, blend) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: blend ? THREE.AdditiveBlending : THREE.NormalBlending })); s.scale.setScalar(size); s.renderOrder = -5; s.frustumCulled = false; scene.add(s); return s; };
     this.sunGlow = mk(glow(255, 220, 160, 0.25), 1500, true); this.sun = mk(sunDisc, 230, false);
-    this.moonGlow = mk(glow(190, 210, 255, 0.22), 900, true); this.moon = mk(moonDisc, 210, false);
+    this.moonGlow = mk(glow(190, 210, 255, 0.22), 1100, true); this.moon = mk(moonDisc, 290, false);
     // 별 9개 — 정해진 하늘 자리 (모두 같은 하늘을 본다)
     const dirs = [[0.42, 0.78, 0.46], [-0.55, 0.7, 0.45], [0.1, 0.92, -0.38], [-0.3, 0.62, -0.72], [0.72, 0.55, -0.42], [-0.78, 0.5, -0.1], [0.25, 0.48, 0.84], [-0.1, 0.85, 0.5], [0.6, 0.72, 0.1]];
     const p = new Float32Array(dirs.length * 3); dirs.forEach((d, i) => { const L = Math.hypot(d[0], d[1], d[2]); p[i * 3] = d[0] / L * 8000; p[i * 3 + 1] = d[1] / L * 8000; p[i * 3 + 2] = d[2] / L * 8000; });
@@ -49,3 +49,4 @@ const SKY2 = {
   },
 };
 LIFE2.reg({ key: 'sky2', tick() { try { SKY2.tick(); } catch (e) { if (!SKY2._e) { SKY2._e = 1; console.warn('sky2', e); } } } });
+if (window.__SBC) Object.assign(window.__SBC, { SKY2 });

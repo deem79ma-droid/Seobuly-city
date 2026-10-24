@@ -67,7 +67,7 @@ const BUS2 = {
     if (this.ride || ME.vehicle || MOVE.ride) return; const b = this.buses[k]; if (!b || !b.dw) { toast('버스가 막 떠났다'); return; }
     const f = MOVE.fare(1250); if (f > 0 && !CARD.pay(f)) { toast('요금이 모자라다 (현금+카드)'); sfx('error'); return; }
     if (MOVE.tcard) MOVE.xfer = f === 0 ? -999 : LIFE2.pt;
-    this.ride = { k, from: b.dw, last: b.dw, t: 0 }; sfx('door'); toast(`시내버스 탑승${f ? ' · ' + fmtMoney(f) : ' · 환승 무료'} — 정류장에 설 때 E로 내린다`, 3200); try { LIFE2.ev('transit'); } catch (e) { }
+    this.ride = { k, from: b.dw, last: b.dw, t: 0 }; CAM.pitch = Math.max(CAM.pitch, 0.38); sfx('door'); // 버스 지붕 너머로 거리가 보이게 toast(`시내버스 탑승${f ? ' · ' + fmtMoney(f) : ' · 환승 무료'} — 정류장에 설 때 E로 내린다`, 3200); try { LIFE2.ev('transit'); } catch (e) { }
   },
   off(st, msg) {
     const R = this.ride; if (!R) return; this.ride = null; const b = this.buses[R.k];
@@ -206,3 +206,4 @@ body.touch #busBan{font-size:11.5px;padding:5px 10px}`;
   document.head.appendChild(st);
   if (typeof LAYOUT !== 'undefined' && !LAYOUT.ids.includes('busBan')) LAYOUT.ids.splice(4, 0, 'busBan');
 }
+if (window.__SBC) Object.assign(window.__SBC, { BUS2, SUB2, STN2, SCHOOL2, MOVE, ROUTE, CAM, INP });

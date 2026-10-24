@@ -18921,6 +18921,7 @@ const SKY2 = {
   },
 };
 LIFE2.reg({ key: 'sky2', tick() { try { SKY2.tick(); } catch (e) { if (!SKY2._e) { SKY2._e = 1; console.warn('sky2', e); } } } });
+if (window.__SBC) Object.assign(window.__SBC, { SKY2 });
 
 // @v 2026102501
 // ================= 법정 판결 컷신 · 병원 침대 회복 · 공중 체포 불가 · 군부대 전투기 초계 =================
@@ -19163,6 +19164,7 @@ body.touch #adfBan{font-size:11.5px;padding:5px 10px}`;
   document.head.appendChild(st);
   if (typeof LAYOUT !== 'undefined' && !LAYOUT.ids.includes('adfBan')) LAYOUT.ids.splice(2, 0, 'adfBan');
 }
+if (window.__SBC) Object.assign(window.__SBC, { COURT2, WARD2, ADF, ARMY, CINE, CINE_EV, COURT, inAirMe, inAirRp, arrestHostOk, aglAt, LAW });
 
 // @v 2026102501
 // ================= 시내버스(실제로 달리는 버스) · 지하철(열차 객차 탑승) · 학교 정규 수업 =================
@@ -19372,3 +19374,4 @@ body.touch #busBan{font-size:11.5px;padding:5px 10px}`;
   document.head.appendChild(st);
   if (typeof LAYOUT !== 'undefined' && !LAYOUT.ids.includes('busBan')) LAYOUT.ids.splice(4, 0, 'busBan');
 }
+if (window.__SBC) Object.assign(window.__SBC, { BUS2, SUB2, STN2, SCHOOL2, MOVE, ROUTE, CAM, INP });

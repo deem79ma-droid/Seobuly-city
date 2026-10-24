@@ -56,7 +56,7 @@ const COURT2 = {
     if (!G.started || !CINE.enabled() || CINE.on || this.on) return false;
     this.build(); this.on = true; const O = this.O, P = (x, y, z) => [O.x + x, O.y + y, O.z + z];
     let jo = null; try { jo = Object.assign(randomOutfit(mulberry32(7)), (JOB_BY.lawyer && JOB_BY.lawyer.u) || {}, { topColor: '#0d0d12', bottomColor: '#0d0d12' }); } catch (e) { jo = randomOutfit(mulberry32(7)); }
-    this.judge = this.fig(jo, 0, -8.6, 0); this.judge.root.position.y = O.y + 0.8;
+    this.judge = this.fig(jo, 0, -8.3, 0); this.judge.root.position.y = O.y + 1.35; // 높은 재판관석에 앉아 상체가 법대 위로 보인다
     this.def = this.fig(outfit || randomOutfit(), 0, 1.3, Math.PI);
     try { this.guard = this.fig(randomOutfit(mulberry32(3), 'police'), 1.7, 1.6, Math.PI * 0.9); } catch (e) { }
     if (!INTERIOR.cur && INTERIOR.light) { INTERIOR.light.position.set(O.x, O.y + 5.6, O.z - 2); INTERIOR.light.intensity = 42; INTERIOR.light.distance = 30; }
@@ -65,9 +65,9 @@ const COURT2 = {
       col, tint: 'radial-gradient(ellipse at center,transparent 45%,rgba(30,20,0,.5))', end: () => this.clear(), fallback: () => this.clear(),
       shots: [
         { d: 2.8, fov: 52, title: '서불리 지방법원', sub: `피고인 ${nm} — 판결 선고`, pos: k => P(0, 3.4 - k * 0.8, 10 - k * 5), look: () => P(0, 2.2, -7), at: { 0.2: () => sfx('door') } },
-        { d: 2.2, fov: 40, cap: '피고인석에 선 ' + nm, tag: '피고인', pos: k => P(1.9 - k * 0.6, 1.75, 3.2 - k * 0.5), look: () => P(0, 1.45, 1.3) },
-        { d: 2.3, fov: 38, cap: '"판결을 선고하겠습니다."', tag: '재판장', pos: k => P(1.2 - k * 0.4, 2.0, -4.0 - k * 0.6), look: () => P(0, 2.7, -8.6), at: { 1.3: () => { this.bang = 0.35; sfx('hit'); CAM.shake = 0.25; } } },
-        { d: 3.0, fov: 46, title: guilty ? '유죄' : '무죄', sub: String(txt || '').slice(0, 60), flash: 0.9, roll: guilty ? 0.04 : 0, pos: k => P(5.5 - k, 3.0, -0.5 + k), look: () => P(0, 1.8, -3), at: { 0.05: () => { this.bang = 0.35; sfx(guilty ? 'error' : 'levelup'); } } },
+        { d: 2.2, fov: 40, title: '', cap: '피고인석에 선 ' + nm, tag: '피고인', pos: k => P(1.9 - k * 0.6, 1.75, 3.2 - k * 0.5), look: () => P(0, 1.45, 1.3) },
+        { d: 2.3, fov: 36, title: '', cap: '"판결을 선고하겠습니다."', tag: '재판장', pos: k => P(1.4 - k * 0.5, 3.3, -4.2 - k * 0.6), look: () => P(0, 3.0, -8.3), at: { 1.3: () => { this.bang = 0.35; sfx('hit'); CAM.shake = 0.25; } } },
+        { d: 3.0, fov: 46, title: guilty ? '유죄' : '무죄', sub: String(txt || '').slice(0, 60), flash: 0.9, roll: guilty ? 0.04 : 0, pos: k => P(5.2 - k * 0.8, 3.4, 4.2 - k * 0.6), look: () => P(-0.5, 1.8, -4), at: { 0.05: () => { this.bang = 0.35; sfx(guilty ? 'error' : 'levelup'); } } },
       ],
     });
     if (!CINE.on) { this.clear(); return false; }
@@ -110,7 +110,7 @@ const WARD2 = {
     const I = INTERIOR.cur; if (!I || I.b !== b) return false;
     const L = this.beds(I); const taken = new Set(); for (const rp of G.players.values()) if ((rp.bi ?? -1) === b.id) L.forEach((q, i) => { if (Math.hypot((rp.tx ?? rp.x) - q.x, (rp.tz ?? rp.z) - q.z) < 0.8) taken.add(i); });
     let i = Math.abs(hashStr(ME.id)) % L.length; for (let k = 0; k < L.length && taken.has(i); k++) i = (i + 1) % L.length;
-    this.cur = { I, bed: L[i], ph: 'lie', t: 0, sec: sec || 0 }; ME.x = L[i].x - 1.2; ME.z = L[i].z; ME.vx = ME.vz = 0; CAM.pitch = 0.42; CAM.yaw = -Math.PI / 2;
+    this.cur = { I, bed: L[i], ph: 'lie', t: 0, sec: sec || 0 }; ME.x = L[i].x - 1.2; ME.z = L[i].z; ME.vx = ME.vz = 0; CAM.pitch = 0.5; CAM.yaw = Math.PI / 2; // 통로 쪽에서 침대를 내려다본다
     return true;
   },
   lie(c, x, y, z, k) { if (!c || !c.root) return; c.root.position.set(x, y + lerp(0.68, 0, 1 - k), z + 0.85 * k); c.root.rotation.set(-Math.PI / 2 * k, k < 1 ? Math.PI / 2 * (1 - k) : 0, 0); },
@@ -140,7 +140,7 @@ if (typeof ME !== 'undefined') {
   };
 }
 // 원무과에서 치료를 받으면 잠깐 침대에 누웠다가 일어난다
-LIFE2.menu(/병원$/, items => items.map(it => (/치료|진료|수액/.test(it.t || '') && typeof it.fn === 'function') ? Object.assign({}, it, { fn: function () { const hp0 = ME.hp, m0 = ME.money + (CARD.bal || 0); const r = it.fn.apply(this, arguments); setTimeout(() => { try { if ((ME.hp > hp0 || ME.money + (CARD.bal || 0) < m0) && !WARD2.cur && !ME.recov) { const I = INTERIOR.cur; if (I && WARD2.isHosp(I)) { const L = WARD2.beds(I); const bd = L[Math.abs(hashStr(ME.id)) % L.length]; WARD2.cur = { I, bed: bd, ph: 'lie', t: 0, sec: 6 }; toast('치료실 침대에서 6초 쉬는 중…', 2500); } } } catch (e) { } }, 80); return r; } }) : it));
+LIFE2.menu(/병원$/, items => items.map(it => (/치료|진료|수액/.test(it.t || '') && typeof it.fn === 'function') ? Object.assign({}, it, { fn: function () { const hp0 = ME.hp, m0 = ME.money + (CARD.bal || 0); const r = it.fn.apply(this, arguments); setTimeout(() => { try { if ((ME.hp > hp0 || ME.money + (CARD.bal || 0) < m0) && !WARD2.cur && !ME.recov) { const I = INTERIOR.cur; if (I && WARD2.isHosp(I)) { const L = WARD2.beds(I); const bd = L[Math.abs(hashStr(ME.id)) % L.length]; WARD2.cur = { I, bed: bd, ph: 'lie', t: 0, sec: 6 }; CAM.pitch = 0.5; CAM.yaw = Math.PI / 2; toast('치료실 침대에서 6초 쉬는 중…', 2500); } } } catch (e) { } }, 80); return r; } }) : it));
 
 // ---------- 군부대 전투기 초계 · 방공 ----------
 const ADF = {
@@ -239,3 +239,4 @@ body.touch #adfBan{font-size:11.5px;padding:5px 10px}`;
   document.head.appendChild(st);
   if (typeof LAYOUT !== 'undefined' && !LAYOUT.ids.includes('adfBan')) LAYOUT.ids.splice(2, 0, 'adfBan');
 }
+if (window.__SBC) Object.assign(window.__SBC, { COURT2, WARD2, ADF, ARMY, CINE, CINE_EV, COURT, inAirMe, inAirRp, arrestHostOk, aglAt, LAW });
