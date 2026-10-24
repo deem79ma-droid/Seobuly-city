@@ -393,7 +393,18 @@ export class GameRoom {
     if ((d.m.t === 'xfer' || d.m.t === 'giveItem' || d.m.t === 'parcel') && !this.giftOk(from, isHost, d.m)) return; // 송금·선물: 서버에서도 한도 검사
     if ((d.m.t === 'trPut' || d.m.t === 'trGo') && !this.tradeOk(from, isHost, d.m)) return; // 거래: 보관 표 검사
     const peers = this.peers(); const out = JSON.stringify({ from, m: d.m });
-    if (d.to === '*') { for (const [id, w] of peers) if (id !== from && id !== d.ex) this.send(w, out); }
+    // 위치(p) 메시지: 보낸 사람 위치를 기억하고, 멀리 있는 사람에게는 덜 자주 보낸다 (120m+ 절반 · 300m+ 5번에 1번)
+    // → 인원이 많아도 각자 받는 양이 '가까운 사람 수'에 비례해서 늘어난다 (차를 운전 중인 위치는 줄이지 않는다)
+    const isP = d.m.t === 'p' && Number.isFinite(d.m.x) && Number.isFinite(d.m.z);
+    if (isP) { const sid = typeof d.m.f === 'string' && isHost ? d.m.f : from; if (!this.pos) this.pos = new Map(); if (this.pos.size > MAX_PLAYERS * 3) this.pos.clear(); const q = this.pos.get(sid) || { x: 0, z: 0, n: 0 }; q.x = d.m.x; q.z = d.m.z; q.n++; this.pos.set(sid, q); d._sid = sid; d._n = q.n; }
+    if (d.to === '*') {
+      const thin = isP && !d.m.vs && peers.size > 6, P = this.pos;
+      for (const [id, w] of peers) {
+        if (id === from || id === d.ex) continue;
+        if (thin) { const r = P.get(id); if (r) { const dx = Math.abs(r.x - d.m.x), dz = Math.abs(r.z - d.m.z), far = dx > 300 || dz > 300, mid = dx > 120 || dz > 120; if ((far && d._n % 5) || (mid && d._n % 2)) continue; } }
+        this.send(w, out);
+      }
+    }
     else if (d.to === 'host') { const h = peers.get(this.host); if (h && this.host !== from) this.send(h, out); }
     else if (typeof d.to === 'string') { const w = peers.get(d.to); if (w) this.send(w, out); }
   }
