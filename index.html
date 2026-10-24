@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="google-site-verification" content="6bog7EXcQvXpF35GhbPdJgBkD5aAElbaMYkgYsVpZt4" />
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-F8D/ERyRlpLKRXKS4bu0CWj1oDIpPKqU33jnlMLg7MQ=' 'sha256-xcjYCZyOgJ2vcKX+0cAHFybB/D82sxx0jqinFfK1pGw=' 'sha256-NOjokGtHrKtcTHW4GblfDDbW08WJ05S+HG76cu8MsTc=' 'sha256-qRxke3BTQfEGAHgueODORe7szWAo2fbnB+Gd8kYzljY=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'self'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-F8D/ERyRlpLKRXKS4bu0CWj1oDIpPKqU33jnlMLg7MQ=' 'sha256-xcjYCZyOgJ2vcKX+0cAHFybB/D82sxx0jqinFfK1pGw=' 'sha256-NOjokGtHrKtcTHW4GblfDDbW08WJ05S+HG76cu8MsTc=' 'sha256-2B7BHlFG/B2mILPRW7vsdqDRDnE9Oo2s2ZzTrHP3Swo=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#07080c">
@@ -9371,7 +9371,7 @@ const UI = {
   init() {
     $('#mapClose').onclick = () => this.closeMap();
     this.initMapZoom();
-    $('#bigmapC').addEventListener('click', e => { if (this._mdrag) { this._mdrag = false; return; } const r = e.target.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * 1400, y = (e.clientY - r.top) / r.height * 900; const w = this.mapToWorld(x, y); this.waypoint = w; toast('목적지 설정'); this.drawBigMap(); });
+    $('#bigmapC').addEventListener('click', e => { if (this._mdrag) { this._mdrag = false; return; } const r = e.target.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * e.target.width, y = (e.clientY - r.top) / r.height * e.target.height; const w = this.mapToWorld(x, y); this.waypoint = w; toast('목적지 설정'); this.drawBigMap(); });
     $('#menu').addEventListener('click', e => { if (e.target.id === 'menu') this.closeMenu(); });
     { const mb = $('#menuBox'); let busy = false; const addX = () => { if (busy || mb.querySelector(':scope > .xbtn')) return; busy = true; const x = document.createElement('button'); x.className = 'xbtn'; x.type = 'button'; x.setAttribute('aria-label', '닫기'); x.textContent = '✕'; x.onclick = e => { e.stopPropagation(); sfx('ui'); this.closeMenu(); }; mb.insertBefore(x, mb.firstChild); busy = false; }; new MutationObserver(addX).observe(mb, { childList: true }); }
     this.buildHotbar();
@@ -9768,8 +9768,8 @@ const UI = {
   setMapZoom(z, cx, cz) { const M = this.mapZ; M.z = clamp(z, 1, 12); const ww = HM.W * HM.res, wh = HM.H * HM.res; M.cx = clamp(cx ?? M.cx, HM.x0, HM.x0 + ww); M.cz = clamp(cz ?? M.cz, HM.z0, HM.z0 + wh); if (M.z <= 1.001) { M.cx = HM.x0 + ww / 2; M.cz = HM.z0 + wh / 2; } this.drawBigMap(); },
   initMapZoom() {
     const cv = $('#bigmapC'), box = $('#bigmap'); cv.style.touchAction = 'none'; const M = this.mapZ; const pts = new Map(); let pd = 0, mv = 0;
-    const toC = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 1400, (e.clientY - r.top) / r.height * 900]; };
-    const zoomAt = (f, px, py) => { const w = this.mapToWorld(px, py); const z2 = clamp(M.z * f, 1, 12); const k2 = this._ms.k / M.z * z2; this.setMapZoom(z2, w.x - (px - 700) / k2, w.z - (py - 450) / k2); };
+    const toC = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * cv.width, (e.clientY - r.top) / r.height * cv.height]; };
+    const zoomAt = (f, px, py) => { const w = this.mapToWorld(px, py); const z2 = clamp(M.z * f, 1, 12); const k2 = this._ms.k / M.z * z2; this.setMapZoom(z2, w.x - (px - cv.width / 2) / k2, w.z - (py - cv.height / 2) / k2); };
     cv.addEventListener('wheel', e => { e.preventDefault(); const [px, py] = toC(e); zoomAt(e.deltaY < 0 ? 1.25 : 0.8, px, py); }, { passive: false });
     cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, toC(e)); mv = 0; if (pts.size === 2) { const [a, b] = [...pts.values()]; pd = Math.hypot(a[0] - b[0], a[1] - b[1]); } try { cv.setPointerCapture(e.pointerId); } catch (_) { } });
     cv.addEventListener('pointermove', e => {
@@ -9781,7 +9781,7 @@ const UI = {
     const up = e => { pts.delete(e.pointerId); pd = 0; if (!pts.size) setTimeout(() => { this._mdrag = false; }, 60); };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     const bar = document.createElement('div'); bar.style.cssText = 'position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:2';
-    for (const [t, fn] of [['+', () => zoomAt(1.5, 700, 450)], ['-', () => zoomAt(1 / 1.5, 700, 450)], ['내 위치', () => { const a = anchorOf(ME); this.setMapZoom(Math.max(M.z, 4), a.x, a.z); }], ['전체', () => this.setMapZoom(1)]]) { const b = document.createElement('button'); b.className = 'btn b3'; b.textContent = t; b.style.cssText = 'min-width:56px;font-size:20px;padding:10px 12px'; b.onclick = e => { e.stopPropagation(); sfx('ui'); fn(); }; bar.appendChild(b); }
+    for (const [t, fn] of [['+', () => zoomAt(1.5, cv.width / 2, cv.height / 2)], ['-', () => zoomAt(1 / 1.5, cv.width / 2, cv.height / 2)], ['내 위치', () => { const a = anchorOf(ME); this.setMapZoom(Math.max(M.z, 4), a.x, a.z); }], ['전체', () => this.setMapZoom(1)]]) { const b = document.createElement('button'); b.className = 'btn b3'; b.textContent = t; b.style.cssText = 'min-width:56px;font-size:20px;padding:10px 12px'; b.onclick = e => { e.stopPropagation(); sfx('ui'); fn(); }; bar.appendChild(b); }
     box.appendChild(bar);
   },
   openMap() { this.mapZ.z = 1; this.mapOpen = true; $('#bigmap').classList.remove('hidden'); if (document.pointerLockElement) document.exitPointerLock(); this.drawBigMap(); },
@@ -18429,7 +18429,54 @@ const SAFE_D = {
   all() { for (const el of document.querySelectorAll('#menuBox .item .d')) this.fix(el); },
 };
 { const _om = UI.openMenu; UI.openMenu = function () { const r = _om.apply(this, arguments); try { SAFE_D.all(); } catch (e) { } return r; }; }
-if (window.__SBC) Object.assign(window.__SBC, { LAYOUT, SAFE_D });
+// ---------- 지도 열기 · 조이스틱 자리 ----------
+// 1) 미니맵을 누르면(또는 미니맵 아래 '지도' 단추) 큰 지도가 열린다. 큰 지도 캔버스는 화면 모양(세로·가로)에 맞춰 크기를 다시 잡는다
+// 2) 조이스틱 터치 영역은 왼쪽 위 정보(위치·미니맵·게이지) 아래에서 시작한다 — 가로 화면에서는 게이지를 미니맵 오른쪽으로 옮겨 자리를 확보
+const MAPUI = {
+  fit() {
+    const cv = document.getElementById('bigmapC'); if (!cv) return; const port = innerHeight > innerWidth;
+    const cw = Math.round(innerWidth * (port ? 0.96 : 0.8)), ch = Math.round(innerHeight * (port ? 0.72 : 0.92));
+    const k = Math.max(1.25, Math.min(devicePixelRatio || 1, 2) * 0.8), W = Math.min(2400, Math.round(cw * k)), H = Math.min(2400, Math.round(ch * k));
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+  },
+  init() {
+    if (this._ok) return; const mini = document.getElementById('mini'); if (!mini) return; this._ok = true;
+    const open = e => { if (e) { e.preventDefault(); e.stopPropagation(); } if (!G.started || UI.mapOpen) return; try { sfx('ui'); } catch (_) { } UI.openMap(); };
+    mini.style.pointerEvents = 'auto'; mini.style.cursor = 'pointer'; mini.title = '큰 지도 열기 (M)'; mini.addEventListener('click', open);
+    const b = document.createElement('button'); b.id = 'mapBtn'; b.type = 'button'; b.textContent = '지도'; b.setAttribute('aria-label', '큰 지도 열기'); b.addEventListener('click', open);
+    mini.insertAdjacentElement('afterend', b);
+    const o = UI.openMap; UI.openMap = function () { try { MAPUI.fit(); } catch (_) { } return o.apply(this, arguments); };
+    addEventListener('resize', () => { if (UI.mapOpen) { MAPUI.fit(); try { UI.drawBigMap(); } catch (_) { } } });
+    // 닫기: 단추 · 바깥 어두운 곳 누르기 · Esc
+    const box = document.getElementById('bigmap'); box.addEventListener('click', e => { if (e.target === box) UI.closeMap(); });
+    addEventListener('keydown', e => { if (e.key === 'Escape' && UI.mapOpen) { e.stopPropagation(); UI.closeMap(); } }, true);
+  },
+  joy() {
+    if (!IS_TOUCH || !G.started) return; const joy = document.getElementById('joy'); if (!joy) return;
+    let bot = 0; const W = innerWidth; for (const id of ['topL', 'bars', 'needBars', 'w3stat', 'mapBtn']) { const e = document.getElementById(id); if (!e || !e.offsetParent) continue; const r = e.getBoundingClientRect(); if (r.width && r.left < W * 0.5) bot = Math.max(bot, r.bottom); }
+    const top = Math.round(bot + 12); if (joy._top !== top) { joy._top = top; joy.style.top = top + 'px'; joy.style.height = 'auto'; joy.style.bottom = '0px'; }
+  },
+};
+{
+  const st = document.createElement('style'); st.textContent = `
+#mapBtn{pointer-events:auto;align-self:stretch;margin:-2px 0 2px;padding:3px 0;border:0;border-radius:9px;background:rgba(10,16,28,.72);color:#e8ecf6;font:800 12px 'Noto Sans KR',sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#mapBtn::before{content:'';display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px;border:2px solid #9fd0ff;border-radius:2px}
+body.touch #mapBtn{min-height:30px;font-size:12px}
+#bars{pointer-events:auto}
+#bigmapC{width:auto;height:auto}
+#bigmap .x{right:max(16px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top))}
+/* 가로 화면(폰): 미니맵은 왼쪽, 게이지·지도 단추는 미니맵 오른쪽 → 왼쪽 열이 짧아져 조이스틱 자리가 생긴다 */
+@media (orientation:landscape){
+ body.touch #bars{display:grid!important;grid-template-columns:auto auto;column-gap:8px;row-gap:5px;align-items:center;align-content:start}
+ body.touch #bars>#mini{grid-column:1;grid-row:1 / span 8}
+ body.touch #bars>*:not(#mini){grid-column:2}
+ body.touch #bars>#mapBtn{margin:0;width:84px}
+}
+body.touch #joy{left:env(safe-area-inset-left,0px)}
+`; document.head.appendChild(st);
+  setInterval(() => { try { MAPUI.init(); MAPUI.joy(); } catch (e) { } }, 400);
+}
+if (window.__SBC) Object.assign(window.__SBC, { LAYOUT, SAFE_D, MAPUI });
 
 // ---- 손: 주먹 쥐기 + 두 손으로 총 잡기 ----
 // 맨손으로 싸울 때(주먹질·막기·주먹질 직후) 손가락을 말아 주먹을 쥐고, 권총을 뺀 총은 왼손이 총열 앞쪽 손잡이를 잡는다.
