@@ -19186,7 +19186,7 @@ HOST_ONLY.add('adf'); NO_RELAY.add('adf');
 #adfBan{display:none;align-items:center;gap:8px;padding:6px 14px;border-radius:12px;background:linear-gradient(180deg,rgba(70,10,14,.9),rgba(40,6,10,.88));border:1px solid rgba(255,90,90,.5);color:#ffe2e2;font:700 13px 'Noto Sans KR',sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);pointer-events:none;white-space:nowrap;max-width:min(560px,92vw);overflow:hidden;text-overflow:ellipsis}
 #adfBan.on{display:flex}#adfBan i{flex:0 0 9px;height:9px;border-radius:50%;background:#ff3a3a;box-shadow:0 0 10px #ff3a3a;animation:evPulse .8s infinite}#adfBan b{color:#fff;font-weight:900}
 #topStack>#adfBan,#midTop>#adfBan{order:2}
-body.touch #adfBan{font-size:11.5px;padding:5px 10px}`;
+body.touch #adfBan{font-size:11.5px;padding:5px 10px;white-space:normal;line-height:1.35}`;
   document.head.appendChild(st);
   if (typeof LAYOUT !== 'undefined' && !LAYOUT.ids.includes('adfBan')) LAYOUT.ids.splice(2, 0, 'adfBan');
 }

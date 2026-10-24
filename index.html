@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="google-site-verification" content="6bog7EXcQvXpF35GhbPdJgBkD5aAElbaMYkgYsVpZt4" />
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-F8D/ERyRlpLKRXKS4bu0CWj1oDIpPKqU33jnlMLg7MQ=' 'sha256-xcjYCZyOgJ2vcKX+0cAHFybB/D82sxx0jqinFfK1pGw=' 'sha256-NOjokGtHrKtcTHW4GblfDDbW08WJ05S+HG76cu8MsTc=' 'sha256-0Q/xGlt6h13jVGWWl+u9PrR2scHr73yHEIQySm92vlA=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'self'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-F8D/ERyRlpLKRXKS4bu0CWj1oDIpPKqU33jnlMLg7MQ=' 'sha256-xcjYCZyOgJ2vcKX+0cAHFybB/D82sxx0jqinFfK1pGw=' 'sha256-NOjokGtHrKtcTHW4GblfDDbW08WJ05S+HG76cu8MsTc=' 'sha256-bk94E3KsZe2SLu0Oq21FIVyjiMAGSLvPr9AdEX4eIf0=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#07080c">
@@ -19532,7 +19532,7 @@ HOST_ONLY.add('adf'); NO_RELAY.add('adf');
 #adfBan{display:none;align-items:center;gap:8px;padding:6px 14px;border-radius:12px;background:linear-gradient(180deg,rgba(70,10,14,.9),rgba(40,6,10,.88));border:1px solid rgba(255,90,90,.5);color:#ffe2e2;font:700 13px 'Noto Sans KR',sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);pointer-events:none;white-space:nowrap;max-width:min(560px,92vw);overflow:hidden;text-overflow:ellipsis}
 #adfBan.on{display:flex}#adfBan i{flex:0 0 9px;height:9px;border-radius:50%;background:#ff3a3a;box-shadow:0 0 10px #ff3a3a;animation:evPulse .8s infinite}#adfBan b{color:#fff;font-weight:900}
 #topStack>#adfBan,#midTop>#adfBan{order:2}
-body.touch #adfBan{font-size:11.5px;padding:5px 10px}`;
+body.touch #adfBan{font-size:11.5px;padding:5px 10px;white-space:normal;line-height:1.35}`;
   document.head.appendChild(st);
   if (typeof LAYOUT !== 'undefined' && !LAYOUT.ids.includes('adfBan')) LAYOUT.ids.splice(2, 0, 'adfBan');
 }
