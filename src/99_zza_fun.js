@@ -184,7 +184,7 @@ const FUN = LIFE2.reg({
   },
   open() {
     const th = this.theme(); const it = [
-      { ic: '', t: '내 기록', p: '', d: Object.entries(this.best).map(([k, v]) => `${({ karaoke: '노래방', bowling: '볼링', darts: '다트', range: '사격', hoops: '농구', omok: '오목 승', race: '레이스' })[k] || k} ${v}`).join(' · ') || '아직 없다', dis: true, disMsg: '노래방·볼링장·술집·총포사·공원 골대에서' },
+      { ic: '', t: '미니게임 최고 기록', p: '', d: Object.entries(this.best).map(([k, v]) => `${({ karaoke: '노래방', bowling: '볼링', darts: '다트', range: '사격', hoops: '농구', omok: '오목 승', race: '레이스' })[k] || k} ${v}`).join(' · ') || '아직 없다', dis: true, disMsg: '노래방·볼링장·술집·총포사·공원 골대에서' },
       { ic: '', t: '기념 배지', p: '', d: `${this.badges.length}/30 · 도시 곳곳 금빛 배지 (가까이 가면 줍는다)`, dis: true, disMsg: '도시를 돌아다니며 찾자' },
       { ic: '', t: '인물 카드 도감', p: '', d: `${Object.keys(this.cards).length}/${PEOPLE_CARDS.length}`, fn: () => setTimeout(() => this.cardsOpen(), 30) },
       { ic: '', t: '보물 지도 사기', p: 2000, d: this.tre && this.tre.d === G.day ? `${this.tre.n} 벤치 옆` : '게임 하루 한 장 · 벤치 근처 땅 파기', dis: this.mapDay === G.day, disMsg: '오늘은 이미 샀다', fn: () => this.treBuy() },

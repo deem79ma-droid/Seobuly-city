@@ -60,7 +60,7 @@ const COMFORT = {
   },
 };
 UI.openEasy = function () {
-  const on = b => b ? 'ON' : 'OFF'; const R = () => UI.openEasy();
+  const on = b => b ? '켜짐' : '꺼짐'; const R = () => UI.openEasy();
   UI.openMenu('🎯 쉬운 조작', '켜두면 편해져요', [
     { ic: '🎯', t: '사격 보정', p: on(G.opt.assist), d: '적 근처로 조준하면 알아서 맞춰줌', stay: true, fn: () => { G.opt.assist = !G.opt.assist; COMFORT.save(); return true; } },
     { ic: '🏃', t: '자동 달리기', p: on(G.opt.autoRun), d: '움직이면 계속 달림 (스태미나 소모)', stay: true, fn: () => { G.opt.autoRun = !G.opt.autoRun; COMFORT.save(); return true; } },

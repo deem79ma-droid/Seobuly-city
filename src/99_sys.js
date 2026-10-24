@@ -80,7 +80,7 @@ const SYS = {
   newDisaster() { const d = this.d; const t = pick([['🌧️ 폭우', '침수 피해'], ['⚡ 정전', '변전소 고장'], ['🌪️ 강풍', '간판 낙하']]); d.dis = { n: t[0], what: t[1], t: 300, left: 3 }; d.disT = 900; this.news.push(`${t[0]} ${t[1]} 발생! 복구 봉사자를 모집한다 (폰 > 도시 생활)`); },
   newFestival() { const d = this.d, sp = pick(SYS_SPOTS); d.fes = { x: sp.x, z: sp.z, name: sp.name, t: 240, got: 0 }; d.fesT = 1200; this.news.push(`🎪 ${sp.name}에서 마을 축제! 4분 안에 가면 보상`); try { NAV.mark(sp.x, sp.z, '🎪 축제'); } catch (e) { } },
   // ----- 메뉴 -----
-  phoneItem() { return { ic: '🏙️', t: '서불리 일보 · 도시 생활', p: 0, d: '조례·가게·수사·증시·이웃·축제·칭호', fn: () => setTimeout(() => this.open(), 30) }; },
+  phoneItem() { return { ic: '🏙️', t: '도시 생활', p: 0, d: '조례·내 가게·수사·증시·이웃·축제·칭호', fn: () => setTimeout(() => this.open(), 30) }; },
   open() {
     const d = this.d; if (!d) return;
     const flag = (c, t) => c ? ` · ${t}` : '';
@@ -94,7 +94,7 @@ const SYS = {
       { ic: '🏘️', t: '이웃 관계', p: '', d: '선물·도와드리기로 친해지기', fn: () => setTimeout(() => this.nbMenu(), 30) },
       { ic: '🎪', t: '마을 축제', p: '', d: d.fes ? `${d.fes.name} · ${Math.ceil(d.fes.t)}초 남음${d.fes.got ? ' (참가 완료)' : ''}` : '다음 축제를 기다리는 중', fn: () => { if (d.fes && !d.fes.got) { NAV.mark(d.fes.x, d.fes.z, '🎪 축제'); UI.closeMenu(); } else toast(d.fes ? '이미 참가했다' : '지금은 축제가 없다'); } },
       { ic: '🧹', t: '도시 청소 봉사', p: '', d: `청결도 ${Math.round(d.clean)}% · 20초 청소 +₩1,200`, fn: () => { UI.closeMenu(); JOBS.channel(20, '🧹 도시 청소 중', () => { d.clean = Math.min(100, d.clean + 8); ME.money += 1200; REP.add(1, '도시 청소'); this.stat('cln'); this.stat('vol', 0); toast('🧹 거리가 깨끗해졌다 +₩1,200'); sfx('cash'); }); } },
-      { ic: '🏅', t: '칭호 · 업적', p: '', d: `${d.tit.length}/${SYS_TITLES.length} 획득${flag(!!this.title(), '착용: ' + this.title())}`, fn: () => setTimeout(() => this.titleMenu(), 30) },
+      { ic: '🏅', t: '칭호', p: '', d: `${d.tit.length}/${SYS_TITLES.length} 획득${flag(!!this.title(), '착용: ' + this.title())}`, fn: () => setTimeout(() => this.titleMenu(), 30) },
     ]);
   },
   back() { setTimeout(() => this.open(), 30); },
@@ -161,6 +161,6 @@ const SYS = {
   },
   titleMenu() {
     const d = this.d;
-    UI.openMenu('🏅 칭호 · 업적', `착용: ${this.title() || '없음'}`, SYS_TITLES.map(([id, nm, desc, , rw]) => { const have = d.tit.includes(id); return { ic: have ? '🏅' : '🔒', t: nm, p: '', d: `${desc}${have ? '' : ' · 보상 ' + fmtMoney(rw)}`, dis: !have, disMsg: desc, fn: () => { d.cur = d.cur === id ? '' : id; toast(d.cur ? `🏅 「${nm}」 착용` : '칭호를 벗었다'); setTimeout(() => this.titleMenu(), 30); } }; }).concat([{ ic: '⬅️', t: '돌아가기', p: '', fn: () => this.back() }]));
+    UI.openMenu('칭호', `착용: ${this.title() || '없음'}`, SYS_TITLES.map(([id, nm, desc, , rw]) => { const have = d.tit.includes(id); return { ic: have ? '🏅' : '🔒', t: nm, p: '', d: `${desc}${have ? '' : ' · 보상 ' + fmtMoney(rw)}`, dis: !have, disMsg: desc, fn: () => { d.cur = d.cur === id ? '' : id; toast(d.cur ? `🏅 「${nm}」 착용` : '칭호를 벗었다'); setTimeout(() => this.titleMenu(), 30); } }; }).concat([{ ic: '⬅️', t: '돌아가기', p: '', fn: () => this.back() }]));
   },
 };

@@ -5,7 +5,7 @@
 const NEW_JOBS = [
   { id: 'cook', icon: '', name: '요리사', d: '식당 주방에서 주문서대로 요리 · 순서를 틀리면 실패', u: { top: 'doctor', topColor: '#f4f4f4', bottom: 'slacks', bottomColor: '#2a2a2a', hat: 'beanie', hatColor: '#f4f4f4' } },
   { id: 'busdrv', icon: '', name: '버스 기사', clean: 1, d: '차고지에서 회사 버스를 받아 정류장 4곳을 돌며 승객 태우기 · 운전면허 필요', u: { top: 'jacket', topColor: '#2a5a8a', bottom: 'slacks', bottomColor: '#1a2a3a', hat: 'cap', hatColor: '#2a5a8a' } },
-  { id: 'cleaner', icon: '', name: '환경미화원', d: '거리의 쓰레기봉투 수거 · 도시 청결도가 올라간다 · 누구나 가능', u: { top: 'vest', topColor: '#e8a018', bottom: 'cargo', bottomColor: '#3a4a5a', hat: 'cap', hatColor: '#e8a018' } },
+  { id: 'cleaner', icon: '', name: '환경미화원', d: '거리의 쓰레기봉투 수거 · 도시 청결도가 올라간다', u: { top: 'vest', topColor: '#e8a018', bottom: 'cargo', bottomColor: '#3a4a5a', hat: 'cap', hatColor: '#e8a018' } },
   { id: 'mechanic', icon: '', name: '정비사', d: '고장 차량 출장 수리 · 다른 플레이어 차 수리 제안 · 정비 자격증 필요', u: { top: 'long', topColor: '#3a4a6a', bottom: 'cargo', bottomColor: '#2a3346', hat: 'cap', hatColor: '#c83a2a' } },
   { id: 'reporter', icon: '', name: '기자', clean: 1, d: '사건·사고 현장을 취재해 서불리 일보에 기사 송고 · 특종은 두 배', u: { top: 'suit', topColor: '#4a4a4a', bottom: 'jeans', bottomColor: '#2a3a5a', glasses: 'glasses' } },
 ];

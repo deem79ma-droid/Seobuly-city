@@ -27,6 +27,14 @@ const LAYOUT = {
 #midTop>#w4cap div:nth-last-child(n+3){display:none}
 body.bigOn #topStack{opacity:.2}
 body.cine #topStack{opacity:0;transition:opacity .4s}
+/* 폰 홈: 낮은 화면에서 앱 칸이 눌려서 아이콘·글자가 겹치던 문제 → 칸 높이는 내용만큼, 넘치면 스크롤 */
+#menuBox[data-phone]:not([data-phone=""]) .items{grid-auto-rows:max-content}
+#menuBox[data-phone]:not([data-phone=""]) .item .ic{flex-shrink:0}
+/* 손가락으로 누르기 쉬운 크기 (닫기 44px) */
+body.touch #menu .xbtn{width:44px;height:44px;font-size:18px}
+body.touch .phdock .phx,body.touch .phdock button{min-width:44px;min-height:44px}
+body.touch.w4lefty #tRun{right:auto!important;left:276px!important}
+@media (orientation:portrait){body.touch.w4lefty #tRun{right:auto!important;left:24px!important}}
 #midTop{z-index:6}
 /* 폰 가로 · 낮은 화면: 덜 중요한 줄 접기 */
 @media (max-height:440px){
@@ -34,7 +42,11 @@ body.cine #topStack{opacity:0;transition:opacity .4s}
  body.touch #midTop>#w3tick{display:none!important}
  body.touch #midTop #toasts .toast:nth-last-child(n+3){display:none}
  body.touch #midTop>#w4cap div:nth-last-child(n+2){display:none}
- body.touch #midTop>#w4card{font-size:11px;padding:7px 10px}
+ body.touch #midTop>#w4card{font-size:11px;line-height:1.4;padding:6px 10px}
+ body.touch #midTop>#w4card button{margin-top:3px;min-height:30px}
+ /* 안내 카드가 떠 있는 동안은 알림·자막을 접고 카드가 잘리지 않게 */
+ body.touch #midTop:has(>#w4card.on){max-height:calc(100vh - 150px)}
+ body.touch #midTop:has(>#w4card.on)>#toasts,body.touch #midTop:has(>#w4card.on)>#w4cap{display:none!important}
 }
 /* 폰 세로: 왼쪽 열(위치·지도·게이지) 옆 오른쪽 열에 안내를 쌓는다. 운전 버튼(내리기·경적) 아래부터 */
 @media (orientation:portrait){
@@ -45,6 +57,17 @@ body.cine #topStack{opacity:0;transition:opacity .4s}
  body.touch #bigMsg{white-space:normal;width:92vw;font-size:clamp(20px,7vw,34px)!important;line-height:1.15}
  body.touch #w3stat{width:120px}
  body.touch #topL{max-width:calc(100vw - 130px)}
+ /* 걷기 버튼: 조이스틱 자리(왼쪽 아래)와 겹치지 않게 오른쪽으로 모은다 */
+ body.touch:not(.w4lefty) #tFire{right:max(12px,env(safe-area-inset-right))!important;bottom:calc(112px + env(safe-area-inset-bottom))!important}
+ body.touch.w4lefty #tFire{left:max(12px,env(safe-area-inset-left))!important;right:auto!important;bottom:calc(112px + env(safe-area-inset-bottom))!important}
+ body.touch:not(.w4lefty) #tJump{right:max(16px,env(safe-area-inset-right))!important;bottom:calc(36px + env(safe-area-inset-bottom))!important}
+ body.touch.w4lefty #tJump{left:max(16px,env(safe-area-inset-left))!important;right:auto!important;bottom:calc(36px + env(safe-area-inset-bottom))!important}
+ body.touch:not(.w4lefty) #tAim{right:104px!important;bottom:calc(128px + env(safe-area-inset-bottom))!important}
+ body.touch.w4lefty #tAim{left:104px!important;right:auto!important;bottom:calc(128px + env(safe-area-inset-bottom))!important}
+ body.touch:not(.w4lefty) #tUse{right:92px!important;bottom:calc(40px + env(safe-area-inset-bottom))!important}
+ body.touch.w4lefty #tUse{left:92px!important;right:auto!important;bottom:calc(40px + env(safe-area-inset-bottom))!important}
+ body.touch:not(.w4lefty) #tCar{right:104px!important;bottom:calc(204px + env(safe-area-inset-bottom))!important}
+ body.touch.w4lefty #tCar{left:104px!important;right:auto!important;bottom:calc(204px + env(safe-area-inset-bottom))!important}
  /* 운전: 좌우 버튼 · 브레이크 · 엑셀이 겹치지 않게 (브레이크는 엑셀 위) · 속도계는 버튼 위로 */
  #driveUI .dl{left:max(10px,env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:76px;height:76px}
  #driveUI .dr{left:calc(max(10px,env(safe-area-inset-left)) + 86px);bottom:calc(22px + env(safe-area-inset-bottom));width:76px;height:76px}
@@ -62,4 +85,24 @@ body.cine #topStack{opacity:0;transition:opacity .4s}
   // 알림 한 줄 대기열: 같은 글이 이미 떠 있으면 새로 쌓지 않는다
   const _tq = toast; toast = function (msg) { try { const box = document.getElementById('toasts'); const m = String(msg == null ? '' : msg); if (box) for (const t of box.children) if (t.textContent === m && t.style.opacity !== '0') return; } catch (e) { } return _tq.apply(this, arguments); };
 }
-if (window.__SBC) Object.assign(window.__SBC, { LAYOUT });
+
+// 메뉴 설명 줄(d)은 글자로만 넣기 때문에 1~4차의 게이지·굵은 글씨·줄바꿈이 '<span class=...>' 그대로 보이던 문제.
+// 정해진 모양(게이지 · 색 견본 · 굵게 · 줄바꿈)만 골라서 안전하게 다시 그린다. 나머지는 그대로 글자.
+const SAFE_D = {
+  re: /<span class="w1bar"><i style="width:(\d{1,3})%;background:([#a-zA-Z0-9(),.% ]{1,80})"><\/i><\/span>|<span style="display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:middle;background:(#[0-9a-fA-F]{3,8})"><\/span>|<b>([^<>]{0,80})<\/b>|<br\s*\/?>/g,
+  fix(el) {
+    const s = el.textContent; if (!s || s.indexOf('<') < 0) return; const f = document.createDocumentFragment(); let last = 0, m; this.re.lastIndex = 0;
+    while ((m = this.re.exec(s))) {
+      if (m.index > last) f.appendChild(document.createTextNode(s.slice(last, m.index)));
+      if (m[1] !== undefined) { const sp = document.createElement('span'); sp.className = 'w1bar'; const i = document.createElement('i'); i.style.width = Math.min(100, +m[1]) + '%'; i.style.background = m[2]; sp.appendChild(i); f.appendChild(sp); }
+      else if (m[3] !== undefined) { const sp = document.createElement('span'); sp.style.cssText = 'display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:middle'; sp.style.background = m[3]; f.appendChild(sp); }
+      else if (m[4] !== undefined) { const b = document.createElement('b'); b.textContent = m[4]; f.appendChild(b); }
+      else f.appendChild(document.createElement('br'));
+      last = this.re.lastIndex;
+    }
+    if (!last) return; if (last < s.length) f.appendChild(document.createTextNode(s.slice(last))); el.textContent = ''; el.appendChild(f);
+  },
+  all() { for (const el of document.querySelectorAll('#menuBox .item .d')) this.fix(el); },
+};
+{ const _om = UI.openMenu; UI.openMenu = function () { const r = _om.apply(this, arguments); try { SAFE_D.all(); } catch (e) { } return r; }; }
+if (window.__SBC) Object.assign(window.__SBC, { LAYOUT, SAFE_D });

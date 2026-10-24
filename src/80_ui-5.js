@@ -290,7 +290,7 @@ const UI = {
     tab = tab || this.phoneTab || 'main'; this.phoneTab = tab; const PH = PHONE.cur();
     const regions = ['seoburi', 'plaza', 'jiolle', 'kaengjibe', 'disanbay', 'simone', 'kualp', 'chiga'];
     const dz = DISTRICTS[districtAt(anchorOf(ME).x, anchorOf(ME).z) - 1];
-    const desc = `<small style="opacity:.75">${PH.n} · ${PH.g} · 💳 ${fmtMoney(CARD.bal)}</small><br>${G.online ? `방 코드 <b style="color:#ffd34a">${G.room}</b> · ${G.players.size + 1}명 접속${G.isHost ? ' · 👑 방장' : ''}` : '혼자 플레이 중'} · ${dz ? placeName(anchorOf(ME).x, anchorOf(ME).z) + ' · ' + dz.name : '바다'} · 킬 ${ME.kills}`;
+    const desc = `<small style="opacity:.75">${PH.n} · ${PH.g} · 💳 ${fmtMoney(CARD.bal)}</small><br>${G.online ? `방 코드 <b style="color:#ffd34a">${G.room}</b> · ${G.players.size + 1}명 접속${G.isHost ? ' · 👑 방장' : ''}` : '혼자 플레이 중'} · ${dz ? ((pn => pn === dz.name ? pn : pn + ' · ' + dz.name)(placeName(anchorOf(ME).x, anchorOf(ME).z))) : '바다'} · 처치 ${ME.kills}`;
     const ALL = [
       { ic: '🏛️', t: '정치 · 경제', p: 0, d: `${ECON.presName()} · 세금 ${Math.round(ECON.taxRate() * 100)}% · 집값 ×${ECON.houseMul().toFixed(2)}${ECON.E.elec ? ' · 🗳️ 선거 중!' : ''}`, fn: () => setTimeout(() => ECON.open(), 30) },
       { ic: '📰', t: '서불리 일보', p: 0, d: ECON.E.news[0] ? ECON.E.news[0].s.slice(0, 40) : '뉴스 없음', fn: () => setTimeout(() => ECON.openNews(), 30) },
@@ -301,7 +301,7 @@ const UI = {
       { ic: '🔑', t: '내 차 부르기', p: 0, d: `보유 ${ME.garage.length}대`, fn: () => { setTimeout(() => this.openGarage(), 30); } },
       { ic: '🚕', t: TAXI.cab ? '택시 (이용 중)' : '택시 호출', p: 0, d: TAXI.cab ? '목적지 변경 · 취소' : '16개 구역 · AI 기사 최단경로 운전', fn: () => { setTimeout(() => TAXI.openMenu(), 30); } },
       { ic: '🚔', t: '경찰 신고 (112)', p: 0, d: POLICE.pending().length ? `신고할 사건 ${POLICE.pending().length}건 · 단축키 J` : '나를 공격한 사람·갱단원 신고 · 단축키 J', fn: () => setTimeout(() => POLICE.open(), 30) },
-      { ic: '🔗', t: '친구 초대 (방 코드 · 링크)', p: 0, d: G.online ? `방 ${PUBLIC_ROOMS.includes(G.room) ? '공개방 ' + (PUBLIC_ROOMS.indexOf(G.room) + 1) : G.room} · ${G.players.size + 1}/${MAX_PLAYERS}명` : '누르면 비공개방을 만들고 코드·링크가 나와요', fn: () => { setTimeout(() => SHARE.open(), 30); } },
+      { ic: '🔗', t: '친구 초대 (방 코드 · 링크)', p: 0, d: G.online ? `방 ${PUBLIC_ROOMS.includes(G.room) ? '공개방 ' + (PUBLIC_ROOMS.indexOf(G.room) + 1) : G.room} · ${G.players.size + 1}/${MAX_PLAYERS}명` : '누르면 비공개방을 만들고 코드·링크를 보여준다', fn: () => { setTimeout(() => SHARE.open(), 30); } },
       { ic: '🩹', t: '구급상자 사용', p: 0, d: `보유 ${ME.inv.medkit}`, dis: !ME.inv.medkit, disMsg: '구급상자 없음', fn: () => { ME.inv.medkit--; ME.hp = Math.min(100, ME.hp + 60); toast('🩹 +60 HP'); } },
       { ic: '🍱', t: '도시락 먹기', p: 0, d: `보유 ${ME.inv.food}`, dis: !ME.inv.food, disMsg: '음식 없음', fn: () => { BAG.use('food'); } },
       { ic: '🐶', t: '반려동물 부르기', p: 0, dis: ME.petId === null, disMsg: '반려동물이 없다 (길강아지/고양이 입양)', fn: () => { const a = ANIMALS[ME.petId]; if (a && G.isHost) { a.x = ME.x + 1.5; a.z = ME.z + 1.5; } toast('🐶 이리 와!'); } },
@@ -311,10 +311,10 @@ const UI = {
       { ic: '', t: '연출 (컷신)', p: 0, d: CINE.enabled() ? '켜짐 — 눌러서 끄기' : '꺼짐 — 눌러서 켜기', fn: () => { CINE.setEnabled(!CINE.enabled()); toast('연출 ' + (CINE.enabled() ? '켜짐' : '꺼짐')); } },
       { ic: '', t: '인트로 다시 보기', p: 0, d: '도시 소개 30초', fn: () => setTimeout(() => CINE_EV.intro(true), 150) },
       { ic: '💾', t: '저장', p: 0, fn: () => { saveGame(); savePlots(); toast('💾 저장 완료'); } },
-      { ic: '🚪', t: G.online ? '서버 나가기' : '메인 화면으로', p: 0, d: G.online ? (G.isHost ? '방장이 나가면 방이 닫히거나 방장이 넘어가요' : '저장하고 로비로 돌아가요') : '저장하고 로비로 돌아가요', fn: () => setTimeout(() => this.confirmLeave(), 30) },
+      { ic: '🚪', t: G.online ? '서버 나가기' : '메인 화면으로', p: 0, d: G.online ? (G.isHost ? '방장이 나가면 방이 닫히거나 다른 사람이 방장이 된다' : '저장하고 로비로 돌아가요') : '저장하고 로비로 돌아가요', fn: () => setTimeout(() => this.confirmLeave(), 30) },
       { ic: '🎯', t: '쉬운 조작 · 끼임 탈출', p: 0, d: '사격 보정 · 자동 달리기 · 끼임 탈출', fn: () => setTimeout(() => this.openEasy(), 30) },
       { ic: '🖱️', t: IS_TOUCH ? '시점 감도' : '마우스 감도', p: 0, d: 'x' + (G.sens || 1), fn: () => setTimeout(() => this.openSens(), 30) },
-      { ic: '❓', t: '조작법 (F1)', p: 0, fn: () => setTimeout(() => this.openHelp(), 30) },
+      { ic: '❓', t: IS_TOUCH ? '조작법' : '조작법 (F1)', p: 0, fn: () => setTimeout(() => this.openHelp(), 30) },
       ...QUEST.phoneItems(),
       SMS.phoneItem(),
       ...LIFE2.phoneItems(),
@@ -325,7 +325,7 @@ const UI = {
       { ic: '📸', t: '사진 모드', p: 0, d: IS_TOUCH ? '글자 없이 풍경·친구 찍기' : 'K 키 · 글자 없이 풍경·친구 찍기', fn: () => setTimeout(() => PHOTO.enter(), 60) },
     ];
     // 휴대폰 탭: 주요 · 생활 · 사회 · 설정
-    const TAB_OF = t => /직업|경력|의뢰|장소|지도|차 부르기|택시|튜토리얼|가이드|즐겨찾기|집으로|근무 기록|알바 공고|채용|이력서|자격증|부동산|교통|도움말/.test(t) ? 'main' : /구급|도시락|반려|춤|시점|저장|사진|가방|금융|가계부|목표|알람|쇼핑|건강|놀거리|도시 정보|꾸미기|내 기록/.test(t) ? 'life' : /정치|일보|랭킹|업적|현상금|신고|초대|문자|알림 센터|친구 목록|위치 공유|사람 찾기|감정 표현|치안/.test(t) ? 'social' : 'set';
+    const TAB_OF = t => /직업|경력|의뢰|장소|지도|차 부르기|택시|튜토리얼|가이드|즐겨찾기|집으로|근무 기록|알바 공고|채용|이력서|자격증|부동산|교통|도움말/.test(t) ? 'main' : /구급|도시락|반려|춤|시점|저장|사진|가방|금융|가계부|목표|알람|쇼핑|건강|놀거리|도시 정보|꾸미기|내 기록/.test(t) ? 'life' : /정치|일보|도시 생활|랭킹|업적|현상금|신고|초대|문자|알림 센터|친구 목록|위치 공유|사람 찾기|감정 표현|치안/.test(t) ? 'social' : 'set';
     const TABS = [['main', '주요'], ['life', '생활'], ['social', '사회'], ['set', '설정']];
     this.openMenu('📱 ' + PH.n, desc, ALL.filter(it => TAB_OF(it.t) === tab), { phone: PH.id, after: box => {
       // 폰 홈화면: 상태바(시계·신호·배터리) + 앱 그리드 + 하단 독(탭·닫기)
