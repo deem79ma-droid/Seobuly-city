@@ -2644,8 +2644,9 @@ function scOptions(o, hq) {
     const mt = m.material; if (mt && mt.dispose) { if (mt.map && mt.map.dispose) mt.map.dispose(); if (mt.normalMap && mt.normalMap.dispose) mt.normalMap.dispose(); mt.dispose(); }
   } };
   // 거리별 품질: 가까운 캐릭터 몇 명만 '멀티용 저폴리'(재질별로 묶음), 나머지는 초경량
-  const SC_MAX_LOW = 8, SC_NEAR_NPC = 12, SC_NEAR_PLAYER = 35, SC_FAR = 1.5; // 멀어지면 (가까움 거리 × 1.5) 넘어서 내려감
+  const SC_MAX_LOW = (typeof IS_TOUCH !== 'undefined' && IS_TOUCH) ? 5 : 8, SC_NEAR_NPC = 12, SC_NEAR_PLAYER = 35, SC_FAR = 1.5; // 멀어지면 (가까움 거리 × 1.5) 넘어서 내려감
   const SC_LOWSET = new Map(); // 캐릭터 → 마지막 업데이트 시각 (사라진 캐릭터는 2초 뒤 자리 반납)
+  const SC_GAP = (typeof IS_TOUCH !== 'undefined' && IS_TOUCH) ? 160 : 60; // 캐릭터를 연달아 만들면 끊기므로 사이를 띄운다 (폰은 더 길게)
   let SC_LAST = -1e9; const scNow = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   CP._scOff = function () { // 예전 모델로 되돌리기
     if (!this._sc) return;
@@ -2660,7 +2661,7 @@ function scOptions(o, hq) {
   CP.setOutfit = function (o) {
     if (!this._origP) this._origP = this.P;
     if (!SC_ON || !o || o.mask) { this._scPend = null; this._scOff(); return _set.call(this, o); }
-    if (!this._scQ && scNow() - SC_LAST < 45) { // 방금 다른 캐릭터를 만들었으면 잠깐 예전 모델 → 다음 프레임에 교체 (끊김 방지)
+    if (!this._scQ && scNow() - SC_LAST < SC_GAP) { // 방금 다른 캐릭터를 만들었으면 잠깐 예전 모델 → 다음 프레임에 교체 (끊김 방지)
       this._scPend = Object.assign({}, o); if (!this._sc) return _set.call(this, o); this.outfit = Object.assign({}, o); return;
     }
     this._scPend = null; SC_LAST = scNow();
@@ -2689,7 +2690,7 @@ function scOptions(o, hq) {
   };
   CP.update = function (dt, s) {
     _upd.call(this, dt, s);
-    if (this._scPend && scNow() - SC_LAST >= 45) { this.setOutfit(this._scPend); return; }
+    if (this._scPend && scNow() - SC_LAST >= SC_GAP) { this.setOutfit(this._scPend); return; }
     if (!this._sc) return;
     if (!this._scChecked) { // 로비 미리보기 = 고품질, 내 캐릭터 = 중간, 나머지(NPC·다른 플레이어) = 초경량 1덩어리
       this._scChecked = true;

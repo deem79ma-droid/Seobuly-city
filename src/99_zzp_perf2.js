@@ -66,7 +66,7 @@ if (typeof renderPeds === 'function') {
       if (!G.isHost && p.tx !== undefined) { p.x = damp(p.x, p.tx, 10, dt); p.z = damp(p.z, p.tz, 10, dt); p.y = damp(p.y, p.ty, 10, dt); p.yaw = dampAng(p.yaw, p.tyaw, 10, dt); }
       let full = p._full;
       // 새 캐릭터 만들기는 무거우므로(수십 ms) 한 번에 한 명씩, 사이를 띄워서
-      if (full && !p.char) { const now = performance.now(); if (now - C._mkT > gap) { C._mkT = now; pedEnsureChar(p); } else full = false; }
+      if (full && !p.char) { const now = performance.now(), fast = ME.vehicle && Math.abs(ME.vehicle.speed || 0) > 6; if (now - C._mkT > gap && (!fast || d < 14)) { C._mkT = now; pedEnsureChar(p); } else full = false; } // 빠르게 달리는 중에는 스쳐 가는 사람을 새로 만들지 않는다
       if (!full) { if (p.char) p.char.root.visible = false; C.put(n++, p, dt); continue; }
       const c = p.char; c.root.visible = true;
       c.root.position.set(p.x, p.y, p.z); c.root.rotation.y = p.yaw;
@@ -158,9 +158,17 @@ const TREEL = {
 
 // ---------- 렌더 직전 공통 처리 ----------
 function TREELOD(cam) { TREEL.tick(cam); }
+// 아주 가는 기둥·케이블(지름 30cm 미만)은 멀면 한두 픽셀도 안 되므로 그리지 않는다 (렌더할 때만 잠깐 숨김)
+const THIN = {
+  L: [], _t: -1e9, hid: [],
+  scan() { const L = []; for (const c of scene.children) { if (!c.isMesh || c.isInstancedMesh || c.children.length) continue; const pr = c.geometry && c.geometry.parameters; if (c.geometry && c.geometry.type === 'CylinderGeometry' && pr && Math.max(pr.radiusTop, pr.radiusBottom) * Math.max(c.scale.x, c.scale.z) < 0.15) L.push(c); } this.L = L; },
+  before(cam) { const t = performance.now(); if (t - this._t > 5000) { this._t = t; this.scan(); } const D = [140, 200, 260, 320][G.quality | 0] || 260, D2 = D * D, x = cam.position.x, z = cam.position.z; for (const c of this.L) { if (!c.visible) continue; const dx = c.position.x - x, dz = c.position.z - z; if (dx * dx + dz * dz > D2) { c.visible = false; this.hid.push(c); } } },
+  after() { for (const c of this.hid) c.visible = true; this.hid.length = 0; },
+};
 const PERF2 = {
   _chT: 0,
   before(cam) {
+    try { THIN.before(cam); } catch (e) { THIN.after(); }
     try { VLOD.before(cam); } catch (e) { if (!this._e1) { this._e1 = 1; console.warn('vlod', e); } VLOD.after(); }
     // 안개 너머 지형 조각은 그리지 않기 (0.5초마다)
     const t = performance.now();
@@ -169,7 +177,7 @@ const PERF2 = {
     // 숨겨진 큰 묶음은 위치 계산 생략 (보이게 되면 그 프레임에 다시 계산)
     const ch = scene.children; for (let i = 0; i < ch.length; i++) { const c = ch[i]; if (c.matrixWorldAutoUpdate !== c.visible) c.matrixWorldAutoUpdate = c.visible; }
   },
-  after() { VLOD.after(); },
+  after() { VLOD.after(); THIN.after(); },
   hook() {
     if (typeof PERF === 'undefined' || PERF._p2) return; PERF._p2 = true;
     const b0 = PERF.before, a0 = PERF.after;
@@ -178,6 +186,7 @@ const PERF2 = {
   },
 };
 PERF2.hook();
+if (typeof PERF !== 'undefined' && PERF.D) { const D = PERF.D; [110, 170, 260, 380].forEach((v, i) => { if (D[i]) D[i][2] = Math.min(D[i][2], v); }); } // 작은 장식(반지름 3m 미만)은 이 거리 밖에서 생략
 setInterval(() => { try { VLOD.idle(); } catch (e) { } }, IS_TOUCH ? 260 : 150);
 
 // ---------- 성능 자동 조절 ----------
@@ -216,7 +225,7 @@ const PREWARM = {
   done: false, keep: [],
   run() {
     if (this.done || !G.started || typeof renderer === 'undefined') return; this.done = true;
-    const t0 = performance.now(), g = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1), M = (m) => { this.keep.push(m); const o = new THREE.Mesh(box, m); g.add(o); return o; };
+    const t0 = performance.now(), tmp = new THREE.Scene(), g = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1), M = (m) => { this.keep.push(m); const o = new THREE.Mesh(box, m); g.add(o); return o; };
     const tex = (typeof EVT !== 'undefined' && EVT._m && EVT._m.glowTex) || (() => { const c = document.createElement('canvas'); c.width = c.height = 4; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
     M(new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.95, metalness: 0.2, emissive: 0xff5a10, emissiveIntensity: 1.6, flatShading: true }));
     M(new THREE.MeshStandardMaterial({ color: 0x5a6672, roughness: 0.45, metalness: 0.55 }));
@@ -224,9 +233,10 @@ const PREWARM = {
     M(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, map: tex }));
     M(new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, roughness: 0.3 }));
     const jets = []; try { if (typeof ADF !== 'undefined' && ADF.mesh) { ADF.mesh(); for (const j of ADF.jets || []) { const m = j.m || j.mesh || j; if (m && m.isObject3D) jets.push([m, m.visible]); } } } catch (e) { }
-    g.position.copy(camera.position); g.position.y -= 500; scene.add(g); for (const [m] of jets) m.visible = true;
-    try { renderer.compile(scene, camera); } catch (e) { }
-    for (const [m, v] of jets) m.visible = v; scene.remove(g); this.ms = Math.round(performance.now() - t0);
+    // 작은 임시 장면만 컴파일한다 (조명·환경은 본 장면 것을 그대로 → 같은 셰이더). 가능하면 비동기(병렬 컴파일)
+    tmp.add(g); for (const [m] of jets) { m.visible = true; tmp.add(m); }
+    const back = () => { for (const [m, v] of jets) { m.visible = v; scene.add(m); } this.ms = Math.round(performance.now() - t0); };
+    try { if (renderer.compileAsync) renderer.compileAsync(tmp, camera, scene).then(back, back); else { renderer.compile(tmp, camera, scene); back(); } } catch (e) { back(); }
   },
 };
 setTimeout(function pw() { if (!G.started) return setTimeout(pw, 3000); const go = () => PREWARM.run(); if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go(); }, 20000);
