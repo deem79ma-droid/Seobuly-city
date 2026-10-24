@@ -64,7 +64,7 @@ const MOVE = LIFE2.reg({
   interact(cand) {
     if (ME.vehicle || ME.dead || ME.jail || INTERIOR.cur || this.ride) return;
     for (const s of this.stops) { const d = Math.hypot(s.x - ME.x, s.z - ME.z); if (d < 3) cand(d - 0.2, { label: `버스 정류장 (${s.n}) — 노선 보고 타기`, key: 'E', fn: () => this.busMenu(s) }); }
-    for (const s of this.subs) { const d = Math.hypot(s.x - ME.x, s.z - ME.z); if (d < 3.5) cand(d - 0.2, { label: `지하철 ${s.n} — 타기`, key: 'E', fn: () => this.subMenu(s) }); }
+    for (const s of this.subs) { const d = Math.hypot(s.x - ME.x, s.z - ME.z); if (d < 3.5) cand(d - 0.2, { label: `지하철 ${s.n} — 내려가기 (계단으로 걸어가도 된다)`, key: 'E', fn: () => this.subMenu(s) }); }
     const t = this.test; if (t && t.i < t.L.length) { /* 기능 시험은 차 안에서 진행 */ }
   },
   // ---------- 벌점 · 면허 ----------
