@@ -233,7 +233,7 @@ function pedFight(p, dt) {
       if (hitW.c && hitW.t < L) { end.x = _v1.x + _v2.x * hitW.t; end.y = _v1.y + _v2.y * hitW.t; end.z = _v1.z + _v2.z * hitW.t; }
       const mz = { x: p.x + Math.sin(p.yaw) * 0.5, y: p.y + 1.45, z: p.z + Math.cos(p.yaw) * 0.5 };
       showShot(mz, end, W.sfx, hit ? (p.target.kind === 'ped' ? 'blood' : 'blood') : 'dust');
-      NET.send({ t: 'shot', a: [mz.x, mz.y, mz.z], b: [end.x, end.y, end.z], w: p.weapon, i: hit ? 'blood' : 'dust' });
+      NET.send({ t: 'shot', n: 1, a: [mz.x, mz.y, mz.z], b: [end.x, end.y, end.z], w: p.weapon, i: hit ? 'blood' : 'dust' });
       if (hit) {
         if (cop && p.target.kind === 'me') { // 경찰은 죽이지 않는다 — 체력이 바닥나기 전에 체포로 끝낸다
           const dm = shotDamage(p.weapon, false) * 0.6; if (ME.hp - dm <= 25 && !ME.jail && !ME.dead) { if (p.char) p.char.say('🚔 더 이상 저항하지 마! 체포한다!', 3); LAW.arrest(); return; }

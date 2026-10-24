@@ -65,7 +65,7 @@ const POLRX = {
     const end = hit ? { x: tp.x, y: tp.y + 1.2, z: tp.z } : { x: tp.x + rnd(-1.5, 1.5), y: tp.y + rnd(0.3, 2), z: tp.z + rnd(-1.5, 1.5) };
     const mz = { x: p.x + Math.sin(p.yaw) * 0.5, y: p.y + 1.45, z: p.z + Math.cos(p.yaw) * 0.5 };
     showShot(mz, end, 'punch', hit ? 'dust' : 'dust');
-    NET.send({ t: 'shot', a: [mz.x, mz.y, mz.z], b: [end.x, end.y, end.z], w: 'pistol', i: 'dust' });
+    NET.send({ t: 'shot', n: 1, a: [mz.x, mz.y, mz.z], b: [end.x, end.y, end.z], w: 'pistol', i: 'dust' });
     if (!hit) { if (p.char) p.char.say(mode === 'taser' ? '빗나갔다! 다시 쏜다!' : '마취탄이 빗나갔다!', 2); return; }
     if (p.char) p.char.say(mode === 'taser' ? '명중! 수갑 채워!' : '마취 성공! 접근해서 확보한다!', 3);
     if (p.target.kind === 'me') STUN.hit(mode);
