@@ -20033,7 +20033,7 @@ addEventListener('keydown', e => {
 const BOMBUI = {
   init() {
     if (this.b || !IS_TOUCH) return; const T = document.getElementById('touch'); if (!T) return;
-    const b = this.b = document.createElement('button'); b.id = 'tBomb'; b.type = 'button'; b.textContent = ''; b.setAttribute('aria-label', '폭발물'); T.appendChild(b);
+    const b = this.b = document.createElement('button'); b.id = 'tBomb'; b.type = 'button'; b.textContent = '폭탄'; b.setAttribute('aria-label', '폭발물'); T.appendChild(b);
     const p = this.p = document.createElement('div'); p.id = 'tBombP'; p.className = 'hidden'; T.appendChild(p);
     b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); this.toggle(); }, { passive: false }); b.addEventListener('click', e => { e.preventDefault(); this.toggle(); });
   },
@@ -20046,12 +20046,14 @@ const BOMBUI = {
   tick() {
     this.init(); if (!this.b) return; const i = ME.inv, has = (i.grenade | 0) + (i.tbomb | 0) + (i.mine | 0) + (i.c4 | 0) > 0 || GRENADE.list.some(g => g.by === ME.id && g.k === 'c4');
     this.b.style.display = has && G.started ? '' : 'none'; if (!has) this.p.classList.add('hidden');
-    const w = document.getElementById('weapon'); if (w && has) { const r = w.getBoundingClientRect(); if (r.width) { this.b.style.left = Math.round(r.right + 8) + 'px'; this.b.style.top = Math.round(r.top + r.height / 2 - 22) + 'px'; this.p.style.left = Math.max(8, Math.min(innerWidth - 300, Math.round(r.left))) + 'px'; this.p.style.top = Math.round(r.top - 54) + 'px'; } }
+    // 오른쪽 동작 단추들 맨 위에 둔다 (왼쪽 조이스틱 영역과 겹치지 않게)
+    if (has) { let top = 1e9, right = 0; for (const id of ['tRun', 'tAim', 'tFire', 'tJump', 'tUse', 'tCar']) { const e = document.getElementById(id); if (!e) continue; const r = e.getBoundingClientRect(); if (!r.width || getComputedStyle(e).display === 'none') continue; if (r.top < top) top = r.top; if (r.right > right) right = r.right; }
+      if (top < 1e9) { const x = Math.round(right - 44), y = Math.max(70, Math.round(top - 54)); this.b.style.left = x + 'px'; this.b.style.top = y + 'px'; this.p.style.left = ''; this.p.style.right = Math.round(innerWidth - x + 8) + 'px'; this.p.style.top = y + 'px'; this.p.style.justifyContent = 'flex-end'; } }
   },
 };
 {
   const st = document.createElement('style'); st.textContent = `
-#tBomb{position:fixed;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(40,20,14,.78);font-size:20px;pointer-events:auto;z-index:8;box-shadow:0 3px 10px rgba(0,0,0,.4)}
+#tBomb{position:fixed;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(120,30,20,.85);color:#fff;font:800 12px 'Noto Sans KR',sans-serif;pointer-events:auto;z-index:8;box-shadow:0 3px 10px rgba(0,0,0,.4)}
 #tBombP{position:fixed;display:flex;gap:6px;pointer-events:auto;z-index:9;flex-wrap:wrap;max-width:calc(100vw - 16px)}
 #tBombP.hidden{display:none}
 #tBombP button{min-height:44px;padding:0 12px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(16,20,30,.9);color:#fff;font:800 13px 'Noto Sans KR',sans-serif}

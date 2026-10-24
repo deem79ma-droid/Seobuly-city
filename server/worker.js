@@ -388,6 +388,16 @@ export class GameRoom {
     if (L.filter(x => now - x.t < 600000).length >= 8 || L.reduce((s, x) => s + x.a, 0) + a > 60000) return false;
     L.push({ t: now, a }); return true;
   }
+  // 폭발물 서버 검사: 보낸 사람마다 2초에 3번까지 · 종류 4가지만 · 마지막으로 알린 위치에서 60m 안에서만 (방장이 중계하는 남의 것은 방장 쪽에서 이미 검사)
+  nadeOk(from, isHost, m) {
+    const sid = isHost && typeof m.f === 'string' ? m.f : from; if (isHost && sid !== from) return true;
+    const now = Date.now(); if (!this.nl) this.nl = new Map(); let L = this.nl.get(sid); if (!L) { if (this.nl.size > 400) this.nl.clear(); L = []; this.nl.set(sid, L); }
+    while (L.length && now - L[0] > 2000) L.shift(); if (L.length >= 3) return false; L.push(now);
+    if (m.t === 'c4det') return Array.isArray(m.ids) && m.ids.length <= 3;
+    const o = m.o; if (!o || typeof o !== 'object' || !['g', 'tb', 'mine', 'c4'].includes(o.k) || !Number.isFinite(o.x) || !Number.isFinite(o.z)) return false;
+    const q = this.pos && this.pos.get(sid); if (q && (Math.abs(q.x - o.x) > 60 || Math.abs(q.z - o.z) > 60)) return false;
+    return true;
+  }
   async webSocketMessage(ws, msg) {
     let a = null; try { a = ws.deserializeAttachment(); } catch (e) { } if (!a || !a.id) return; const from = a.id; const isHost = from === this.host;
     if (typeof msg !== 'string' || msg.length > (isHost ? 400000 : 64000)) return;
@@ -404,6 +414,7 @@ export class GameRoom {
     if ((d.m.t === 'xfer' || d.m.t === 'giveItem' || d.m.t === 'parcel') && !this.giftOk(from, isHost, d.m)) return; // 송금·선물: 서버에서도 한도 검사
     if ((d.m.t === 'trPut' || d.m.t === 'trGo') && !this.tradeOk(from, isHost, d.m)) return;
     if (d.m.t === 'ev2' && !this.evOk(isHost, d.m)) return;
+    if ((d.m.t === 'nade' || d.m.t === 'c4det') && !this.nadeOk(from, isHost, d.m)) return; // 폭발물: 빈도 · 종류 · 던진 사람 위치 검사
     if (d.m.t === 'adf' && !isHost) return; // 군부대 방공: 방장만 // 돌발 사건: 방장만 · 보상 상한·받는 사람별 한도 // 거래: 보관 표 검사
     const peers = this.peers(); const out = JSON.stringify({ from, m: d.m });
     // 위치(p) 메시지: 보낸 사람 위치를 기억하고, 멀리 있는 사람에게는 덜 자주 보낸다 (120m+ 절반 · 300m+ 5번에 1번)
