@@ -65,7 +65,7 @@ const NET = {
     const base = this.server(); if (!base || typeof WebSocket === 'undefined') return Promise.reject(netErr('network'));
     try { this.ws && this.ws.close(); } catch (e) { }
     return new Promise((res, rej) => {
-      const url = base.replace(/^http/, 'ws') + '/ws?room=' + encodeURIComponent(room) + '&id=' + encodeURIComponent(ME.id) + '&sk=' + this.sk() + '&n=' + encodeURIComponent(ME.name) + (ACCT.on ? '&tok=' + encodeURIComponent(ACCT.tok) : '');
+      const url = base.replace(/^http/, 'ws') + '/ws?room=' + encodeURIComponent(room) + '&id=' + encodeURIComponent(ME.id) + '&sk=' + this.sk() + '&n=' + encodeURIComponent(ME.name) + (ACCT.on ? '&tok=' + encodeURIComponent(ACCT.tok) : (typeof PSAVE !== 'undefined' ? PSAVE.cred() : ''));
       let done = false; const ws = new WebSocket(url); this.ws = ws;
       const fail = code => { if (done) return; done = true; clearTimeout(to); try { ws.close(); } catch (e) { } rej(netErr(code)); };
       const to = setTimeout(() => fail('timeout'), ms);
@@ -76,10 +76,16 @@ const NET = {
         if (d.sys === 'init') {
           this.wsMode = true; this.wsUp = true; this.wsRoom = room; this.wsHost = d.host; this.wsSave = d.save || null; this.conns = []; this.hostConn = null;
           if (d.host !== ME.id) { this.hostConn = this.wsConn(d.host); this.conns.push(this.hostConn); }
-          if (!done) { done = true; clearTimeout(to); res({ mode: d.host === ME.id ? 'host' : 'join', room }); }
+          // 서버 방 손님 진행: 서버가 가진 저장을 쓴다. 서버에 아직 없으면 이 기기 저장을 한 번만 올린다 (서버가 상한·검사)
+          this.pOn = !!d.pon; this.pBusy = !!d.pbusy; if (!done) this.pData = d.pdata || null;
+          const fin = () => { if (!done) { done = true; clearTimeout(to); res({ mode: d.host === ME.id ? 'host' : 'join', room }); } };
+          if (!done && this.pOn && !this.pData && d.pimp && !this.pBusy && typeof PSAVE !== 'undefined' && PSAVE.local()) { this._impFin = fin; this.wsSend({ sys: 'pimport', v: PSAVE.local() }); setTimeout(() => { if (this._impFin === fin) { this._impFin = null; fin(); } }, 7000); return; }
+          if (!done) { fin(); }
           else this.wsResumed(d); // 끊겼다가 다시 접속
           return;
         }
+        if (d.sys === 'pimported') { if (d.ok && d.data) { this.pData = d.data; PSAVE.imported = true; } else PSAVE.impErr = d.err || 'x'; const f = this._impFin; this._impFin = null; if (f) f(); return; }
+        if (d.sys === 'psaved') { PSAVE.onSaved(d); return; }
         if (!done) return;
         this.wsSys(d);
       };
