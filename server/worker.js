@@ -403,7 +403,8 @@ export class GameRoom {
     if (!isHost && d.to !== 'host') return; // 게스트는 방장에게만 보낸다 (방장이 확인하고 중계)
     if ((d.m.t === 'xfer' || d.m.t === 'giveItem' || d.m.t === 'parcel') && !this.giftOk(from, isHost, d.m)) return; // 송금·선물: 서버에서도 한도 검사
     if ((d.m.t === 'trPut' || d.m.t === 'trGo') && !this.tradeOk(from, isHost, d.m)) return;
-    if (d.m.t === 'ev2' && !this.evOk(isHost, d.m)) return; // 돌발 사건: 방장만 · 보상 상한·받는 사람별 한도 // 거래: 보관 표 검사
+    if (d.m.t === 'ev2' && !this.evOk(isHost, d.m)) return;
+    if (d.m.t === 'adf' && !isHost) return; // 군부대 방공: 방장만 // 돌발 사건: 방장만 · 보상 상한·받는 사람별 한도 // 거래: 보관 표 검사
     const peers = this.peers(); const out = JSON.stringify({ from, m: d.m });
     // 위치(p) 메시지: 보낸 사람 위치를 기억하고, 멀리 있는 사람에게는 덜 자주 보낸다 (120m+ 절반 · 300m+ 5번에 1번)
     // → 인원이 많아도 각자 받는 양이 '가까운 사람 수'에 비례해서 늘어난다 (차를 운전 중인 위치는 줄이지 않는다)

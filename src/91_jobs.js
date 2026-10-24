@@ -331,7 +331,7 @@ const JOBS = {
     // 다른 플레이어에게: 경찰 체포 / 의사 치료
     for (const [id, rp] of G.players) {
       if (!sameSpace(rp) || rp.dead) continue; const d = Math.hypot(rp.x - ME.x, rp.z - ME.z); if (d > 2.6) continue;
-      if (this.id === 'police' && (rp.wanted || 0) > 0 && !rp.jail) cand(d - 0.5, { label: `🚔 ${rp.name} 체포하기 (수배 ★${rp.wanted})`, key: 'E', fn: () => { if (G.t < (this.cool['a' + id] || 0)) { toast('잠시 뒤에 다시 시도'); return; } this.cool['a' + id] = G.t + 8; (this._exp = this._exp || {})['a' + id] = G.t + 12; NET.send({ t: 'copArrest', to: id }); toast('🚔 체포 시도…'); } });
+      if (this.id === 'police' && (rp.wanted || 0) > 0 && !rp.jail) cand(d - 0.5, { label: inAirRp(rp) ? `${rp.name} — 공중에 있어 체포할 수 없다` : `🚔 ${rp.name} 체포하기 (수배 ★${rp.wanted})`, key: 'E', fn: () => { if (inAirRp(rp)) { toast('공중에 떠 있는 사람은 체포할 수 없다 — 내려올 때까지 기다리자'); sfx('error'); return; } if (G.t < (this.cool['a' + id] || 0)) { toast('잠시 뒤에 다시 시도'); return; } this.cool['a' + id] = G.t + 8; (this._exp = this._exp || {})['a' + id] = G.t + 12; NET.send({ t: 'copArrest', to: id }); toast('🚔 체포 시도…'); } });
       if (this.id === 'doctor' && (rp.hp ?? 100) < 95) cand(d - 0.5, { label: `🩺 ${rp.name} 치료하기 (HP ${Math.round(rp.hp)})`, key: 'E', fn: () => { if (G.t < (this.cool['h' + id] || 0)) { toast('방금 치료했다'); return; } this.cool['h' + id] = G.t + 20; (this._exp = this._exp || {})['h' + id] = G.t + 12; NET.send({ t: 'heal', to: id }); } });
     }
   },
@@ -403,7 +403,8 @@ const JOBS = {
   },
   // ---- 군부대: 들어오면 범죄 + 경계병 발포 ----
   armyTick(dt) {
-    const a = anchorOf(ME); const inside = inArmyBase(a.x, a.z) && !ME.dead && !ME.jail;
+    const a = anchorOf(ME); const ao = ME.vehicle || ME; const high = !INTERIOR.cur && aglAt(ao.x, ao.y, ao.z) > 10; // 지면 10m 위 상공은 경계병이 못 알아챈다 (전투기 초계 중에는 ADF가 따로 잡는다)
+    const inside = inArmyBase(a.x, a.z) && !ME.dead && !ME.jail && !high;
     const allowed = this.id === 'soldier' || ADMIN.on;
     if (inside && !allowed) {
       if (!this.armyIn) {
@@ -439,7 +440,7 @@ const JOBS = {
   onNet(m, f) {
     const rp = G.players.get(f);
     if (m.t === 'copArrest') {
-      if (!rp || rp.jb !== 'police' || ME.jail || ADMIN.on || ME.wanted <= 0 || Math.hypot(rp.x - ME.x, rp.z - ME.z) > 6) return;
+      if (!rp || rp.jb !== 'police' || ME.jail || ADMIN.on || ME.wanted <= 0 || Math.hypot(rp.x - ME.x, rp.z - ME.z) > 6 || inAirMe()) return; // 공중(비행·점프·높은 곳)에서는 체포되지 않는다
       const s = ME.wanted; NET.send({ t: 'arrestOk', to: f, s }); UI.chatLine(null, `🚔 ${rp.name} 경찰에게 체포됐다`); LAW.arrest();
     } else if (m.t === 'arrestOk') { const ex = this._exp && this._exp['a' + f]; if (this._exp) delete this._exp['a' + f]; if (this.id === 'police' && ex > G.t) { this.pay(1500 + 800 * clamp(+m.s || 1, 1, 5), `수배자 체포 (★${m.s})`); } }
     else if (m.t === 'heal') {
