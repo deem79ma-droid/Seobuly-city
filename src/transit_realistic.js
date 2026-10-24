@@ -38,9 +38,17 @@ const TRANSIT = {
   buses: [],
   subwayTrains: [],
   init() {
-    this.buildStops(); // 기존 MOVE.build 와 연동 가능
-    this.spawnBuses();
-    this.initSubway();
+    console.log('[TRANSIT] init 시작');
+    try {
+      this.buildStops();
+      this.spawnBuses();
+      this.initSubway();
+      console.log('[TRANSIT] init 완료 — 역:', this.stations ? this.stations.length : 0, '열차:', this.subwayTrains ? this.subwayTrains.length : 0);
+      if (typeof toast === 'function') toast('지하철·버스 시스템 로드됨');
+    } catch (e) {
+      console.error('[TRANSIT] init 오류:', e);
+      if (typeof toast === 'function') toast('교통 시스템 오류: ' + e.message);
+    }
   },
 
   buildStops() {
@@ -167,42 +175,6 @@ const TRANSIT = {
     }
   },
 
-      if (bus.state === 'moving' || bus.state === 'approaching') {
-        // 간단한 스티어링 (실제로는 Vehicle 물리 활용)
-        const desiredYaw = Math.atan2(dx, dz);
-        let dyaw = desiredYaw - bus.yaw;
-        while (dyaw > Math.PI) dyaw -= Math.PI * 2;
-        while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-        bus.steer = clamp(dyaw * 2.2, -1, 1);
-        bus.speed = Math.min(bus.M.max * 0.85, dist > 40 ? bus.M.max * 0.9 : dist * 0.6);
-
-        if (dist < 18) bus.state = 'approaching';
-        if (dist < 6) {
-          bus.state = 'stopped';
-          bus.speed = 0;
-          bus.stopTimer = 0;
-          bus.doorOpen = true;
-          // 정차 안내
-          if (Math.random() < 0.3) toast(`버스 도착: ${d.name.split(' ')[0]}`);
-        }
-      } else if (bus.state === 'stopped') {
-        bus.stopTimer += dt;
-        bus.speed = 0;
-        if (bus.stopTimer > 12) { // 12초 정차
-          bus.doorOpen = false;
-          bus.state = 'departing';
-          bus.stopIndex = (bus.stopIndex + 1) % stops.length;
-        }
-      } else if (bus.state === 'departing') {
-        bus.speed = Math.min(bus.speed + 4 * dt, 8);
-        if (bus.speed > 6) bus.state = 'moving';
-      }
-
-      // Vehicle 물리 업데이트는 기존 루프에서 처리된다고 가정
-      // 필요시 bus.update(dt) 호출
-    }
-  },
-
   // 플레이어가 정류장 근처에서 버스 탑승 시도
   tryBoardBus(player, stop) {
     const nearby = this.buses.find(b => 
@@ -258,8 +230,9 @@ const TRANSIT = {
         stationIndex: 0,
         progress: 0,
         state: 'waiting',
-        waitTimer: 10,
+        waitTimer: 10 + Math.random() * 10,
         atStation: true,
+        doorsOpen: true,
         underY: underY
       });
 
@@ -270,9 +243,99 @@ const TRANSIT = {
         this.buildTunnel(a, b);
       }
     });
+
+    // 지하세계 전체 생성
+    this.buildUndergroundWorld();
   },
 
-  buildTunnel(a, b) {
+  // 지하세계 전체 생성
+  buildUndergroundWorld() {
+    if (typeof THREE === 'undefined' || typeof scene === 'undefined') return;
+
+    this.undergroundGroup = new THREE.Group();
+    this.undergroundGroup.name = 'underground_world';
+    scene.add(this.undergroundGroup);
+
+    // 각 역 사이에 연결된 터널 + 지하 공간
+    const stations = this.subwayLines[0].stations;
+    for (let i = 0; i < stations.length; i++) {
+      const a = stations[i];
+      const b = stations[(i + 1) % stations.length];
+      this.buildConnectedTunnel(a, b);
+    }
+
+    // 지하 조명 추가
+    this.addUndergroundLights();
+  },
+
+  buildConnectedTunnel(a, b) {
+    const midX = (a.x + b.x) / 2;
+    const midZ = (a.z + b.z) / 2;
+    const dist = Math.hypot(b.x - a.x, b.z - a.z);
+    const yaw = Math.atan2(b.x - a.x, b.z - a.z);
+    const underY = (typeof groundHeight === 'function' ? groundHeight(midX, midZ) : 0) - 14;
+
+    // 메인 터널 (넓게)
+    const tunnel = new THREE.Mesh(
+      new THREE.BoxGeometry(dist + 4, 6.5, 8),
+      new THREE.MeshStandardMaterial({ color: 0x2c333d, roughness: 0.85 })
+    );
+    tunnel.position.set(midX, underY + 3.2, midZ);
+    tunnel.rotation.y = yaw;
+    this.undergroundGroup.add(tunnel);
+
+    // 선로 2개
+    for (const offset of [-2.2, 2.2]) {
+      const track = new THREE.Mesh(
+        new THREE.BoxGeometry(dist, 0.12, 1.6),
+        new THREE.MeshStandardMaterial({ color: 0x1a1a1a })
+      );
+      track.position.set(midX + Math.sin(yaw) * offset, underY + 0.1, midZ + Math.cos(yaw) * offset);
+      track.rotation.y = yaw;
+      this.undergroundGroup.add(track);
+
+      // 레일
+      for (const railOff of [-0.5, 0.5]) {
+        const rail = new THREE.Mesh(
+          new THREE.BoxGeometry(dist, 0.08, 0.12),
+          new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.6 })
+        );
+        rail.position.set(
+          midX + Math.sin(yaw) * (offset + railOff),
+          underY + 0.2,
+          midZ + Math.cos(yaw) * (offset + railOff)
+        );
+        rail.rotation.y = yaw;
+        this.undergroundGroup.add(rail);
+      }
+    }
+
+    // 터널 천장 조명 (일정 간격)
+    const lightCount = Math.floor(dist / 25);
+    for (let i = 0; i < lightCount; i++) {
+      const t = (i + 0.5) / lightCount;
+      const lx = a.x + (b.x - a.x) * t;
+      const lz = a.z + (b.z - a.z) * t;
+      const lightMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(2, 0.15, 0.4),
+        new THREE.MeshStandardMaterial({ color: 0xffffee, emissive: 0xffffcc, emissiveIntensity: 0.8 })
+      );
+      lightMesh.position.set(lx, underY + 5.8, lz);
+      this.undergroundGroup.add(lightMesh);
+    }
+  },
+
+  addUndergroundLights() {
+    // 역 플랫폼 조명
+    this.stations.forEach(st => {
+      const underY = st.underY || -12;
+      for (let i = -12; i <= 12; i += 6) {
+        const light = new THREE.PointLight(0xffffee, 0.6, 18);
+        light.position.set(st.x + i, underY + 4.5, st.z);
+        this.undergroundGroup.add(light);
+      }
+    });
+  },
     if (typeof THREE === 'undefined' || typeof scene === 'undefined') return;
     const midX = (a.x + b.x) / 2;
     const midZ = (a.z + b.z) / 2;
@@ -351,6 +414,14 @@ const TRANSIT = {
     entrance.position.set(0, baseY + 3, 18);
     g.add(entrance);
 
+    // 눈에 잘 띄는 분홍 기둥 마커 (테스트용)
+    const marker = new THREE.Mesh(
+      new THREE.BoxGeometry(2.5, 15, 2.5),
+      new THREE.MeshStandardMaterial({ color: 0xff00ff, emissive: 0xff00ff, emissiveIntensity: 1.0 })
+    );
+    marker.position.set(0, baseY + 7.5, 0);
+    g.add(marker);
+
     // 입구 유리
     const glass = new THREE.Mesh(
       new THREE.BoxGeometry(10, 4, 0.2),
@@ -415,39 +486,249 @@ const TRANSIT = {
     });
   },
 
-  createTrainMesh(color) {
+  // 실제 시내버스에 가까운 메쉬 (앞문·뒷문, 창문 줄, 노선판)
+  createBusMesh(color) {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(16, 3.2, 3.0),
-      new THREE.MeshStandardMaterial({ color: color, roughness: 0.4 })
-    );
-    body.position.y = 1.6;
+    const bodyMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.4, metalness: 0.1 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.6 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0xaaddff, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.7 });
+
+    // 차체
+    const body = new THREE.Mesh(new THREE.BoxGeometry(11.0, 2.9, 2.5), bodyMat);
+    body.position.y = 1.7;
     g.add(body);
 
-    // 창문들
-    for (let i = -6; i <= 6; i += 3) {
-      const win = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.6, 1.2),
-        new THREE.MeshStandardMaterial({ color: 0x88ccff, emissive: 0x112233, roughness: 0.1 })
-      );
-      win.position.set(i, 1.8, 1.51);
+    // 지붕
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.25, 2.3), new THREE.MeshStandardMaterial({ color: 0xeeeeee }));
+    roof.position.y = 3.2;
+    g.add(roof);
+
+    // 창문 (양옆 줄)
+    for (let i = -4.2; i <= 4.2; i += 1.6) {
+      const w = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.0), glass);
+      w.position.set(i, 2.15, 1.26);
+      g.add(w);
+      const w2 = w.clone();
+      w2.position.z = -1.26;
+      g.add(w2);
+    }
+
+    // 앞문 (오른쪽)
+    const frontDoor = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.0), dark);
+    frontDoor.position.set(3.8, 1.2, 1.26);
+    g.add(frontDoor);
+
+    // 뒷문
+    const rearDoor = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.0), dark);
+    rearDoor.position.set(-2.5, 1.2, 1.26);
+    g.add(rearDoor);
+
+    // 앞유리
+    const frontWin = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.3), glass);
+    frontWin.position.set(5.45, 2.0, 0);
+    frontWin.rotation.y = Math.PI / 2;
+    g.add(frontWin);
+
+    // 노선 표시판 (앞)
+    const sign = new THREE.Mesh(
+      new THREE.BoxGeometry(1.8, 0.45, 0.08),
+      new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x00ff66, emissiveIntensity: 0.4 })
+    );
+    sign.position.set(5.4, 2.9, 0);
+    g.add(sign);
+
+    // 헤드라이트
+    for (const sz of [-0.7, 0.7]) {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.3, 0.4), new THREE.MeshStandardMaterial({ color: 0xffffee, emissive: 0xffffaa, emissiveIntensity: 0.7 }));
+      hl.position.set(5.5, 1.0, sz);
+      g.add(hl);
+    }
+
+    return g;
+  },
+    const g = new THREE.Group();
+
+    // 차체 (긴 지하철 편성 느낌)
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(18, 3.4, 2.9),
+      new THREE.MeshStandardMaterial({ color: color, roughness: 0.35, metalness: 0.15 })
+    );
+    body.position.y = 1.7;
+    g.add(body);
+
+    // 지붕 곡선 느낌
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(17.6, 0.35, 2.7),
+      new THREE.MeshStandardMaterial({ color: 0xdddddd, roughness: 0.2 })
+    );
+    roof.position.y = 3.4;
+    g.add(roof);
+
+    // 창문 줄 (양옆)
+    for (let i = -7.5; i <= 7.5; i += 2.2) {
+      const winMat = new THREE.MeshStandardMaterial({ color: 0xaaddff, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.75 });
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.15), winMat);
+      win.position.set(i, 2.05, 1.46);
       g.add(win);
       const win2 = win.clone();
-      win2.position.z = -1.51;
+      win2.position.z = -1.46;
       g.add(win2);
     }
 
-    // 앞면
-    const front = new THREE.Mesh(
-      new THREE.BoxGeometry(0.3, 2.8, 2.6),
-      new THREE.MeshStandardMaterial({ color: 0x222222 })
+    // 출입문 위치 (양옆)
+    for (const dx of [-5.5, 0, 5.5]) {
+      const door = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.4, 2.1),
+        new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.4 })
+      );
+      door.position.set(dx, 1.3, 1.46);
+      g.add(door);
+      const door2 = door.clone();
+      door2.position.z = -1.46;
+      g.add(door2);
+    }
+
+    // 앞면 (운전실 창문)
+    const frontGlass = new THREE.Mesh(
+      new THREE.BoxGeometry(0.15, 1.6, 2.4),
+      new THREE.MeshStandardMaterial({ color: 0x88ccee, roughness: 0.05, transparent: true, opacity: 0.6 })
     );
-    front.position.set(8.1, 1.5, 0);
-    g.add(front);
+    frontGlass.position.set(9.05, 2.0, 0);
+    g.add(frontGlass);
+
+    // 헤드라이트
+    for (const sz of [-0.9, 0.9]) {
+      const light = new THREE.Mesh(
+        new THREE.BoxGeometry(0.2, 0.35, 0.5),
+        new THREE.MeshStandardMaterial({ color: 0xffffee, emissive: 0xffffaa, emissiveIntensity: 0.6 })
+      );
+      light.position.set(9.1, 1.1, sz);
+      g.add(light);
+    }
+
     return g;
   },
 
   tickSubway(dt) {
+    for (const tr of this.subwayTrains) {
+      const line = tr.line;
+      const stations = line.stations;
+      const cur = stations[tr.stationIndex % stations.length];
+      const next = stations[(tr.stationIndex + 1) % stations.length];
+
+      if (tr.state === 'waiting') {
+        tr.waitTimer -= dt;
+        if (tr.waitTimer <= 0) {
+          tr.state = 'moving';
+          tr.progress = 0;
+          tr.doorsOpen = false;
+          if (typeof toast === 'function') toast(`${line.name} 출발`);
+        }
+      } else if (tr.state === 'moving') {
+        tr.progress += dt * 0.08;
+        if (tr.progress >= 1) {
+          tr.progress = 1;
+          tr.state = 'waiting';
+          tr.waitTimer = 10 + Math.random() * 10; // 10~20초 대기
+          tr.stationIndex = (tr.stationIndex + 1) % stations.length;
+          tr.doorsOpen = true;
+          if (typeof toast === 'function') toast(`${line.name} ${next.name} 도착 · 문 열림`);
+          if (typeof sfx === 'function') sfx('door');
+        }
+
+        const t = tr.progress;
+        const x = cur.x + (next.x - cur.x) * t;
+        const z = cur.z + (next.z - cur.z) * t;
+        const underY = (typeof groundHeight === 'function' ? groundHeight(x, z) : 0) - 14;
+        const y = underY + 1.2;
+        tr.mesh.position.set(x, y, z);
+
+        const dx = next.x - cur.x, dz = next.z - cur.z;
+        tr.mesh.rotation.y = Math.atan2(dx, dz);
+
+        // 탑승 중이면 같이 이동
+        if (typeof ME !== 'undefined' && ME.ridingTrain === tr) {
+          ME.x = x + 1.2;
+          ME.z = z;
+          ME.y = underY + 1.6;
+          if (tr.progress >= 0.98) {
+            ME.ridingTrain = null;
+            if (typeof toast === 'function') toast(`${next.name} 도착 — 계단으로 올라가세요`);
+            if (typeof sfx === 'function') sfx('door');
+            if (typeof LIFE2 !== 'undefined' && LIFE2.ev) LIFE2.ev('transit');
+          }
+        }
+      }
+    }
+  },
+
+  // 역에서 탑승 (요금 지불 + 대기 중일 때만)
+  tryBoardSubway(player) {
+    const px = player.x || (typeof ME !== 'undefined' ? ME.x : 0);
+    const pz = player.z || (typeof ME !== 'undefined' ? ME.z : 0);
+    const py = player.y || (typeof ME !== 'undefined' ? ME.y : 0);
+
+    const nearStation = this.stations.find(s => Math.hypot(s.x - px, s.z - pz) < 16);
+    if (!nearStation) {
+      if (typeof toast === 'function') toast('역 근처가 아닙니다');
+      return;
+    }
+
+    // 지하에 있어야 탑승 가능
+    if (py > -6) {
+      if (typeof toast === 'function') toast('계단으로 지하 플랫폼으로 내려가세요');
+      return;
+    }
+
+    const train = this.subwayTrains.find(tr => {
+      const st = tr.line.stations[tr.stationIndex % tr.line.stations.length];
+      return tr.state === 'waiting' && tr.doorsOpen && st.name === nearStation.name;
+    });
+
+    if (!train) {
+      if (typeof toast === 'function') toast('열차가 아직 도착하지 않았거나 문이 닫혔습니다');
+      return;
+    }
+
+    const fare = (typeof MOVE !== 'undefined' && MOVE.fare) ? MOVE.fare(1450) : 1450;
+    if (fare > 0 && typeof CARD !== 'undefined' && !CARD.pay(fare)) {
+      if (typeof toast === 'function') toast('요금이 부족합니다');
+      return;
+    }
+
+    const line = train.line;
+    const nextIdx = (train.stationIndex + 1) % line.stations.length;
+    const nextSt = line.stations[nextIdx];
+
+    if (typeof toast === 'function') toast(`${line.name} 탑승 · ${nextSt.name}으로 이동 (대기 ${Math.ceil(train.waitTimer)}초)`);
+    if (typeof sfx === 'function') sfx('door');
+
+    player.ridingTrain = train;
+
+    const underY = (typeof groundHeight === 'function' ? groundHeight(nearStation.x, nearStation.z) : 0) - 14;
+    player.x = nearStation.x + 1.2;
+    player.z = nearStation.z;
+    player.y = underY + 1.6;
+  },
+
+  // 계단으로 지상/지하 이동
+  useStairs(player, station) {
+    if (!station) return;
+    const underY = station.underY || -12;
+    const baseY = (typeof groundHeight === 'function' ? groundHeight(station.x, station.z) : 0);
+    const py = player.y || 0;
+
+    if (py > -5) {
+      // 지상 → 지하
+      player.y = underY + 1.5;
+      if (typeof toast === 'function') toast('지하 플랫폼으로 내려왔습니다');
+    } else {
+      // 지하 → 지상
+      player.y = baseY + 0.5;
+      if (typeof toast === 'function') toast('지상으로 올라왔습니다');
+    }
+    if (typeof sfx === 'function') sfx('step');
+  },
     for (const tr of this.subwayTrains) {
       const line = tr.line;
       const stations = line.stations;
@@ -497,18 +778,26 @@ const TRANSIT = {
     }
   },
 
-  // 역 근처에서 열차 탑승 시도
+  // 역 근처에서 열차 탑승 시도 (지상 입구 또는 지하 플랫폼)
   tryBoardSubway(player) {
-    const px = player.x || ME.x, pz = player.z || ME.z;
-    const nearStation = this.stations.find(s => Math.hypot(s.x - px, s.z - pz) < 12);
+    const px = player.x || (typeof ME !== 'undefined' ? ME.x : 0);
+    const pz = player.z || (typeof ME !== 'undefined' ? ME.z : 0);
+    const py = player.y || (typeof ME !== 'undefined' ? ME.y : 0);
+
+    const nearStation = this.stations.find(s => {
+      const dist = Math.hypot(s.x - px, s.z - pz);
+      // 지상 입구 근처 또는 지하 플랫폼 근처
+      return dist < 18 && (py > -5 || py < -8);
+    });
+
     if (!nearStation) {
-      toast('역 플랫폼 근처가 아닙니다');
+      toast('역 입구나 지하 플랫폼 근처가 아닙니다');
       return;
     }
 
     const train = this.subwayTrains.find(tr => {
       const st = tr.line.stations[tr.stationIndex % tr.line.stations.length];
-      return tr.state === 'waiting' && st.name === nearStation.name && Math.hypot(tr.mesh.position.x - nearStation.x, tr.mesh.position.z - nearStation.z) < 15;
+      return tr.state === 'waiting' && st.name === nearStation.name;
     });
 
     if (!train) {
@@ -516,7 +805,6 @@ const TRANSIT = {
       return;
     }
 
-    // 다음 역 선택 메뉴 (간단하게 다음 역으로)
     const line = train.line;
     const nextIdx = (train.stationIndex + 1) % line.stations.length;
     const nextSt = line.stations[nextIdx];
@@ -528,13 +816,16 @@ const TRANSIT = {
     }
 
     toast(`${line.name} 탑승 — ${nextSt.name}으로 이동`);
-    sfx && sfx('door');
+    if (typeof sfx === 'function') sfx('door');
 
-    // 열차에 탑승한 상태로 함께 이동
     player.ridingTrain = train;
     player.rideTarget = nextSt;
 
-    // 열차가 출발할 때 플레이어도 같이 움직이도록 tick에서 처리
+    // 즉시 지하 열차 위치로 이동
+    const underY = (typeof groundHeight === 'function' ? groundHeight(nearStation.x, nearStation.z) : 0) - 12;
+    player.x = nearStation.x + 1.5;
+    player.z = nearStation.z;
+    player.y = underY + 1.8;
   },
 };
 
@@ -545,4 +836,17 @@ const TRANSIT = {
 // 정류장 상호작용 시:
 // TRANSIT.tryBoardBus(ME, currentStop);
 
-console.log('서불리 시티 현실형 대중교통 모듈 로드됨');
+  // 디버그용: 콘솔에서 TRANSIT.debug() 호출
+  debug() {
+    console.log('=== TRANSIT DEBUG ===');
+    console.log('THREE:', typeof THREE);
+    console.log('scene:', typeof scene);
+    console.log('groundHeight:', typeof groundHeight);
+    console.log('DISTRICTS:', typeof DISTRICTS, DISTRICTS ? DISTRICTS.length : 0);
+    console.log('stations:', this.stations ? this.stations.length : 0);
+    console.log('subwayTrains:', this.subwayTrains ? this.subwayTrains.length : 0);
+    console.log('buses:', this.buses ? this.buses.length : 0);
+    if (this.stations && this.stations[0]) {
+      console.log('첫 역 위치:', this.stations[0].x, this.stations[0].z);
+    }
+  },
