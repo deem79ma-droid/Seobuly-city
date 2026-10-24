@@ -59,9 +59,21 @@ const EVT = LIFE2.reg({
   // 방장이 보내는 전체 상태 (사건 · 현상금 · 술래잡기 · 번개 유리 · 기록 · 뇌우)
   stMsg() { const c = this.cur; return { t: 'ev2', a: 'st', e: c ? Object.assign({}, c, { left: Math.round(c.left) }) : null, b: this.bt.map(b => ({ id: b.id, n: b.n, amt: b.amt, left: Math.round(b.left) })), g: this.tg ? Object.assign({}, this.tg, { left: Math.round(this.tg.left) }) : null, gl: this.gl, lg: this.lg.slice(-6), sm: this.storm ? 1 : 0 }; },
   push() { if (!G.isHost) return; this._pT = 4; this.send(this.stMsg()); },
+  setTag(g) {
+    if (!g) { this.tg = null; return; }
+    const ps = g.ps.slice(0, 12).filter(x => typeof x === 'string').map(x => x.slice(0, 40));
+    const tt = {}; if (g.tt && typeof g.tt === 'object') for (const id of ps) tt[id] = clamp(+g.tt[id] || 0, 0, 999);
+    this.tg = { id: g.id | 0, ph: g.ph === 'run' ? 'run' : 'join', x: +g.x || 0, z: +g.z || 0, left: clamp(+g.left || 0, 0, 200), ps, it: typeof g.it === 'string' ? g.it : null, tt, prev: typeof g.prev === 'string' ? g.prev : null, nb: 0, by: String(g.by || ''), n: String(g.n || '').slice(0, 14) };
+  },
+  tagWatch() { // 술래가 바뀌면 알림 (방장 포함 모두)
+    const T = this.tg, it = T && T.ph === 'run' ? T.it : null; if (it === this._lastIt) return; const was = this._lastIt; this._lastIt = it;
+    if (!T || !T.ps.includes(ME.id)) return;
+    if (it === ME.id) { announce('술래가 됐다!', '2m 안의 다른 참가자를 터치해 넘기자 (3초 무적)'); sfx('error'); }
+    else if (was === ME.id && it) { toast(`술래를 ${this.nameOf(it)}님에게 넘겼다!`, 2400); sfx('coin'); }
+  },
   applySt(m) {
     const e = m.e && typeof m.e === 'object' && EV_K[m.e.k] && Number.isFinite(+m.e.x) && Number.isFinite(+m.e.z) ? m.e : null;
-    if (e && this._ended.has(e.id)) { /* 끝난 사건이 늦게 온 것 */ } else this.setCur(e);
+    if (!(e && this._ended.has(e.id))) this.setCur(e); // 끝난 사건이 늦게 온 것은 무시
     this.bt = Array.isArray(m.b) ? m.b.slice(0, 8).filter(b => b && typeof b.id === 'string').map(b => ({ id: b.id, n: String(b.n || '').slice(0, 14), amt: clamp(b.amt | 0, 0, EV_CAP.bounty), left: clamp(+b.left || 0, 0, 600) })) : [];
     const g = m.g && typeof m.g === 'object' && Array.isArray(m.g.ps) ? m.g : null; this.setTag(g);
     this.gl = Array.isArray(m.gl) ? m.gl.slice(0, 3).filter(q => q && Number.isFinite(+q.x)).map(q => ({ id: q.id | 0, x: +q.x, z: +q.z })) : [];
@@ -88,30 +100,30 @@ const EVT = LIFE2.reg({
   cityR(x, z) { const r = regionAt(x, z); return r === 'plaza' || r === 'seoburi' || r === 'jiolle' || r === 'kaengjibe' || r === 'chiga' || r === 'kualp'; },
   roadSpot(p, a, b) {
     const r = edgeNearPoint(p.x, p.z, a, b); if (!r) return null; const E = EDGES[r.e]; const A = NODES[E.a], B = NODES[E.b]; const dx = (B.x - A.x) / E.len, dz = (B.z - A.z) / E.len;
-    const off = E.w / 2 - 1.2; const x = A.x + dx * r.t - dz * off, z = A.z + dz * r.t + dx * off; if (terrainH(x, z) < LAND) return null; return { x, z, yaw: Math.atan2(dx, dz) };
+    const off = E.w / 2 - 1.2; const x = A.x + dx * r.t - dz * off, z = A.z + dz * r.t + dx * off; if (terrainH(x, z) < LAND - 0.5) return null; return { x, z, yaw: Math.atan2(dx, dz) };
   },
   landSpot(p) {
     for (let k = 0; k < 50; k++) {
       const a = Math.random() * TAU, r = rnd(200, 520); const x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;
       if (x < HM.x0 + 50 || x > HM.x1 - 50 || z < HM.z0 + 50 || z > HM.z1 - 50 || regionAt(x, z) === 'sea') continue;
-      if (terrainH(x, z) < LAND + 1 || roadDistAt(x, z) < 14) continue; const y = groundHeight(x, z); if (resolveCircle(x, z, 4, y, 3).hit) continue;
+      if (terrainH(x, z) < LAND - 0.5 || roadDistAt(x, z) < 14) continue; const y = groundHeight(x, z); if (resolveCircle(x, z, 4, y, 3).hit) continue;
       if (BLOCKS.some(b => x > b.x0 - 6 && x < b.x1 + 6 && z > b.z0 - 6 && z < b.z1 + 6)) continue;
       if (Math.abs(groundHeight(x + 3, z) - y) > 2.2 || Math.abs(groundHeight(x, z + 3) - y) > 2.2) continue; // 너무 가파른 곳 제외
       return { x, z };
     }
     return null;
   },
-  hostStart() {
+  hostStart(force) {
     const P = this.outdoorPlayers(); if (!P.length) return false; const p = pick(P);
     const night = typeof ENV !== 'undefined' && ENV.night > 0.5;
     const opts = [['meteor', night ? 3 : 1.5], ['van', 2], ['thief', this.cityR(p.x, p.z) ? 3 : 0], ['parcel', 2]].filter(o => o[1] > 0 && o[0] !== this.H.lastK);
-    let tot = opts.reduce((s, o) => s + o[1], 0), r = Math.random() * tot, k = opts[0][0]; for (const o of opts) { if ((r -= o[1]) <= 0) { k = o[0]; break; } }
+    let tot = opts.reduce((s, o) => s + o[1], 0), r = Math.random() * tot, k = opts[0][0]; for (const o of opts) { if ((r -= o[1]) <= 0) { k = o[0]; break; } } if (force && EV_K[force]) k = force;
     const id = ++this.seq; let e = null;
     if (k === 'meteor') { const s = this.landSpot(p); if (s) e = { id, k, x: s.x, z: s.z, ph: 'fall', age: 0, hot: 25, by: null, big: Math.random() < 0.2 ? 1 : 0, sa: Math.random() * TAU }; }
     else if (k === 'van') { const s = this.roadSpot(p, 110, 360); if (s) { const bags = []; for (let i = 0; i < 5; i++) { const a = rnd(0, TAU), rr = rnd(2.5, 6); bags.push({ x: +(s.x + Math.sin(a) * rr).toFixed(2), z: +(s.z + Math.cos(a) * rr).toFixed(2), a: Math.round(rnd(3000, 8000) / 500) * 500, by: 0 }); } e = { id, k, x: s.x, z: s.z, yaw: s.yaw, bags, help: [], took: {} }; } }
     else if (k === 'parcel') { const s = this.roadSpot(p, 80, 300); if (s) { const po = LIFE2.nearB(b => b.genre === 'post', s.x, s.z); if (po) e = { id, k, x: s.x, z: s.z, px: po.door.x, pz: po.door.z, car: null }; } }
     else if (k === 'thief') {
-      const L = PEDS.filter(q => q.kind === 'civ' && (q.state === 'walk' || q.state === 'idle') && !q._thief && terrainH(q.x, q.z) > LAND && Math.hypot(q.x - p.x, q.z - p.z) > 25 && Math.hypot(q.x - p.x, q.z - p.z) < 110);
+      const L = PEDS.filter(q => q.kind === 'civ' && (q.state === 'walk' || q.state === 'idle') && !q._thief && terrainH(q.x, q.z) > LAND - 0.5 && Math.hypot(q.x - p.x, q.z - p.z) > 25 && Math.hypot(q.x - p.x, q.z - p.z) < 110);
       if (L.length) { const q = pick(L); q._thief = id; q.state = 'flee'; q.timer = 999; q.fx = p.x; q.fz = p.z; q.hp = 90; q.dance = -1; q._tT = 0; e = { id, k, x: q.x, z: q.z, pid: q.id, seed: q.seed, by: null };
         const v = PEDS.find(o => o !== q && o.kind === 'civ' && o.state !== 'dead' && o.state !== 'parked' && Math.hypot(o.x - q.x, o.z - q.z) < 18); if (v) this.pedSay(v, '도둑이야! 저 사람 잡아 주세요!'); this.pedSay(q, '비켜요, 비켜!'); }
     }
@@ -185,7 +197,7 @@ const EVT = LIFE2.reg({
   hostZap() {
     const P = this.outdoorPlayers(); if (!P.length) return; const p = pick(P); const near = Math.random() < 0.15; const a = Math.random() * TAU, r = near ? rnd(2, 4.5) : rnd(12, 70);
     const x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; this.send({ t: 'ev2', a: 'zap', x: +x.toFixed(1), z: +z.toFixed(1) }); this.zapFx(x, z);
-    if (Math.random() < 0.25 && terrainH(x, z) > LAND + 0.5 && this.gl.length < 3) { this.gl.push({ id: this.H.glId++, x: +x.toFixed(1), z: +z.toFixed(1), t: 150 }); this.push(); }
+    if (Math.random() < 0.25 && terrainH(x, z) > LAND - 0.5 && this.gl.length < 3) { this.gl.push({ id: this.H.glId++, x: +x.toFixed(1), z: +z.toFixed(1), t: 150 }); this.push(); }
   },
   // ---------- 현상금 (★3 이상 30초) ----------
   bountyTick(dt) {
@@ -281,7 +293,7 @@ const EVT = LIFE2.reg({
   tick(dt) {
     if (G.isHost) { this.hostInit(); try { this.hostTick(dt); } catch (e) { if (!this._he) { this._he = 1; console.error('evt host', e); } } }
     else { if (this.cur) this.cur.left -= dt; if (this.tg) this.tg.left -= dt; for (const b of this.bt) b.left -= dt; }
-    this.viewTick(dt); this.hud(); this.tagInvite(); this.street(dt);
+    this.viewTick(dt); this.hud(); this.tagInvite(); this.tagWatch(); this.street(dt);
     const c = this.cur; if (c && c.k === 'parcel' && c.car === ME.id && (!UI.waypoint || UI.waypoint._ev !== c.id + 0.5)) { UI.waypoint = { x: c.px, z: c.pz, label: '우체국에 택배 맡기기', _ev: c.id + 0.5 }; }
   },
   // ---------- 화면 위 안내 한 줄 ----------
@@ -332,8 +344,7 @@ const EVT = LIFE2.reg({
       const sm = new THREE.MeshStandardMaterial({ color: 0x5a6672, roughness: 0.45, metalness: 0.55 }); const dk = new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.6 });
       const b1 = new THREE.Mesh(M.box, sm); b1.scale.set(2.2, 2.3, 4.0); b1.position.set(0, 1.55, -0.6); body.add(b1);
       const b2 = new THREE.Mesh(M.box, sm); b2.scale.set(2.1, 1.5, 1.5); b2.position.set(0, 1.15, 2.1); body.add(b2);
-      const lbl = textSprite('서불 시큐리티 현금 수송', '#fff', 'rgba(20,60,110,.9)', 40); lbl.position.set(0, 3.2, 0); lbl.scale.multiplyScalar(4); g.add(lbl); V.parts.lbl = lbl;
-      const wh = new THREE.Mesh(M.box, dk); wh.scale.set(2.3, 0.7, 4.6); wh.position.set(0, 0.35, 0.2); body.add(wh);
+            const wh = new THREE.Mesh(M.box, dk); wh.scale.set(2.3, 0.7, 4.6); wh.position.set(0, 0.35, 0.2); body.add(wh);
       const lamp = new THREE.Mesh(M.box, new THREE.MeshBasicMaterial({ color: 0xff9a20 })); lamp.scale.set(0.5, 0.18, 0.3); lamp.position.set(0, 2.78, -0.6); body.add(lamp); V.parts.lamp = lamp;
       const bm = new THREE.MeshStandardMaterial({ color: 0x3a4a2a, roughness: 0.85, emissive: 0x203010, emissiveIntensity: 0.5 });
       const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.42, 0.32), bm, 5); inst.frustumCulled = false; scene.add(inst); V.parts.bags = inst; this.bagsUpd();
@@ -344,7 +355,7 @@ const EVT = LIFE2.reg({
     if (e.k === 'meteor' && e.ph === 'fall' && (e.age || 0) < 3.5) V.fall = { t: e.age || 0, sx: Math.sin(e.sa || 0) * 520, sz: Math.cos(e.sa || 0) * 520 };
   },
   bagsUpd() { const V = this.V; if (!V || !V.parts.bags) return; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(); V.e.bags.forEach((b, i) => { p.set(b.x, groundHeight(b.x, b.z) + 0.22, b.z); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 1.3); s.setScalar(b.by ? 0 : 1); m.compose(p, q, s); V.parts.bags.setMatrixAt(i, m); }); V.parts.bags.instanceMatrix.needsUpdate = true; },
-  clearView() { const V = this.V; if (!V) return; scene.remove(V.g); if (V.parts.ball) scene.remove(V.parts.ball); if (V.parts.bags) scene.remove(V.parts.bags); if (V.parts.lbl) disposeSprite(V.parts.lbl); this.V = null; },
+  clearView() { const V = this.V; if (!V) return; scene.remove(V.g); if (V.parts.ball) scene.remove(V.parts.ball); if (V.parts.bags) scene.remove(V.parts.bags); this.V = null; },
   label(key, txt, bg, x, y, z) {
     let L = this.labels.get(key); if (!L || L.txt !== txt) { if (L) disposeSprite(L.s); const s = textSprite(txt, '#fff', bg, 40); s.material.depthTest = false; s.renderOrder = 20; scene.add(s); L = { s, txt, base: s.scale.clone() }; this.labels.set(key, L); }
     L.s.position.set(x, y, z); L.seen = true; const d = Math.hypot(camera.position.x - x, camera.position.z - z); L.s.scale.copy(L.base).multiplyScalar(clamp(d / 14, 1, 9)); L.s.visible = d < 600;
@@ -359,7 +370,7 @@ const EVT = LIFE2.reg({
           if (k >= 1) { V.fall = null; V.g.visible = true; } }
         else V.g.visible = true;
         if (V.parts.rock) { const hot = c.ph !== 'cool'; V.parts.rock.material.emissiveIntensity = hot ? 1.4 + Math.sin(t * 6) * 0.4 : 0.35 + Math.sin(t * 2) * 0.15; if (hot && Math.random() < dt * 8) FX.emit(false, c.x + rnd(-1, 1), V.y + 1, c.z + rnd(-1, 1), rnd(-0.3, 0.3), rnd(1, 2), rnd(-0.3, 0.3), 2.5, 1, 3, 0.35, 0.33, 0.32, 0.5, -0.2, 0.5); }
-      } else if (c.k === 'van') { if (V.parts.lamp) V.parts.lamp.visible = Math.floor(t * 3) % 2 === 0; if (Math.random() < dt * 6) FX.emit(false, c.x + rnd(-0.5, 0.5), V.y + 2, c.z + rnd(-0.5, 0.5), rnd(-0.3, 0.3), rnd(1, 2.2), rnd(-0.3, 0.3), 3, 0.8, 3, 0.3, 0.3, 0.32, 0.5, -0.2, 0.4); const tk = c.bags.map(b => b.by).join(); if (V._bk !== tk) { V._bk = tk; this.bagsUpd(); } }
+      } else if (c.k === 'van') { this.label('van', '서불 시큐리티 현금 수송차', 'rgba(20,60,110,.9)', c.x, V.y + 3.6, c.z); if (V.parts.lamp) V.parts.lamp.visible = Math.floor(t * 3) % 2 === 0; if (Math.random() < dt * 6) FX.emit(false, c.x + rnd(-0.5, 0.5), V.y + 2, c.z + rnd(-0.5, 0.5), rnd(-0.3, 0.3), rnd(1, 2.2), rnd(-0.3, 0.3), 3, 0.8, 3, 0.3, 0.3, 0.32, 0.5, -0.2, 0.4); const tk = c.bags.map(b => b.by).join(); if (V._bk !== tk) { V._bk = tk; this.bagsUpd(); } }
       else if (c.k === 'parcel') { const car = !!c.car; if (V.parts.box) V.parts.box.visible = V.parts.tape.visible = !car; V.parts.pil.visible = V.parts.pil.visible && !car; if (car) { const w = c.car === ME.id ? ME : G.players.get(c.car); if (w) this.label('pc', '택배 든 사람', 'rgba(150,110,20,.9)', w.x, (w.y || 0) + 2.6, w.z); } }
       else if (c.k === 'thief') { const q = PEDS[c.pid]; if (q && q.state !== 'parked') this.label('th', c.by ? '붙잡힌 소매치기' : '소매치기', 'rgba(200,30,45,.92)', q.x, (q.y || 0) + 2.5, q.z); }
     }
