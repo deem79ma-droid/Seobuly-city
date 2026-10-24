@@ -86,8 +86,10 @@ body.touch.w4lefty #tRun{right:auto!important;left:276px!important}
  #driveUI .db{right:max(10px,env(safe-area-inset-right));bottom:calc(156px + env(safe-area-inset-bottom));width:80px;height:64px}
  body.touch #speedo{bottom:calc(112px + env(safe-area-inset-bottom))!important}
 }
-@media (orientation:portrait) and (max-width:340px){
+@media (orientation:portrait) and (max-width:480px){
  body.touch #touch #prompt{left:max(8px,env(safe-area-inset-left))!important;transform:none!important;max-width:calc(100vw - 160px);white-space:normal;line-height:1.25;font-size:12.5px}
+}
+@media (orientation:portrait) and (max-width:340px){
  body.touch #money{font-size:17px}
  body.touch #regionName{font-size:14px}
  body.touch #midTop{width:calc(100vw - 146px)!important}
