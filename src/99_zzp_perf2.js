@@ -188,6 +188,12 @@ const PERF2 = {
 PERF2.hook();
 if (typeof PERF !== 'undefined' && PERF.D) { const D = PERF.D; [110, 170, 260, 380].forEach((v, i) => { if (D[i]) D[i][2] = Math.min(D[i][2], v); }); } // 작은 장식(반지름 3m 미만)은 이 거리 밖에서 생략
 setInterval(() => { try { VLOD.idle(); } catch (e) { } }, IS_TOUCH ? 260 : 150);
+// 운전자 캐릭터는 처음 가까이 올 때 만들어져서 운전 중에 끊겼다 → 쉬는 시간에 가까운 차부터 미리 만들어 둔다
+const PREDRV = {
+  pick() { if (!G.started || typeof camera === 'undefined') return null; const cp = camera.position; let best = null, bd = 400 * 400; for (const v of vehicles.values()) { const c = v.npcDriver; if (!c || !c._scPend || !v.mesh) continue; const d = (v.x - cp.x) ** 2 + (v.z - cp.z) ** 2; if (d < bd) { bd = d; best = c; } } return best; },
+  run(dl) { const c = PREDRV.pick(); if (c && (!dl || dl.didTimeout || dl.timeRemaining() > 6)) { try { c.setOutfit(c._scPend); } catch (e) { } } },
+};
+setInterval(() => { if (window.requestIdleCallback) requestIdleCallback(PREDRV.run, { timeout: 1500 }); else PREDRV.run(); }, IS_TOUCH ? 500 : 300);
 
 // ---------- 성능 자동 조절 ----------
 const AUTOQ = {

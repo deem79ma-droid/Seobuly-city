@@ -5594,7 +5594,9 @@ function scOptions(o, hq) {
       if (typeof camera !== 'undefined' && camera && this.root.visible) { const v = this._scV || (this._scV = new THREE.Vector3()); this.root.getWorldPosition(v); d = v.distanceTo(camera.position); }
       const near = this._scPl ? SC_NEAR_PLAYER : SC_NEAR_NPC;
       let sw = 0;
-      if (this._scLod !== 'low' && d < near && SC_LOWSET.size < SC_MAX_LOW) { this._scLod = 'low'; SC_LOWSET.set(this, now); sw = 1; }
+      // 차 안의 운전자(작게 보임)·빠르게 운전하며 스쳐 가는 행인은 고급 모델로 바꾸지 않는다 (바꿀 때마다 수십 ms 걸려 끊김)
+      const _drv = !this._scPl && this.root.parent && typeof scene !== 'undefined' && this.root.parent !== scene, _fast = typeof ME !== 'undefined' && ME.vehicle && Math.abs(ME.vehicle.speed || 0) > 6;
+      if (this._scLod !== 'low' && d < near && SC_LOWSET.size < SC_MAX_LOW && !_drv && !_fast) { this._scLod = 'low'; SC_LOWSET.set(this, now); sw = 1; }
       else if (this._scLod === 'low' && d > near * SC_FAR) { this._scLod = 'npc'; SC_LOWSET.delete(this); sw = 1; }
       if (sw) { // 바꿔 끼울 때 지금 자세 그대로 옮겨서 한 프레임 튀는 것 방지
         const old = this.P, keep = {}; for (const k in old) keep[k] = [old[k].rotation.x, old[k].rotation.y, old[k].rotation.z, old[k].position.y];
@@ -19613,6 +19615,12 @@ const PERF2 = {
 PERF2.hook();
 if (typeof PERF !== 'undefined' && PERF.D) { const D = PERF.D; [110, 170, 260, 380].forEach((v, i) => { if (D[i]) D[i][2] = Math.min(D[i][2], v); }); } // 작은 장식(반지름 3m 미만)은 이 거리 밖에서 생략
 setInterval(() => { try { VLOD.idle(); } catch (e) { } }, IS_TOUCH ? 260 : 150);
+// 운전자 캐릭터는 처음 가까이 올 때 만들어져서 운전 중에 끊겼다 → 쉬는 시간에 가까운 차부터 미리 만들어 둔다
+const PREDRV = {
+  pick() { if (!G.started || typeof camera === 'undefined') return null; const cp = camera.position; let best = null, bd = 400 * 400; for (const v of vehicles.values()) { const c = v.npcDriver; if (!c || !c._scPend || !v.mesh) continue; const d = (v.x - cp.x) ** 2 + (v.z - cp.z) ** 2; if (d < bd) { bd = d; best = c; } } return best; },
+  run(dl) { const c = PREDRV.pick(); if (c && (!dl || dl.didTimeout || dl.timeRemaining() > 6)) { try { c.setOutfit(c._scPend); } catch (e) { } } },
+};
+setInterval(() => { if (window.requestIdleCallback) requestIdleCallback(PREDRV.run, { timeout: 1500 }); else PREDRV.run(); }, IS_TOUCH ? 500 : 300);
 
 // ---------- 성능 자동 조절 ----------
 const AUTOQ = {

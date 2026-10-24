@@ -2706,7 +2706,9 @@ function scOptions(o, hq) {
       if (typeof camera !== 'undefined' && camera && this.root.visible) { const v = this._scV || (this._scV = new THREE.Vector3()); this.root.getWorldPosition(v); d = v.distanceTo(camera.position); }
       const near = this._scPl ? SC_NEAR_PLAYER : SC_NEAR_NPC;
       let sw = 0;
-      if (this._scLod !== 'low' && d < near && SC_LOWSET.size < SC_MAX_LOW) { this._scLod = 'low'; SC_LOWSET.set(this, now); sw = 1; }
+      // 차 안의 운전자(작게 보임)·빠르게 운전하며 스쳐 가는 행인은 고급 모델로 바꾸지 않는다 (바꿀 때마다 수십 ms 걸려 끊김)
+      const _drv = !this._scPl && this.root.parent && typeof scene !== 'undefined' && this.root.parent !== scene, _fast = typeof ME !== 'undefined' && ME.vehicle && Math.abs(ME.vehicle.speed || 0) > 6;
+      if (this._scLod !== 'low' && d < near && SC_LOWSET.size < SC_MAX_LOW && !_drv && !_fast) { this._scLod = 'low'; SC_LOWSET.set(this, now); sw = 1; }
       else if (this._scLod === 'low' && d > near * SC_FAR) { this._scLod = 'npc'; SC_LOWSET.delete(this); sw = 1; }
       if (sw) { // 바꿔 끼울 때 지금 자세 그대로 옮겨서 한 프레임 튀는 것 방지
         const old = this.P, keep = {}; for (const k in old) keep[k] = [old[k].rotation.x, old[k].rotation.y, old[k].rotation.z, old[k].position.y];
