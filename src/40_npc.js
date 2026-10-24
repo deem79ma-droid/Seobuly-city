@@ -236,7 +236,7 @@ function pedFight(p, dt) {
       NET.send({ t: 'shot', n: 1, a: [mz.x, mz.y, mz.z], b: [end.x, end.y, end.z], w: p.weapon, i: hit ? 'blood' : 'dust' });
       if (hit) {
         if (cop && p.target.kind === 'me') { // 경찰은 죽이지 않는다 — 체력이 바닥나기 전에 체포로 끝낸다
-          const dm = shotDamage(p.weapon, false) * 0.6; if (ME.hp - dm <= 25 && !ME.jail && !ME.dead) { if (p.char) p.char.say('🚔 더 이상 저항하지 마! 체포한다!', 3); LAW.arrest(); return; }
+          const dm = shotDamage(p.weapon, false) * 0.6; if (ME.hp - dm <= 25 && !ME.jail && !ME.dead && !inAirMe()) { if (p.char) p.char.say('🚔 더 이상 저항하지 마! 체포한다!', 3); LAW.arrest(); return; }
           dealDamage(p.target, dm, 'n' + p.id, { kind: 'melee', w: p.weapon }); // melee로 넘겨 shotDamage 재계산 방지
         } else if (cop && p.target.kind === 'player') { const rp = G.players.get(p.target.id); const dm = shotDamage(p.weapon, false) * 0.6; if (!rp || (rp.hp ?? 100) - dm > 25) dealDamage(p.target, dm, 'n' + p.id, { kind: 'melee', w: p.weapon }); }
         else dealDamage(p.target, shotDamage(p.weapon, false), 'n' + p.id, { kind: 'gun', w: p.weapon, head: false });

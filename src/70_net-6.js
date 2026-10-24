@@ -405,6 +405,7 @@ const NET = {
     if (f && f === ME.id && m.t !== 'hello' && m.t !== 'reid') return; // 내 id로 온 메시지(자기 메아리·id 충돌)는 무시 → 자기 자신 복제/자해 방지
     if (!G.started && m.t !== 'full') { if (m.t !== 'p' && m.t !== 'w') this.queue.push([m, conn]); return; }
     if (G.isHost && conn && !conn.pid && m.t === 'hello') conn.pid = m.id;
+    if (G.isHost && m.t === 'copArrest' && !arrestHostOk(m)) return; // 공중에 있는 사람은 체포 불가 (방장 확인)
     if (G.isHost && !NO_RELAY.has(m.t)) this.relay(m, conn);
     if (G.isHost && conn && conn.pid && (m.t === 'hitAck' || (m.t === 'dmg' && m.to !== ME.id))) POLICE.hostSee(m, conn.pid); // 방장: 신고 수사용 사건 기록
     if (m.to && m.to !== ME.id) return;
@@ -533,7 +534,9 @@ const NET = {
       case 'raceF': FUN.onRaceF(m, f); break;
       case 'fishC': FUN.onFishC(m, f); break;
       case 'fc': CITY.onFc(m, f); break;
-      case 'ev2': case 'ev2q': EVT.onNet(m, f); break; // 돌발 사건 (상태·보상은 방장만 · 요청은 방장에게만)
+      case 'ev2': case 'ev2q': EVT.onNet(m, f); break;
+      case 'adf': ADF.onNet(m, f); break;
+      case 'crt2': COURT2.onNet(m, f); break; // 돌발 사건 (상태·보상은 방장만 · 요청은 방장에게만)
       case 'parcel': if (m.to === ME.id) CITY.onParcel(m, f); break;
       case 'vcol': MOVE.onVcol(m, f); break;
       case 'locShare': if (m.to === ME.id) LOC.recv(m, f); break; // 위치 공유 // 💬 휴대폰 문자

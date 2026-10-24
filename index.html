@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="google-site-verification" content="6bog7EXcQvXpF35GhbPdJgBkD5aAElbaMYkgYsVpZt4" />
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-F8D/ERyRlpLKRXKS4bu0CWj1oDIpPKqU33jnlMLg7MQ=' 'sha256-xcjYCZyOgJ2vcKX+0cAHFybB/D82sxx0jqinFfK1pGw=' 'sha256-NOjokGtHrKtcTHW4GblfDDbW08WJ05S+HG76cu8MsTc=' 'sha256-vNHOYoLNpEdLoyGj3LCmuNPtFN2F6iG/LZiIHzTSUeQ=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'self'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-F8D/ERyRlpLKRXKS4bu0CWj1oDIpPKqU33jnlMLg7MQ=' 'sha256-xcjYCZyOgJ2vcKX+0cAHFybB/D82sxx0jqinFfK1pGw=' 'sha256-NOjokGtHrKtcTHW4GblfDDbW08WJ05S+HG76cu8MsTc=' 'sha256-UOnbB9vPpclsCUT99pmzvALv68bguPsUI1DeAR2hv/k=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#07080c">
@@ -6522,7 +6522,7 @@ function pedFight(p, dt) {
       NET.send({ t: 'shot', n: 1, a: [mz.x, mz.y, mz.z], b: [end.x, end.y, end.z], w: p.weapon, i: hit ? 'blood' : 'dust' });
       if (hit) {
         if (cop && p.target.kind === 'me') { // 경찰은 죽이지 않는다 — 체력이 바닥나기 전에 체포로 끝낸다
-          const dm = shotDamage(p.weapon, false) * 0.6; if (ME.hp - dm <= 25 && !ME.jail && !ME.dead) { if (p.char) p.char.say('더 이상 저항하지 마! 체포한다!', 3); LAW.arrest(); return; }
+          const dm = shotDamage(p.weapon, false) * 0.6; if (ME.hp - dm <= 25 && !ME.jail && !ME.dead && !inAirMe()) { if (p.char) p.char.say('더 이상 저항하지 마! 체포한다!', 3); LAW.arrest(); return; }
           dealDamage(p.target, dm, 'n' + p.id, { kind: 'melee', w: p.weapon }); // melee로 넘겨 shotDamage 재계산 방지
         } else if (cop && p.target.kind === 'player') { const rp = G.players.get(p.target.id); const dm = shotDamage(p.weapon, false) * 0.6; if (!rp || (rp.hp ?? 100) - dm > 25) dealDamage(p.target, dm, 'n' + p.id, { kind: 'melee', w: p.weapon }); }
         else dealDamage(p.target, shotDamage(p.weapon, false), 'n' + p.id, { kind: 'gun', w: p.weapon, head: false });
@@ -6997,7 +6997,7 @@ const ME = {
     if (this.char) { this.action = 'hit'; this.actionT = 0; }
     if (amt > 2) CAM.shake = Math.min(0.6, CAM.shake + amt / 60);
     const rec = () => { if (typeof POLICE !== 'undefined') POLICE.onHurt(from, amt, w); }; // 신고용 피해 기록
-    if (this.hp <= 0 && this.wanted > 0 && !this.jail && PEDS.some(q => q.kind === 'police' && q.state !== 'dead' && q.state !== 'parked' && Math.hypot(q.x - this.x, q.z - this.z) < 35)) { this.hp = 25; rec(); LAW.arrest(); return; }
+    if (this.hp <= 0 && this.wanted > 0 && !this.jail && !inAirMe() && PEDS.some(q => q.kind === 'police' && q.state !== 'dead' && q.state !== 'parked' && Math.hypot(q.x - this.x, q.z - this.z) < 35)) { this.hp = 25; rec(); LAW.arrest(); return; }
     if (this.hp <= 0) this.die(from);
     rec();
   },
@@ -9083,6 +9083,7 @@ const NET = {
     if (f && f === ME.id && m.t !== 'hello' && m.t !== 'reid') return; // 내 id로 온 메시지(자기 메아리·id 충돌)는 무시 → 자기 자신 복제/자해 방지
     if (!G.started && m.t !== 'full') { if (m.t !== 'p' && m.t !== 'w') this.queue.push([m, conn]); return; }
     if (G.isHost && conn && !conn.pid && m.t === 'hello') conn.pid = m.id;
+    if (G.isHost && m.t === 'copArrest' && !arrestHostOk(m)) return; // 공중에 있는 사람은 체포 불가 (방장 확인)
     if (G.isHost && !NO_RELAY.has(m.t)) this.relay(m, conn);
     if (G.isHost && conn && conn.pid && (m.t === 'hitAck' || (m.t === 'dmg' && m.to !== ME.id))) POLICE.hostSee(m, conn.pid); // 방장: 신고 수사용 사건 기록
     if (m.to && m.to !== ME.id) return;
@@ -9211,7 +9212,9 @@ const NET = {
       case 'raceF': FUN.onRaceF(m, f); break;
       case 'fishC': FUN.onFishC(m, f); break;
       case 'fc': CITY.onFc(m, f); break;
-      case 'ev2': case 'ev2q': EVT.onNet(m, f); break; // 돌발 사건 (상태·보상은 방장만 · 요청은 방장에게만)
+      case 'ev2': case 'ev2q': EVT.onNet(m, f); break;
+      case 'adf': ADF.onNet(m, f); break;
+      case 'crt2': COURT2.onNet(m, f); break; // 돌발 사건 (상태·보상은 방장만 · 요청은 방장에게만)
       case 'parcel': if (m.to === ME.id) CITY.onParcel(m, f); break;
       case 'vcol': MOVE.onVcol(m, f); break;
       case 'locShare': if (m.to === ME.id) LOC.recv(m, f); break; // 위치 공유 // 휴대폰 문자
@@ -10359,7 +10362,7 @@ const LAW = {
     this.hud.style.display = 'none';
     if (ME.wanted > 0 && !ME.dead && !ADMIN.on && !INTERIOR.cur) {
       const slow = !ME.vehicle || Math.abs(ME.vehicle.speed) < 4; let near = false;
-      if (slow) for (const p of PEDS) { if (p.kind !== 'police' || p.state === 'dead' || p.state === 'parked') continue; if (Math.abs(p.x - ME.x) < 2.3 && Math.abs(p.z - ME.z) < 2.3 && Math.abs(p.y - ME.y) < 2) { near = true; break; } }
+      if (slow && !inAirMe()) for (const p of PEDS) { if (p.kind !== 'police' || p.state === 'dead' || p.state === 'parked') continue; if (Math.abs(p.x - ME.x) < 2.3 && Math.abs(p.z - ME.z) < 2.3 && Math.abs(p.y - ME.y) < 2) { near = true; break; } }
       if (near) { this.arrestT += dt; if (this._w !== 1) { this._w = 1; toast('경찰에게 붙잡혔다! 뿌리쳐라!'); } if (this.arrestT > 1.8) this.arrest(); } else { this.arrestT = Math.max(0, this.arrestT - dt * 2); this._w = 0; }
     } else this.arrestT = 0;
   },
@@ -11700,7 +11703,7 @@ const JOBS = {
     // 다른 플레이어에게: 경찰 체포 / 의사 치료
     for (const [id, rp] of G.players) {
       if (!sameSpace(rp) || rp.dead) continue; const d = Math.hypot(rp.x - ME.x, rp.z - ME.z); if (d > 2.6) continue;
-      if (this.id === 'police' && (rp.wanted || 0) > 0 && !rp.jail) cand(d - 0.5, { label: `${rp.name} 체포하기 (수배 ★${rp.wanted})`, key: 'E', fn: () => { if (G.t < (this.cool['a' + id] || 0)) { toast('잠시 뒤에 다시 시도'); return; } this.cool['a' + id] = G.t + 8; (this._exp = this._exp || {})['a' + id] = G.t + 12; NET.send({ t: 'copArrest', to: id }); toast('체포 시도…'); } });
+      if (this.id === 'police' && (rp.wanted || 0) > 0 && !rp.jail) cand(d - 0.5, { label: inAirRp(rp) ? `${rp.name} — 공중에 있어 체포할 수 없다` : `${rp.name} 체포하기 (수배 ★${rp.wanted})`, key: 'E', fn: () => { if (inAirRp(rp)) { toast('공중에 떠 있는 사람은 체포할 수 없다 — 내려올 때까지 기다리자'); sfx('error'); return; } if (G.t < (this.cool['a' + id] || 0)) { toast('잠시 뒤에 다시 시도'); return; } this.cool['a' + id] = G.t + 8; (this._exp = this._exp || {})['a' + id] = G.t + 12; NET.send({ t: 'copArrest', to: id }); toast('체포 시도…'); } });
       if (this.id === 'doctor' && (rp.hp ?? 100) < 95) cand(d - 0.5, { label: `${rp.name} 치료하기 (HP ${Math.round(rp.hp)})`, key: 'E', fn: () => { if (G.t < (this.cool['h' + id] || 0)) { toast('방금 치료했다'); return; } this.cool['h' + id] = G.t + 20; (this._exp = this._exp || {})['h' + id] = G.t + 12; NET.send({ t: 'heal', to: id }); } });
     }
   },
@@ -11772,7 +11775,8 @@ const JOBS = {
   },
   // ---- 군부대: 들어오면 범죄 + 경계병 발포 ----
   armyTick(dt) {
-    const a = anchorOf(ME); const inside = inArmyBase(a.x, a.z) && !ME.dead && !ME.jail;
+    const a = anchorOf(ME); const ao = ME.vehicle || ME; const high = !INTERIOR.cur && aglAt(ao.x, ao.y, ao.z) > 10; // 지면 10m 위 상공은 경계병이 못 알아챈다 (전투기 초계 중에는 ADF가 따로 잡는다)
+    const inside = inArmyBase(a.x, a.z) && !ME.dead && !ME.jail && !high;
     const allowed = this.id === 'soldier' || ADMIN.on;
     if (inside && !allowed) {
       if (!this.armyIn) {
@@ -11808,7 +11812,7 @@ const JOBS = {
   onNet(m, f) {
     const rp = G.players.get(f);
     if (m.t === 'copArrest') {
-      if (!rp || rp.jb !== 'police' || ME.jail || ADMIN.on || ME.wanted <= 0 || Math.hypot(rp.x - ME.x, rp.z - ME.z) > 6) return;
+      if (!rp || rp.jb !== 'police' || ME.jail || ADMIN.on || ME.wanted <= 0 || Math.hypot(rp.x - ME.x, rp.z - ME.z) > 6 || inAirMe()) return; // 공중(비행·점프·높은 곳)에서는 체포되지 않는다
       const s = ME.wanted; NET.send({ t: 'arrestOk', to: f, s }); UI.chatLine(null, `${rp.name} 경찰에게 체포됐다`); LAW.arrest();
     } else if (m.t === 'arrestOk') { const ex = this._exp && this._exp['a' + f]; if (this._exp) delete this._exp['a' + f]; if (this.id === 'police' && ex > G.t) { this.pay(1500 + 800 * clamp(+m.s || 1, 1, 5), `수배자 체포 (★${m.s})`); } }
     else if (m.t === 'heal') {
@@ -19166,6 +19170,300 @@ body.touch #evBan{font-size:11.5px;padding:5px 10px}
   if (typeof HOST_ONLY !== 'undefined') HOST_ONLY.add('ev2'); if (typeof NO_RELAY !== 'undefined') { NO_RELAY.add('ev2'); NO_RELAY.add('ev2q'); }
 }
 if (window.__SBC) Object.assign(window.__SBC, { EVT, EV_CAP });
+
+// @v 2026102501
+// ================= 하늘: 해 · 달 · 아주 작은 별 (기존 낮밤 주기를 그대로 따른다) =================
+// - 기존 별 3000개 → 아주 작은 별 9개로 교체 (밤에만, 비 오면 가려짐)
+// - 낮: 해 원반 + 은은한 빛무리 / 밤: 크레이터가 보이는 달 + 달무리
+// - 스프라이트 4개(해·해무리·달·달무리) + 점 9개 = 그리기 호출 최대 5번, 안 보이면 0번
+const SKY2 = {
+  ready: false, g: null,
+  init() {
+    if (this.ready || typeof ENV === 'undefined' || !ENV.stars) return; this.ready = true;
+    ENV.stars.visible = false; if (ENV.moon) ENV.moon.visible = false; // 예전 별·달은 숨긴다
+    const glow = (r, g, b, inner) => canvasTex(128, 128, (x) => { const G2 = x.createRadialGradient(64, 64, 0, 64, 64, 64); G2.addColorStop(0, `rgba(${r},${g},${b},1)`); G2.addColorStop(inner, `rgba(${r},${g},${b},.35)`); G2.addColorStop(1, `rgba(${r},${g},${b},0)`); x.clearRect(0, 0, 128, 128); x.fillStyle = G2; x.fillRect(0, 0, 128, 128); }, { repeat: false });
+    const sunDisc = canvasTex(128, 128, (x) => { x.clearRect(0, 0, 128, 128); const G2 = x.createRadialGradient(64, 64, 0, 64, 64, 60); G2.addColorStop(0, '#fffef6'); G2.addColorStop(0.8, '#fff6d8'); G2.addColorStop(0.93, 'rgba(255,236,190,.85)'); G2.addColorStop(1, 'rgba(255,230,180,0)'); x.fillStyle = G2; x.beginPath(); x.arc(64, 64, 62, 0, Math.PI * 2); x.fill(); }, { repeat: false });
+    const moonDisc = canvasTex(256, 256, (x) => {
+      x.clearRect(0, 0, 256, 256); const r = mulberry32(77);
+      x.save(); x.beginPath(); x.arc(128, 128, 118, 0, Math.PI * 2); x.clip();
+      const G2 = x.createRadialGradient(105, 100, 10, 128, 128, 130); G2.addColorStop(0, '#fbfbf4'); G2.addColorStop(0.7, '#dcdcd2'); G2.addColorStop(1, '#a8aab0'); x.fillStyle = G2; x.fillRect(0, 0, 256, 256);
+      // 바다(어두운 평원)
+      for (const [mx, my, mr] of [[96, 92, 34], [150, 80, 26], [140, 140, 40], [90, 160, 22], [175, 170, 18]]) { const M2 = x.createRadialGradient(mx, my, 0, mx, my, mr); M2.addColorStop(0, 'rgba(120,124,132,.55)'); M2.addColorStop(1, 'rgba(120,124,132,0)'); x.fillStyle = M2; x.beginPath(); x.arc(mx, my, mr, 0, Math.PI * 2); x.fill(); }
+      // 크레이터
+      for (let i = 0; i < 26; i++) { const cx = 20 + r() * 216, cy = 20 + r() * 216, cr = 2 + r() * 9; x.fillStyle = 'rgba(90,92,100,.35)'; x.beginPath(); x.arc(cx, cy, cr, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(255,255,250,.35)'; x.beginPath(); x.arc(cx - cr * 0.25, cy - cr * 0.25, cr * 0.7, 0, Math.PI * 2); x.fill(); }
+      x.restore();
+    }, { repeat: false });
+    const mk = (tex, size, blend) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: blend ? THREE.AdditiveBlending : THREE.NormalBlending })); s.scale.setScalar(size); s.renderOrder = -5; s.frustumCulled = false; scene.add(s); return s; };
+    this.sunGlow = mk(glow(255, 220, 160, 0.25), 1500, true); this.sun = mk(sunDisc, 230, false);
+    this.moonGlow = mk(glow(190, 210, 255, 0.22), 900, true); this.moon = mk(moonDisc, 210, false);
+    // 별 9개 — 정해진 하늘 자리 (모두 같은 하늘을 본다)
+    const dirs = [[0.42, 0.78, 0.46], [-0.55, 0.7, 0.45], [0.1, 0.92, -0.38], [-0.3, 0.62, -0.72], [0.72, 0.55, -0.42], [-0.78, 0.5, -0.1], [0.25, 0.48, 0.84], [-0.1, 0.85, 0.5], [0.6, 0.72, 0.1]];
+    const p = new Float32Array(dirs.length * 3); dirs.forEach((d, i) => { const L = Math.hypot(d[0], d[1], d[2]); p[i * 3] = d[0] / L * 8000; p[i * 3 + 1] = d[1] / L * 8000; p[i * 3 + 2] = d[2] / L * 8000; });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    this.stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.3, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false, toneMapped: false })); this.stars.frustumCulled = false; this.stars.renderOrder = -6; scene.add(this.stars);
+  },
+  tick() {
+    if (!this.ready) { this.init(); if (!this.ready) return; }
+    if (ENV.stars.visible) ENV.stars.visible = false; if (ENV.moon && ENV.moon.visible) ENV.moon.visible = false;
+    const fx = ME.vehicle ? ME.vehicle : ME; const f = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+    const night = ENV.night || 0, day = 1 - night, rain = G.rainAmt || 0, D = ENV.sunDir; const inside = !!INTERIOR.cur || (typeof WARD2 !== 'undefined' && WARD2.hide());
+    // 해: 해가 뜬 방향
+    const sunUp = D.y > -0.05; const sa = inside || !sunUp ? 0 : clamp((D.y + 0.05) * 6, 0, 1) * (1 - rain * 0.9);
+    this.sun.visible = this.sunGlow.visible = sa > 0.01;
+    if (sa > 0.01) { this.sun.position.set(f.x + D.x * 5000, f.y + D.y * 5000, f.z + D.z * 5000); this.sunGlow.position.copy(this.sun.position); this.sun.material.opacity = sa; this.sunGlow.material.opacity = sa * (0.55 + 0.25 * (1 - clamp(D.y * 3, 0, 1))); const warm = clamp(D.y * 4, 0, 1); this.sun.material.color.setRGB(1, lerp(0.78, 1, warm), lerp(0.55, 1, warm)); this.sunGlow.material.color.setRGB(1, lerp(0.6, 0.9, warm), lerp(0.4, 0.75, warm)); }
+    // 달: 해의 반대편 (밤에 뜬다)
+    const mx = -D.x, my = Math.max(-0.2, -D.y * 0.9 + 0.12), mz = -D.z * 0.6 + 0.35; const ml = Math.hypot(mx, my, mz);
+    const ma = inside ? 0 : clamp(night * 1.2, 0, 1) * clamp((my / ml + 0.02) * 8, 0, 1) * (1 - rain * 0.85);
+    this.moon.visible = this.moonGlow.visible = ma > 0.01;
+    if (ma > 0.01) { this.moon.position.set(f.x + mx / ml * 5000, f.y + my / ml * 5000, f.z + mz / ml * 5000); this.moonGlow.position.copy(this.moon.position); this.moon.material.opacity = ma; this.moonGlow.material.opacity = ma * 0.35; }
+    // 별: 아주 작게, 밤에만, 살짝 반짝
+    const st = inside ? 0 : clamp((night - 0.35) * 2, 0, 1) * (1 - rain); this.stars.visible = st > 0.01;
+    if (st > 0.01) { this.stars.position.set(f.x, f.y, f.z); this.stars.material.opacity = st * (0.75 + Math.sin(G.t * 2.3) * 0.12); }
+  },
+};
+LIFE2.reg({ key: 'sky2', tick() { try { SKY2.tick(); } catch (e) { if (!SKY2._e) { SKY2._e = 1; console.warn('sky2', e); } } } });
+
+// @v 2026102501
+// ================= 법정 판결 컷신 · 병원 침대 회복 · 공중 체포 불가 · 군부대 전투기 초계 =================
+// ---------- 공중 판정 (체포 불가) ----------
+// 하늘에 떠 있음 = 헬기·전투기가 떠 있거나, 발이 땅에서 떨어져 있거나, 높은 곳(지면보다 6m 이상 — 지붕 위 등)
+function aglAt(x, y, z) { const g = groundHeight(x, z, y); return Number.isFinite(g) ? y - g : 0; }
+function inAirMe() {
+  if (typeof INTERIOR !== 'undefined' && INTERIOR.cur) return false; if (ME.jail || ME.dead) return false;
+  const v = ME.vehicle; if (v) return v.kind === 'heli' && aglAt(v.x, v.y, v.z) > 1.5;
+  const h = aglAt(ME.x, ME.y, ME.z); return h > 6 || (h > 1.6 && !ME.grounded);
+}
+function inAirRp(rp) {
+  if (!rp || (rp.bi ?? -1) >= 0 || rp.jail || rp.dead) return false;
+  const x = rp.tx ?? rp.x, y = rp.ty ?? rp.y, z = rp.tz ?? rp.z;
+  if (rp.veh) { const v = vehicles.get(rp.veh); if (v && v.kind === 'heli') return aglAt(v.x, v.y, v.z) > 1.5 || aglAt(x, y, z) > 1.5; if (v) return false; }
+  return aglAt(x, y, z) > 1.8;
+}
+// 방장: 플레이어 경찰의 체포 요청을 중계하기 전에, 대상이 공중에 있으면 버린다
+function arrestHostOk(m) { if (!m || typeof m.to !== 'string' || m.to === ME.id) return true; return !inAirRp(G.players.get(m.to)); }
+
+// ---------- 법정 판결 컷신 ----------
+const COURT2 = {
+  O: { x: 5400, y: 60, z: -3000 }, set: null, figs: [], on: false, _rx: new Map(),
+  build() {
+    if (this.set) { this.set.visible = true; return; }
+    const O = this.O, mb = new MB(), gl = new MB(); const B = (x, y, z, w, h, d, c) => mb.box(O.x + x, O.y + y, O.z + z, w, h, d, C(c));
+    B(0, -0.2, 0, 16, 0.2, 22, 0x6a4a30); for (let i = -7; i <= 7; i += 1.4) B(i, 0, 0, 0.04, 0.005, 22, 0x58402a); // 마루
+    B(0, 0, -11, 16, 6.4, 0.3, 0xd9cfbe); B(0, 0, 11, 16, 6.4, 0.3, 0xd9cfbe); B(-8, 0, 0, 0.3, 6.4, 22, 0xe2d8c6); B(8, 0, 0, 0.3, 6.4, 22, 0xe2d8c6); B(0, 6.4, 0, 16, 0.3, 22, 0xf0ece4); // 벽·천장
+    for (const s of [-1, 1]) for (let z = -9; z <= 9; z += 3) { B(s * 7.75, 0, z, 0.25, 6.4, 0.5, 0x7a5a3a); } // 벽 기둥(목재)
+    B(0, 0, -10.75, 16, 1.2, 0.2, 0x5a3a24); B(-8 + 0.1, 0, 0, 0.2, 1.2, 22, 0x5a3a24); B(8 - 0.1, 0, 0, 0.2, 1.2, 22, 0x5a3a24); // 징두리 목재
+    B(0, 0, -8.2, 9, 0.8, 4, 0x4a2e1c); // 재판관 단상
+    B(0, 0.8, -7, 6.4, 1.5, 0.9, 0x5a3820); B(0, 2.3, -7, 6.8, 0.12, 1.1, 0x3a2414); // 법대
+    B(0, 0.8, -6.52, 6.4, 1.5, 0.04, 0x6a4428); for (const x of [-2.2, 0, 2.2]) B(x, 1.0, -6.5, 1.6, 1.1, 0.03, 0x7a5232); // 법대 장식 판
+    B(0, 0.8, -9.4, 1.2, 2.6, 0.9, 0x2a1a12); // 재판관 의자 등받이
+    B(0, 0, 0.6, 1.8, 1.05, 0.7, 0x5a3820); B(0, 1.05, 0.6, 1.9, 0.08, 0.8, 0x3a2414); // 피고인석
+    for (const s of [-1, 1]) { B(s * 4.4, 0, -3, 3.2, 0.78, 1.2, 0x5a3820); B(s * 4.4, 0.78, -3, 3.3, 0.06, 1.3, 0x3a2414); for (const dx of [-0.8, 0.8]) B(s * 4.4 + dx, 0, -2, 0.55, 0.9, 0.55, 0x2a2a30); } // 검사·변호인석
+    for (let r = 0; r < 4; r++) for (const s of [-1, 1]) { const z = 4 + r * 1.7; B(s * 3.6, 0, z, 5.6, 0.45, 0.5, 0x5a3820); B(s * 3.6, 0.45, z + 0.25, 5.6, 0.6, 0.08, 0x4a2e1c); } // 방청석
+    B(0, 0, 2.6, 12, 0.9, 0.12, 0x4a2e1c); // 방청석 난간
+    for (const s of [-1, 1]) { B(s * 5.6, 0, -9.6, 0.06, 3.2, 0.06, 0xc8a050); } // 깃대
+    B(-5.6, 2.2, -9.6, 1.2, 0.8, 0.03, 0xf4f4f4); B(5.6, 2.2, -9.6, 1.2, 0.8, 0.03, 0x2a5aa8);
+    for (let z = -8; z <= 8; z += 4) for (const x of [-4, 4]) gl.box(O.x + x, O.y + 6.25, O.z + z, 1.6, 0.12, 1.6, C(0xfff2d6)); // 천장 조명
+    const g = new THREE.Group(); g.add(new THREE.Mesh(mb.geo(), MAT.plain), new THREE.Mesh(gl.geo(), MAT.glow));
+    // 법원 휘장 (정의의 저울)
+    const em = canvasTex(256, 256, (x) => { x.clearRect(0, 0, 256, 256); x.fillStyle = '#c9a24a'; x.beginPath(); x.arc(128, 128, 120, 0, Math.PI * 2); x.fill(); x.fillStyle = '#1e2a4a'; x.beginPath(); x.arc(128, 128, 104, 0, Math.PI * 2); x.fill(); x.strokeStyle = '#e8c870'; x.lineWidth = 6; x.beginPath(); x.moveTo(128, 50); x.lineTo(128, 190); x.moveTo(70, 85); x.lineTo(186, 85); x.stroke(); for (const cx of [70, 186]) { x.beginPath(); x.moveTo(cx, 85); x.lineTo(cx - 24, 140); x.moveTo(cx, 85); x.lineTo(cx + 24, 140); x.stroke(); x.beginPath(); x.arc(cx, 140, 26, 0, Math.PI); x.stroke(); } x.fillStyle = '#e8c870'; x.fillRect(98, 188, 60, 10); x.font = '900 22px "Noto Sans KR",sans-serif'; x.textAlign = 'center'; x.fillText('서불리 지방법원', 128, 228); }, { repeat: false });
+    const ep = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ map: em, transparent: true })); ep.position.set(O.x, O.y + 4.4, O.z - 10.8); g.add(ep);
+    this.gavel = new THREE.Group(); const gm = new THREE.MeshStandardMaterial({ color: 0x4a2a14, roughness: 0.5 }); const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.26, 10), gm); hd.rotation.z = Math.PI / 2; const hn = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.34, 6), gm); hn.position.z = 0.17; hn.rotation.x = Math.PI / 2; this.gavel.add(hd, hn); this.gavel.position.set(O.x + 0.6, O.y + 2.45, O.z - 7.1); g.add(this.gavel);
+    scene.add(g); this.set = g;
+  },
+  fig(outfit, x, z, yaw) { const c = new Character(outfit, { shadow: false }); c.setWeapon && c.setWeapon(null); c.root.position.set(this.O.x + x, this.O.y, this.O.z + z); c.root.rotation.y = yaw; scene.add(c.root); this.figs.push(c); return c; },
+  clear() {
+    for (const c of this.figs) { scene.remove(c.root); try { Character.all.delete(c); } catch (e) { } } this.figs = [];
+    if (this.set) this.set.visible = false; this.on = false;
+    if (!INTERIOR.cur && INTERIOR.light) INTERIOR.light.intensity = 0;
+  },
+  // 판결 장면: 법정 전경 → 피고인 → 재판장(봉 두드림) → 판결문
+  play(name, outfit, guilty, txt) {
+    if (!G.started || !CINE.enabled() || CINE.on || this.on) return false;
+    this.build(); this.on = true; const O = this.O, P = (x, y, z) => [O.x + x, O.y + y, O.z + z];
+    let jo = null; try { jo = Object.assign(randomOutfit(mulberry32(7)), (JOB_BY.lawyer && JOB_BY.lawyer.u) || {}, { topColor: '#0d0d12', bottomColor: '#0d0d12' }); } catch (e) { jo = randomOutfit(mulberry32(7)); }
+    this.judge = this.fig(jo, 0, -8.6, 0); this.judge.root.position.y = O.y + 0.8;
+    this.def = this.fig(outfit || randomOutfit(), 0, 1.3, Math.PI);
+    try { this.guard = this.fig(randomOutfit(mulberry32(3), 'police'), 1.7, 1.6, Math.PI * 0.9); } catch (e) { }
+    if (!INTERIOR.cur && INTERIOR.light) { INTERIOR.light.position.set(O.x, O.y + 5.6, O.z - 2); INTERIOR.light.intensity = 42; INTERIOR.light.distance = 30; }
+    this.bang = 0; const col = guilty ? '#ff5a4a' : '#7fd88a'; const nm = String(name || '').slice(0, 14);
+    CINE.play({
+      col, tint: 'radial-gradient(ellipse at center,transparent 45%,rgba(30,20,0,.5))', end: () => this.clear(), fallback: () => this.clear(),
+      shots: [
+        { d: 2.8, fov: 52, title: '서불리 지방법원', sub: `피고인 ${nm} — 판결 선고`, pos: k => P(0, 3.4 - k * 0.8, 10 - k * 5), look: () => P(0, 2.2, -7), at: { 0.2: () => sfx('door') } },
+        { d: 2.2, fov: 40, cap: '피고인석에 선 ' + nm, tag: '피고인', pos: k => P(1.9 - k * 0.6, 1.75, 3.2 - k * 0.5), look: () => P(0, 1.45, 1.3) },
+        { d: 2.3, fov: 38, cap: '"판결을 선고하겠습니다."', tag: '재판장', pos: k => P(1.2 - k * 0.4, 2.0, -4.0 - k * 0.6), look: () => P(0, 2.7, -8.6), at: { 1.3: () => { this.bang = 0.35; sfx('hit'); CAM.shake = 0.25; } } },
+        { d: 3.0, fov: 46, title: guilty ? '유죄' : '무죄', sub: String(txt || '').slice(0, 60), flash: 0.9, roll: guilty ? 0.04 : 0, pos: k => P(5.5 - k, 3.0, -0.5 + k), look: () => P(0, 1.8, -3), at: { 0.05: () => { this.bang = 0.35; sfx(guilty ? 'error' : 'levelup'); } } },
+      ],
+    });
+    if (!CINE.on) { this.clear(); return false; }
+    return true;
+  },
+  tick(dt) {
+    if (!this.on) return;
+    for (const c of this.figs) c.update(dt, { state: 'normal', speed: 0 });
+    if (this.gavel) { this.bang = Math.max(0, (this.bang || 0) - dt); this.gavel.rotation.x = this.bang > 0 ? -Math.sin((0.35 - this.bang) / 0.35 * Math.PI) * 0.9 : 0; }
+    if (!CINE.on) this.clear();
+  },
+  // 관련된 사람(변론을 맡은 변호사 · 법원/피고인 근처 사람)에게도 같은 장면
+  share(guilty, txt) { try { NET.send({ t: 'crt2', g: guilty ? 1 : 0, s: String(txt || '').slice(0, 60), lw: COURT._lawyerId || '' }); } catch (e) { } },
+  onNet(m, f) {
+    const rp = G.players.get(f); if (!rp || !f) return; const now = G.t; if (now < (this._rx.get(f) || 0)) return; this._rx.set(f, now + 40);
+    const a = anchorOf(ME), ra = anchorOf(rp); const near = Math.hypot(ra.x - a.x, ra.z - a.z) < 45 || (COURT.site && Math.hypot(COURT.site.x - a.x, COURT.site.z - a.z) < 45);
+    const mine = m.lw === ME.id || (COURT._feeFrom && COURT._feeFrom.f === f);
+    if (!near && !mine) return;
+    const g = !!m.g, s = String(m.s || '').slice(0, 60); const nm = rp.name || '시민';
+    if (CINE.safe() && this.play(nm, rp.char && rp.char.outfit, g, s)) return;
+    toast(`법원 판결 — ${nm}: ${g ? '유죄' : '무죄'} (${s})`, 4500);
+  },
+};
+if (typeof CINE_EV !== 'undefined') {
+  const _ct0 = CINE_EV.court.bind(CINE_EV);
+  CINE_EV.court = function (guilty, txt) { COURT2.share(guilty, txt); if (!COURT2.play(ME.name, ME.outfit || (ME.char && ME.char.outfit), guilty, txt)) _ct0(guilty, txt); };
+}
+// 플레이어 변호사 id 기억 (판결 장면을 같이 보도록)
+if (typeof COURT !== 'undefined') { const _on0 = COURT.onNet.bind(COURT); COURT.onNet = function (m, f) { if (m && m.t === 'lawAns' && m.to === ME.id && m.ok) COURT._lawyerId = f; return _on0(m, f); }; const _dn0 = COURT.done.bind(COURT); COURT.done = function () { const r = _dn0(); setTimeout(() => { COURT._lawyerId = null; }, 500); return r; }; }
+
+// ---------- 병원: 치료실 침대에 누워 회복 ----------
+const WARD2 = {
+  cur: null,
+  hide() { return false; },
+  beds(I) { const hw = I.W / 2, hd = I.D / 2, nb = Math.max(3, Math.floor((I.D - 4) / 2.8)); const L = []; for (let i = 0; i < nb; i++) L.push({ x: I.O.x + hw - 1.4, z: I.O.z - hd + 2 + i * 2.8, y: I.O.y }); return L; },
+  isHosp(I) { return !!(I && I.b && (I.b.kind === 'hospital' || (I.b.fac && I.b.fac.type === 'hospital'))); },
+  start(fac, sec) {
+    const b = fac && fac.bld; if (!b || INTERIOR.cur) return false;
+    try { INTERIOR.enter(b, {}); } catch (e) { return false; }
+    const I = INTERIOR.cur; if (!I || I.b !== b) return false;
+    const L = this.beds(I); const taken = new Set(); for (const rp of G.players.values()) if ((rp.bi ?? -1) === b.id) L.forEach((q, i) => { if (Math.hypot((rp.tx ?? rp.x) - q.x, (rp.tz ?? rp.z) - q.z) < 0.8) taken.add(i); });
+    let i = Math.abs(hashStr(ME.id)) % L.length; for (let k = 0; k < L.length && taken.has(i); k++) i = (i + 1) % L.length;
+    this.cur = { I, bed: L[i], ph: 'lie', t: 0, sec: sec || 0 }; ME.x = L[i].x - 1.2; ME.z = L[i].z; ME.vx = ME.vz = 0; CAM.pitch = 0.42; CAM.yaw = -Math.PI / 2;
+    return true;
+  },
+  lie(c, x, y, z, k) { if (!c || !c.root) return; c.root.position.set(x, y + lerp(0.68, 0, 1 - k), z + 0.85 * k); c.root.rotation.set(-Math.PI / 2 * k, k < 1 ? Math.PI / 2 * (1 - k) : 0, 0); },
+  tick(dt) {
+    const W = this.cur; const I = INTERIOR.cur;
+    if (W) {
+      if (I !== W.I || ME.dead || ME.jail) { this.cur = null; return; }
+      const bd = W.bed; W.t += dt;
+      if (W.ph === 'lie') {
+        ME.x = bd.x - 1.2; ME.z = bd.z; ME.vx = ME.vz = 0; if (typeof INP !== 'undefined') { INP.mx = INP.mz = 0; }
+        const k = Math.min(1, W.t / 0.6); this.lie(ME.char, bd.x, bd.y, bd.z, k);
+        if (W.sec && W.t >= W.sec) { W.ph = 'up'; W.t = 0; }
+        else if (!W.sec && !ME.recov) { W.ph = 'up'; W.t = 0; }
+      } else { // 일어나기 (1초)
+        const k = 1 - Math.min(1, W.t / 1.0); ME.x = bd.x - 1.2; ME.z = bd.z; this.lie(ME.char, bd.x, bd.y, bd.z, k);
+        if (W.t >= 1.0) { this.cur = null; if (ME.char) { ME.char.root.rotation.x = 0; ME.char.root.rotation.z = 0; } toast('침대에서 일어났다 — 문으로 걸어 나가면 된다', 2600); }
+      }
+    }
+    // 같은 병원 안의 다른 환자도 누워 있게 보인다 (침대 자리에 있는 사람)
+    if (I && this.isHosp(I)) { const L = this.beds(I); for (const rp of G.players.values()) { if ((rp.bi ?? -1) !== I.b.id || !rp.char) continue; const x = rp.tx ?? rp.x, z = rp.tz ?? rp.z; for (const q of L) if (Math.abs(x - (q.x - 1.2)) < 0.35 && Math.abs(z - q.z) < 0.35) { this.lie(rp.char, q.x, q.y, q.z, 1); break; } } }
+  },
+};
+if (typeof ME !== 'undefined') {
+  const _rs0 = ME.respawn.bind(ME);
+  ME.respawn = function () {
+    _rs0(); try { let best = null, bd = 1e9; for (const f of FACILITIES) if (f.type === 'hospital' && f.bld) { const d = Math.hypot(f.x - ME.x, f.z - ME.z); if (d < bd) { bd = d; best = f; } } if (best) WARD2.start(best, 0); } catch (e) { console.warn('ward', e); }
+  };
+}
+// 원무과에서 치료를 받으면 잠깐 침대에 누웠다가 일어난다
+LIFE2.menu(/병원$/, items => items.map(it => (/치료|진료|수액/.test(it.t || '') && typeof it.fn === 'function') ? Object.assign({}, it, { fn: function () { const hp0 = ME.hp, m0 = ME.money + (CARD.bal || 0); const r = it.fn.apply(this, arguments); setTimeout(() => { try { if ((ME.hp > hp0 || ME.money + (CARD.bal || 0) < m0) && !WARD2.cur && !ME.recov) { const I = INTERIOR.cur; if (I && WARD2.isHosp(I)) { const L = WARD2.beds(I); const bd = L[Math.abs(hashStr(ME.id)) % L.length]; WARD2.cur = { I, bed: bd, ph: 'lie', t: 0, sec: 6 }; toast('치료실 침대에서 6초 쉬는 중…', 2500); } } } catch (e) { } }, 80); return r; } }) : it));
+
+// ---------- 군부대 전투기 초계 · 방공 ----------
+const ADF = {
+  on: false, t: 0, dur: 100, next: 0, jets: [], H: null, warn: null, _bT: 0,
+  zone(x, z) { return x > ARMY.x0 - 150 && x < ARMY.x1 + 150 && z > ARMY.z0 - 150 && z < ARMY.z1 + 150; },
+  exemptMe() { return JOBS.id === 'soldier' || (typeof ADMIN !== 'undefined' && ADMIN.on); },
+  // 하늘에서 부대 상공을 나는지 (지면 10m 위 또는 떠 있는 헬기·전투기)
+  flyingAt(x, y, z, heli) { const h = aglAt(x, y, z); return heli ? h > 4 : h > 10; },
+  meFlying() { if (ME.dead || ME.jail || INTERIOR.cur) return false; const v = ME.vehicle, o = v || ME; return this.zone(o.x, o.z) && this.flyingAt(o.x, o.y, o.z, v && v.kind === 'heli'); },
+  // 전투기 경로: 활주로 이륙 → 부대 위 선회 → 이탈
+  path(k, t, out) {
+    const jx = ARMY.x0 + 14, jz = ARMY.gz - 28 + k * 10, gy = groundHeight(jx, jz); const cx = (ARMY.x0 + ARMY.x1) / 2, cz = (ARMY.z0 + ARMY.z1) / 2, R = 300 + k * 40, alt = gy + 150 + k * 18;
+    const tk = (tt) => { const s = 3 * tt * tt; return { x: jx + s, y: gy + 0.2 + Math.max(0, tt - 5) ** 2 * 2.2, z: jz }; };
+    const ring = (tt) => { const a = Math.PI + (tt - 10) * (78 / R) + k * 0.6; return { x: cx + Math.cos(a) * R, y: alt + Math.sin(tt * 0.3 + k) * 6, z: cz + Math.sin(a) * R * 0.8 }; };
+    let p; const T = this.dur;
+    if (t < 9) p = tk(t);
+    else if (t < 16) { const a = tk(9), b = ring(16), e = (t - 9) / 7, ee = e * e * (3 - 2 * e); const v = { x: a.x + 54 * (t - 9), y: a.y + 12 * (t - 9), z: a.z }; p = { x: lerp(v.x, b.x, ee), y: lerp(v.y, b.y, ee), z: lerp(v.z, b.z, ee) }; }
+    else if (t < T - 8) p = ring(t);
+    else { const b = ring(T - 8), dd = t - (T - 8); p = { x: b.x + dd * 70, y: b.y + dd * 25, z: b.z - dd * 20 * (k ? -1 : 1) }; }
+    out.x = p.x; out.y = p.y; out.z = p.z; return out;
+  },
+  mesh() {
+    if (this.jets.length) return; for (let k = 0; k < 2; k++) { const dummy = {}; let m = null; try { m = buildJetMesh(VMODELS.jet, '#5d6875', dummy); } catch (e) { return; } m.traverse(o => { if (o.isMesh) o.castShadow = false; }); if (dummy.afterMat) dummy.afterMat.opacity = 0.85; m.visible = false; scene.add(m); this.jets.push({ m, p: { x: 0, y: 0, z: 0 }, q: { x: 0, y: 0, z: 0 } }); }
+  },
+  viewTick(dt) {
+    if (!this.on && !this.jets.some(j => j.m.visible)) return; this.mesh();
+    this.jets.forEach((J, k) => {
+      const show = this.on && this.t < this.dur; J.m.visible = show; if (!show) return;
+      this.path(k, this.t, J.p); this.path(k, this.t + 0.15, J.q); const dx = J.q.x - J.p.x, dy = J.q.y - J.p.y, dz = J.q.z - J.p.z, L = Math.hypot(dx, dz) || 1;
+      J.m.position.set(J.p.x, J.p.y, J.p.z); J.m.rotation.order = 'YXZ'; const yaw = Math.atan2(dx, dz); const turn = angDiff(J.yaw ?? yaw, yaw) / Math.max(dt, 0.001); J.yaw = yaw; J.roll = damp(J.roll || 0, clamp(-turn * 0.6, -0.9, 0.9), 3, dt);
+      J.m.rotation.set(-Math.atan2(dy, L), yaw, J.roll);
+    });
+    // 가까이 지나가면 굉음 + 흔들림
+    if (this.on) { const J = this.jets[0]; if (J && J.m.visible) { const d = Math.hypot(J.p.x - camera.position.x, J.p.y - camera.position.y, J.p.z - camera.position.z); if (d < 140 && G.t > (this._rT || 0)) { this._rT = G.t + 3; CAM.shake = Math.max(CAM.shake || 0, 0.25); sfx('explode', J.p.x, J.p.z, 0.25); } } }
+  },
+  // ---- 방장 ----
+  hostTick(dt) {
+    if (!G.isHost) return; if (!this.H) { this.H = { tr: new Map(), sT: 0, dT: 0 }; this.next = rnd(240, 480); }
+    const H = this.H;
+    if (!this.on) { this.next -= dt; if (this.next <= 0) this.hostStart(); return; }
+    if ((H.sT -= dt) <= 0) { H.sT = 5; this.send({ t: 'adf', a: 'st', on: 1, el: +this.t.toFixed(1), dur: this.dur }); }
+    if (this.t >= this.dur) { this.on = false; this.next = rnd(420, 900); H.tr.clear(); this.send({ t: 'adf', a: 'st', on: 0 }); return; }
+    if ((H.dT -= dt) > 0) return; H.dT = 0.5;
+    const L = [{ id: ME.id, me: true }]; for (const [id, rp] of G.players) L.push({ id, rp });
+    for (const q of L) {
+      let fly = false, pos = null;
+      if (q.me) { fly = !this.exemptMe() && this.meFlying(); const o = ME.vehicle || ME; pos = { x: o.x, y: o.y, z: o.z }; }
+      else { const rp = q.rp; if (rp.dead || rp.jail || (rp.bi ?? -1) >= 0 || rp.jb === 'soldier') fly = false; else { const v = rp.veh ? vehicles.get(rp.veh) : null; const o = v || { x: rp.tx ?? rp.x, y: rp.ty ?? rp.y, z: rp.tz ?? rp.z }; pos = { x: o.x, y: o.y, z: o.z }; fly = this.zone(o.x, o.z) && this.flyingAt(o.x, o.y, o.z, v && v.kind === 'heli'); } }
+      let T = H.tr.get(q.id);
+      if (!fly) { if (T && G.t - T.seen > 3) { H.tr.delete(q.id); this.to(q.id, { a: 'clr' }); } continue; }
+      if (!T) { T = { t0: G.t, seen: G.t, fT: 0 }; H.tr.set(q.id, T); this.to(q.id, { a: 'warn', s: 10 }); continue; }
+      T.seen = G.t;
+      if (G.t - T.t0 >= 10 && G.t >= T.fT) { T.fT = G.t + 1.3; const j = this.jets.length ? (Math.random() < 0.5 ? 0 : 1) : 0; this.send({ t: 'adf', a: 'fire', to: q.id, x: +pos.x.toFixed(1), y: +pos.y.toFixed(1), z: +pos.z.toFixed(1), j }); this.onFire({ to: q.id, x: pos.x, y: pos.y, z: pos.z, j }); }
+    }
+  },
+  hostStart() { this.on = true; this.t = 0; this.H.tr.clear(); this.H.sT = 0; this.send({ t: 'adf', a: 'st', on: 1, el: 0, dur: this.dur }); this.announceStart(); },
+  send(m) { try { NET.send(m); } catch (e) { } },
+  to(id, m) { m.t = 'adf'; m.to = id; if (id === ME.id) this.onMsg(m); else this.send(m); },
+  // ---- 모두 ----
+  onNet(m, f) { if (G.isHost) return; this.onMsg(m); },
+  onMsg(m) {
+    const a = m.a;
+    if (a === 'st') { const was = this.on; this.on = !!m.on; if (this.on) { this.dur = clamp(+m.dur || 100, 30, 200); const el = clamp(+m.el || 0, 0, this.dur); if (!was || Math.abs(el - this.t) > 2) this.t = el; if (!was) this.announceStart(); } else { this.warn = null; } }
+    else if (a === 'warn' && (!m.to || m.to === ME.id)) { this.warn = { end: G.t + clamp(+m.s || 10, 3, 15) }; announce('경고: 군 관제 공역 침범', '10초 안에 부대 상공을 벗어나라 — 적기로 식별되면 격추된다'); sfx('siren'); }
+    else if (a === 'clr' && (!m.to || m.to === ME.id)) { if (this.warn) toast('공역을 벗어났다 — 추적 해제', 2500); this.warn = null; }
+    else if (a === 'fire') this.onFire(m);
+  },
+  onFire(m) {
+    const x = +m.x, y = +m.y, z = +m.z; if (!Number.isFinite(x + y + z)) return; const J = this.jets[m.j | 0]; const from = J && J.m.visible ? { x: J.p.x, y: J.p.y, z: J.p.z } : { x: (ARMY.x0 + ARMY.x1) / 2, y: groundHeight(ARMY.x0 + 20, ARMY.gz) + 2, z: ARMY.gz };
+    try { showShot(from, { x: x + rnd(-1.5, 1.5), y: y + 1, z: z + rnd(-1.5, 1.5) }, 'smg', null); } catch (e) { }
+    if (m.to !== ME.id) return;
+    if (!this.on || this.exemptMe() || !this.meFlying()) return; // 내 쪽에서도 다시 확인 (공역 밖이면 맞지 않는다)
+    this.warn = this.warn || { end: G.t }; const v = ME.vehicle; if (v && v.damage) v.damage(v.M.jet ? 70 : 45, 'army'); ME.takeDamage(v ? 6 : 16, 'army', 'rifle');
+    if (G.t > (this._hitT || 0)) { this._hitT = G.t + 3; toast('대공 사격을 받고 있다! 당장 부대 상공을 벗어나라', 2500); } CAM.shake = Math.max(CAM.shake || 0, 0.3);
+  },
+  announceStart() { const a = anchorOf(ME); const d = Math.hypot(a.x - (ARMY.x0 + ARMY.x1) / 2, a.z - (ARMY.z0 + ARMY.z1) / 2); if (d < 900) { toast('군부대에서 전투기 편대가 출격했다 — 초계 중 부대 상공 비행 금지', 4500); if (d < 400) sfx('siren', ARMY.x0 + 30, ARMY.gz); } },
+  hud() {
+    let el = document.getElementById('adfBan'); if (!el) { el = document.createElement('div'); el.id = 'adfBan'; document.body.appendChild(el); }
+    let t = ''; const meIn = this.on && !this.exemptMe() && this.meFlying();
+    if (this.warn && meIn) { const left = Math.ceil(this.warn.end - G.t); t = left > 0 ? `<b>경고</b> 군 관제 공역 침범 · ${left}초 안에 벗어나라` : '<b>격추 사격 중</b> · 부대 상공을 벗어나라'; }
+    else if (this.on && Math.hypot((ME.vehicle || ME).x - (ARMY.x0 + ARMY.x1) / 2, (ME.vehicle || ME).z - (ARMY.z0 + ARMY.z1) / 2) < 700 && (ME.vehicle && ME.vehicle.kind === 'heli' || aglAt(ME.x, ME.y, ME.z) > 6)) t = `<b>전투기 초계 중</b> · 부대 상공 비행 금지 · ${Math.max(0, Math.ceil(this.dur - this.t))}초`;
+    if (!t) { if (el.classList.contains('on')) el.classList.remove('on'); return; }
+    if (el._t !== t) { el._t = t; el.innerHTML = `<i></i>${t}`; } if (!el.classList.contains('on')) el.classList.add('on');
+  },
+  tick(dt) { if (this.on) this.t += dt; this.hostTick(dt); this.viewTick(dt); if ((this._bT -= dt) <= 0) { this._bT = 0.25; this.hud(); } if (!this.on) this.warn = null; },
+};
+
+LIFE2.reg({ key: 'civic2', tick(dt) { for (const [n, M] of [['court', COURT2], ['ward', WARD2], ['adf', ADF]]) { try { M.tick(dt); } catch (e) { if (!M._e) { M._e = 1; console.warn(n, e); } } } } });
+HOST_ONLY.add('adf'); NO_RELAY.add('adf');
+{
+  const st = document.createElement('style'); st.textContent = `
+#adfBan{display:none;align-items:center;gap:8px;padding:6px 14px;border-radius:12px;background:linear-gradient(180deg,rgba(70,10,14,.9),rgba(40,6,10,.88));border:1px solid rgba(255,90,90,.5);color:#ffe2e2;font:700 13px 'Noto Sans KR',sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);pointer-events:none;white-space:nowrap;max-width:min(560px,92vw);overflow:hidden;text-overflow:ellipsis}
+#adfBan.on{display:flex}#adfBan i{flex:0 0 9px;height:9px;border-radius:50%;background:#ff3a3a;box-shadow:0 0 10px #ff3a3a;animation:evPulse .8s infinite}#adfBan b{color:#fff;font-weight:900}
+#topStack>#adfBan,#midTop>#adfBan{order:2}
+body.touch #adfBan{font-size:11.5px;padding:5px 10px}`;
+  document.head.appendChild(st);
+  if (typeof LAYOUT !== 'undefined' && !LAYOUT.ids.includes('adfBan')) LAYOUT.ids.splice(2, 0, 'adfBan');
+}
 
 </script>
 
