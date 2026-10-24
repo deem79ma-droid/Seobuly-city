@@ -46,7 +46,7 @@ function initEnv() {
   for (let i = 0; i < q.lamps; i++) { const l = new THREE.PointLight(0xffc880, 0, 22, 1.6); scene.add(l); ENV.lampLights.push(l); }
   ENV.carLight = new THREE.SpotLight(0xfff2dd, 0, 60, 0.55, 0.5, 1.2); scene.add(ENV.carLight, ENV.carLight.target);
   ENV.clubLights = [];
-  for (let i = 0; i < 3; i++) { const l = new THREE.SpotLight(0xff00ff, 0, 60, 0.35, 0.4, 1); l.position.set(CLUB.x + (i - 1) * 14, LAND + 12, CLUB.z - CLUB.d / 2 + 2); scene.add(l, l.target); ENV.clubLights.push(l); }
+  for (let i = (!IS_TOUCH && G.quality >= 2) ? 0 : 1, i1 = (!IS_TOUCH && G.quality >= 2) ? 3 : 2; i < i1; i++) { const l = new THREE.SpotLight(0xff00ff, 0, 60, 0.35, 0.4, 1); l.position.set(CLUB.x + (i - 1) * 14, LAND + 12, CLUB.z - CLUB.d / 2 + 2); scene.add(l, l.target); ENV.clubLights.push(l); }
 }
 const _skyCol = new THREE.Color(), _c2 = new THREE.Color();
 function updateEnv(dt, focus) {
@@ -92,7 +92,10 @@ function updateEnv(dt, focus) {
   if (G.isHost) { G.weatherT -= dt; if (G.weatherT <= 0) { G.weatherT = rnd(240, 600); G.weather = Math.random() < 0.25 ? 'rain' : Math.random() < 0.3 ? 'cloudy' : 'clear'; } }
   G.rainAmt = damp(G.rainAmt, G.weather === 'rain' ? 1 : G.weather === 'cloudy' ? 0.35 : 0, 0.3, dt);
   // env map
-  if (G.t - ENV.envT > 6) { ENV.envT = G.t; if (ENV.envRT) ENV.envRT.dispose(); ENV.envSky.material.uniforms.rayleigh.value = sky.rayleigh.value; ENV.envSky.material.uniforms.turbidity.value = sky.turbidity.value; ENV.envRT = ENV.pmrem.fromScene(ENV.envScene, 0.04); scene.environment = ENV.envRT.texture; scene.environmentIntensity = lerp(0.06, 0.45, day); }
+  // 반사용 하늘 지도(PMREM)는 무겁다(렌더 수십 번 + 큰 텍스처 새로 만들기): 해가 충분히 움직였거나 비가 바뀌었을 때만 다시 굽는다
+  const _envDue = G.t - ENV.envT > 6 && (!ENV._envSun || ENV._envSun.angleTo(ENV.sunDir) > (IS_TOUCH ? 0.1 : 0.07) || Math.abs((ENV._envRain || 0) - rain) > 0.08 || G.t - ENV.envT > 90);
+  if (ENV.envRT) scene.environmentIntensity = lerp(0.06, 0.45, day);
+  if (_envDue) { ENV.envT = G.t; (ENV._envSun || (ENV._envSun = new THREE.Vector3())).copy(ENV.sunDir); ENV._envRain = rain; if (ENV.envRT) ENV.envRT.dispose(); ENV.envSky.material.uniforms.rayleigh.value = sky.rayleigh.value; ENV.envSky.material.uniforms.turbidity.value = sky.turbidity.value; ENV.envRT = ENV.pmrem.fromScene(ENV.envScene, 0.04); scene.environment = ENV.envRT.texture; scene.environmentIntensity = lerp(0.06, 0.45, day); }
   // lamp lights near camera
   if (ENV.lampLights.length && Math.floor(G.t * 2) !== ENV.lampTick) {
     ENV.lampTick = Math.floor(G.t * 2);

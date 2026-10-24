@@ -1519,7 +1519,7 @@ function genRegionLandmarks() {
   for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; TREES.push({ type: 'palm', x: LAKE_O.x + Math.cos(a) * (LAKE_O.r + 18 + wr(0, 12)), z: LAKE_O.z + Math.sin(a) * (LAKE_O.r + 18 + wr(0, 12)), s: wr(1, 1.4) }); }
 }
 // ================= TERRAIN MESH =================
-let terrainMesh, waterMesh, waterNormal;
+let terrainMesh, waterMesh, waterNormal; const TERRAIN_CHUNKS = [];
 function buildTerrainMesh() {
   const step = 2; const W = Math.floor((HM.W - 1) / step) + 1, H = Math.floor((HM.H - 1) / step) + 1;
   const pos = new Float32Array(W * H * 3), col = new Float32Array(W * H * 3), uv = new Float32Array(W * H * 2);
@@ -1573,7 +1573,19 @@ function buildTerrainMesh() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
   const det = canvasTex(256, 256, (x, w, h) => { const id = x.createImageData(w, h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const v = 200 + (fbm(i * 0.06, j * 0.06, 3) * 40 + Math.random() * 30); const o = (j * w + i) * 4; id.data[o] = id.data[o + 1] = id.data[o + 2] = clamp(v, 0, 255); id.data[o + 3] = 255; } x.putImageData(id, 0, 0); }, { srgb: false });
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: det, roughness: 0.96, metalness: 0 });
-  terrainMesh = new THREE.Mesh(g, mat); terrainMesh.receiveShadow = true; terrainMesh.matrixAutoUpdate = false; scene.add(terrainMesh);
+  // 지형을 조각(64칸 × 64칸)으로 나눠 화면 밖·안개 너머 조각은 그리지 않는다 (위치·색 버퍼는 공유 → GPU 메모리 그대로)
+  terrainMesh = new THREE.Group(); terrainMesh.matrixAutoUpdate = false; TERRAIN_CHUNKS.length = 0; const CH = 64;
+  for (let cj = 0; cj < H - 1; cj += CH) for (let ci = 0; ci < W - 1; ci += CH) {
+    const i1 = Math.min(W - 1, ci + CH), j1 = Math.min(H - 1, cj + CH); const ix = new Uint32Array((i1 - ci) * (j1 - cj) * 6); let q = 0;
+    let y0 = 1e9, y1 = -1e9; for (let j = cj; j <= j1; j++) for (let i = ci; i <= i1; i++) { const y = pos[(j * W + i) * 3 + 1]; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    for (let j = cj; j < j1; j++) for (let i = ci; i < i1; i++) { const a = j * W + i, b = a + 1, c2 = a + W, d = c2 + 1; ix[q++] = a; ix[q++] = c2; ix[q++] = b; ix[q++] = b; ix[q++] = c2; ix[q++] = d; }
+    const cg = new THREE.BufferGeometry(); for (const k of ['position', 'color', 'uv']) cg.setAttribute(k, g.attributes[k]); cg.setIndex(new THREE.BufferAttribute(ix, 1));
+    const ax = pos[(cj * W + ci) * 3], az = pos[(cj * W + ci) * 3 + 2], bx = pos[(j1 * W + i1) * 3], bz = pos[(j1 * W + i1) * 3 + 2];
+    cg.boundingBox = new THREE.Box3(new THREE.Vector3(ax, y0, az), new THREE.Vector3(bx, y1, bz)); cg.boundingSphere = cg.boundingBox.getBoundingSphere(new THREE.Sphere());
+    const m = new THREE.Mesh(cg, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; terrainMesh.add(m); TERRAIN_CHUNKS.push(m);
+  }
+  if (!g.attributes.normal) g.computeVertexNormals(); for (const m of TERRAIN_CHUNKS) if (!m.geometry.attributes.normal) m.geometry.setAttribute('normal', g.attributes.normal);
+  scene.add(terrainMesh);
 }
 let _blockGrid = null;
 function insideAnyBlock(x, z) {
