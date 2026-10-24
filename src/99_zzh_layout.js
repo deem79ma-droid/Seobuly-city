@@ -49,9 +49,13 @@ body.touch.w4lefty #tRun{right:auto!important;left:276px!important}
  body.touch #midTop>#w4cap div:nth-last-child(n+2){display:none}
  body.touch #midTop>#w4card{font-size:11px;line-height:1.4;padding:6px 10px}
  body.touch #joy::after{bottom:14px;width:96px;height:96px}
+ /* 상호작용 안내: 달리기·조준 버튼과 겹치지 않게 아래 가운데(무기 표시 위)로, 길면 두 줄 */
+ body.touch #touch #prompt{top:auto!important;bottom:calc(54px + env(safe-area-inset-bottom))!important;max-width:max(200px,calc(100vw - 520px));white-space:normal;line-height:1.25;font-size:13px}
  body.touch #midTop>#w4card button{margin-top:3px;min-height:38px;padding:4px 18px}
  /* 안내 카드가 떠 있는 동안은 알림·자막을 접고 카드가 잘리지 않게 */
- body.touch #midTop:has(>#w4card.on){max-height:calc(100vh - 150px)}
+ body.touch #midTop:has(>#w4card.on){max-height:calc(100vh - 215px)}
+ body.touch #midTop>#w4card.on{max-height:calc(100vh - 225px);overflow:auto}
+ body.touch #midTop:has(>#w4card.on)>#questHud,body.touch #midTop:has(>#w4card.on)>#jobHud,body.touch #midTop:has(>#w4card.on)>#w4eta,body.touch #midTop:has(>#w4card.on)>#w2line{display:none!important}
  body.touch #midTop:has(>#w4card.on)>#toasts,body.touch #midTop:has(>#w4card.on)>#w4cap{display:none!important}
 }
 /* 폰 세로: 왼쪽 열(위치·지도·게이지) 옆 오른쪽 열에 안내를 쌓는다. 운전 버튼(내리기·경적) 아래부터 */

@@ -452,7 +452,7 @@ const UI = {
     const mk = (id, txt, css, cls = '', label = '') => { const b = document.createElement('div'); b.className = 'tb ' + cls; b.id = id; b.innerHTML = txt + (label ? `<small>${label}</small>` : ''); b.style.cssText = css; T.appendChild(b); return b; };
     const B = {
       fire: mk('tFire', '●', 'right:18px;bottom:92px', 'big'), jump: mk('tJump', '↑', 'right:112px;bottom:18px', '', '점프'), aim: mk('tAim', '◎', 'right:114px;bottom:112px', '', '조준'),
-      use: mk('tUse', 'E', 'right:198px;bottom:32px', '', '상호작용'), car: mk('tCar', '차', 'right:200px;bottom:124px', '', '탑승'), run: mk('tRun', 'RUN', 'left:22px;bottom:196px', 'sm', '달리기'),
+      use: mk('tUse', 'E', 'right:198px;bottom:32px', '', '상호작용'), car: mk('tCar', '차', 'right:200px;bottom:124px', '', '탑승'), run: mk('tRun', '»', 'left:22px;bottom:196px', 'sm', '달리기'),
       rel: mk('tRel', 'R', 'right:28px;bottom:192px', 'sm', '재장전'),
       phone: mk('tPhone', '폰', 'left:min(36vw,230px);top:10px', ''), more: mk('tMore', '⋯', 'left:calc(min(36vw,230px) + 68px);top:10px', 'sm'),
     };
@@ -500,7 +500,7 @@ const UI = {
   },
   updateTouch() {
     if (!this.touchBtns) return; const B = this.touchBtns; const inV = !!ME.vehicle;
-    const heli = inV && ME.vehicle.kind === 'heli'; B.jump.innerHTML = heli ? '▲<small>상승</small>' : inV ? '■<small>브레이크</small>' : '↑<small>점프</small>'; B.run.innerHTML = heli ? '▼<small>하강</small>' : inV && ME.vehicle.kind === 'car' ? 'DRIFT<small>드리프트</small>' : 'RUN<small>달리기</small>'; const pass = inV && ME.seat !== 'd'; /* 동승자는 차 안에서도 던질 수 있다 */ B.use.innerHTML = inV ? 'H<small>경적</small>' : 'E<small>상호작용</small>'; B.car.innerHTML = inV ? (ME.vehicle.taxiCab ? 'OUT<small>세워주세요</small>' : 'OUT<small>하차</small>') : 'IN<small>탑승</small>';
+    const heli = inV && ME.vehicle.kind === 'heli'; B.jump.innerHTML = heli ? '▲<small>상승</small>' : inV ? '■<small>브레이크</small>' : '↑<small>점프</small>'; B.run.innerHTML = heli ? '▼<small>하강</small>' : inV && ME.vehicle.kind === 'car' ? '≈<small>드리프트</small>' : '»<small>달리기</small>'; const pass = inV && ME.seat !== 'd'; /* 동승자는 차 안에서도 던질 수 있다 */ B.use.innerHTML = inV ? 'H<small>경적</small>' : 'E<small>상호작용</small>'; B.car.innerHTML = inV ? (ME.vehicle.taxiCab ? '↙<small>세워주세요</small>' : '↙<small>하차</small>') : '↗<small>탑승</small>';
     { const pilotH = heli && ME.seat === 'd' && !(ME.vehicle.M && ME.vehicle.M.jet); const W = WEAPONS[ME.weapon]; if (B.rel) B.rel.style.display = pilotH || !W || W.melee || ME.weapon === 'fist' || ME.vehicle ? 'none' : ''; /* 차: 가까이 있을 때만 */ if (B.car) B.car.style.display = inV || nearestVehicle(3.4) ? '' : 'none'; }
     if (B.hUp) { B.hUp.style.display = heli && ME.seat === 'd' && !(ME.vehicle.M && ME.vehicle.M.jet) ? '' : 'none'; B.hDn.style.display = B.hUp.style.display; }
     B.aim.classList.toggle('on', INP.aim); B.run.classList.toggle('on', INP.touchRun || !!INP.heliDown);
