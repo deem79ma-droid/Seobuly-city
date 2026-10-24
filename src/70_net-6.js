@@ -533,6 +533,7 @@ const NET = {
       case 'raceF': FUN.onRaceF(m, f); break;
       case 'fishC': FUN.onFishC(m, f); break;
       case 'fc': CITY.onFc(m, f); break;
+      case 'ev2': case 'ev2q': EVT.onNet(m, f); break; // 돌발 사건 (상태·보상은 방장만 · 요청은 방장에게만)
       case 'parcel': if (m.to === ME.id) CITY.onParcel(m, f); break;
       case 'vcol': MOVE.onVcol(m, f); break;
       case 'locShare': if (m.to === ME.id) LOC.recv(m, f); break; // 위치 공유 // 💬 휴대폰 문자

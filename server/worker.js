@@ -16,6 +16,7 @@
 //   · 비밀번호 확인·토큰 비교는 시간차가 없는 비교 · 8번 틀리면 10분 잠금
 //   · 계정 저장: 돈이 비정상적으로 빨리 늘면 잘라낸다 (콘솔 조작 방지 · 시간당 한도)
 const MAX_PLAYERS = 40; // 부하 시험(로컬 workerd): 40명 한곳에 몰려도 지연 p95 약 20ms · 50명부터 방장 중계량·몰림 시 지연이 급히 늘어남
+const EV_CAP = { meteor: 15600, vanHelp: 3900, vanBag: 10400, thief: 7800, parcel: 4550, bounty: 15000, tag: 2000 }; // 돌발 사건 보상 상한 (클라이언트 99_zzl_events.js와 같게)
 const PUB_RE = /^PUB\d{2}$/; // 로비에 보이는 공개방 (클라이언트 PUBLIC_ROOMS = PUB01~PUB20)
 const ORIGINS = ['https://seobuly-city.pages.dev']; // 게임 사이트 (Cloudflare Pages). 주소가 다르면 배포 때 EXTRA_ORIGINS로 자동 추가된다
 const PREVIEW_RE = /^https:\/\/[0-9a-f]{8}\.seobuly-city\.pages\.dev$/; // Pages 배포별 미리보기 주소
@@ -377,6 +378,16 @@ export class GameRoom {
       const v = this.tr.get(m.g + '|' + m.gn); if (!v || v.c !== c) return false; if (v.to && v.to !== m.to) return false; v.to = m.to; return true; }
     return true;
   }
+  // 돌발 사건 보상(ev2 aw) 서버 검사: 방장만 보낼 수 있고, 종류별 상한 · 받는 사람마다 10분 8번 · 30분 합계 ₩60,000까지
+  evOk(isHost, m) {
+    if (!isHost) return false; if (m.a !== 'aw') return true;
+    const a = m.amt; if (typeof m.to !== 'string' || !Number.isInteger(a) || a < 0) return false; if (a === 0) return typeof m.k === 'string' && m.k.length <= 10;
+    const cap = EV_CAP[m.k]; if (!cap || a > cap) return false;
+    const now = Date.now(); if (!this.evb) this.evb = new Map(); let L = this.evb.get(m.to); if (!L) { if (this.evb.size > 400) this.evb.clear(); L = []; this.evb.set(m.to, L); }
+    while (L.length && now - L[0].t > 1800000) L.shift();
+    if (L.filter(x => now - x.t < 600000).length >= 8 || L.reduce((s, x) => s + x.a, 0) + a > 60000) return false;
+    L.push({ t: now, a }); return true;
+  }
   async webSocketMessage(ws, msg) {
     let a = null; try { a = ws.deserializeAttachment(); } catch (e) { } if (!a || !a.id) return; const from = a.id; const isHost = from === this.host;
     if (typeof msg !== 'string' || msg.length > (isHost ? 400000 : 64000)) return;
@@ -391,7 +402,8 @@ export class GameRoom {
     if (!d.m || typeof d.m !== 'object' || Array.isArray(d.m)) return; // 메시지 모양 검사
     if (!isHost && d.to !== 'host') return; // 게스트는 방장에게만 보낸다 (방장이 확인하고 중계)
     if ((d.m.t === 'xfer' || d.m.t === 'giveItem' || d.m.t === 'parcel') && !this.giftOk(from, isHost, d.m)) return; // 송금·선물: 서버에서도 한도 검사
-    if ((d.m.t === 'trPut' || d.m.t === 'trGo') && !this.tradeOk(from, isHost, d.m)) return; // 거래: 보관 표 검사
+    if ((d.m.t === 'trPut' || d.m.t === 'trGo') && !this.tradeOk(from, isHost, d.m)) return;
+    if (d.m.t === 'ev2' && !this.evOk(isHost, d.m)) return; // 돌발 사건: 방장만 · 보상 상한·받는 사람별 한도 // 거래: 보관 표 검사
     const peers = this.peers(); const out = JSON.stringify({ from, m: d.m });
     // 위치(p) 메시지: 보낸 사람 위치를 기억하고, 멀리 있는 사람에게는 덜 자주 보낸다 (120m+ 절반 · 300m+ 5번에 1번)
     // → 인원이 많아도 각자 받는 양이 '가까운 사람 수'에 비례해서 늘어난다 (차를 운전 중인 위치는 줄이지 않는다)
