@@ -8,7 +8,7 @@
 // 6) 돌발 사건·전투기 재질을 미리 컴파일해서 처음 나타날 때 멈칫하지 않게 한다
 const CROWD2 = {
   im: null, cap: 0, _selT: 0, _mkT: 0, n: 0,
-  FULL: [26, 38, 52, 66], MAXF: [8, 12, 20, 28],
+  FULL: [45, 65, 85, 100], MAXF: [12, 20, 30, 40], // 화면에 또렷이 보이는 거리 안은 진짜 캐릭터
   build() {
     const N = PEDS.length + 4; this.cap = N;
     const mk = (geo, n) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0 }), n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.receiveShadow = true; m.setColorAt(0, new THREE.Color()); scene.add(m); return m; };
@@ -83,7 +83,7 @@ if (typeof renderPeds === 'function') {
 
 // ---------- 먼 차: 한 덩어리 모형 ----------
 const VLOD = {
-  D: [36, 50, 70, 90], geo: new Map(), px: new Map(), hid: [], shown: [], mat: null,
+  D: [90, 130, 170, 220], geo: new Map(), px: new Map(), hid: [], shown: [], mat: null,
   key(v) { return v.model + '|' + v.color; },
   ok(v) { return (v.isTraffic || v.isParked) && !v.owner && (v.kind === 'car' || v.kind === 'bike') && !v.dead && !(v.burnT > 0) && !v.siren && v !== ME.vehicle && !v.driver; },
   merge(v) {
@@ -131,7 +131,7 @@ const VLOD = {
 
 // ---------- 나무: 먼 숲은 단순한 모양 · 아주 먼 숲은 안 그림 (300m 조각 단위) ----------
 const TREEL = {
-  L: null, low: {}, LOD: [170, 230, 300, 380], FAR: [650, 850, 1100, 1400],
+  L: null, low: {}, LOD: [260, 360, 480, 600], FAR: [800, 1100, 1500, 1900],
   init() {
     if (this.L || typeof treeMeshes === 'undefined' || !treeMeshes.length) return; this.L = [];
     const typeOf = new Map(); for (const k in TREE_GEO) { const T = TREE_GEO[k]; if (T.leaf) typeOf.set(T.leaf, ['leaf', k]); if (T.trunk) typeOf.set(T.trunk, ['trunk', k]); }
@@ -162,7 +162,7 @@ function TREELOD(cam) { TREEL.tick(cam); }
 const THIN = {
   L: [], _t: -1e9, hid: [],
   scan() { const L = []; for (const c of scene.children) { if (!c.isMesh || c.isInstancedMesh || c.children.length) continue; const pr = c.geometry && c.geometry.parameters; if (c.geometry && c.geometry.type === 'CylinderGeometry' && pr && Math.max(pr.radiusTop, pr.radiusBottom) * Math.max(c.scale.x, c.scale.z) < 0.15) L.push(c); } this.L = L; },
-  before(cam) { const t = performance.now(); if (t - this._t > 5000) { this._t = t; this.scan(); } const D = [140, 200, 260, 320][G.quality | 0] || 260, D2 = D * D, x = cam.position.x, z = cam.position.z; for (const c of this.L) { if (!c.visible) continue; const dx = c.position.x - x, dz = c.position.z - z; if (dx * dx + dz * dz > D2) { c.visible = false; this.hid.push(c); } } },
+  before(cam) { const t = performance.now(); if (t - this._t > 5000) { this._t = t; this.scan(); } const D = [220, 320, 420, 520][G.quality | 0] || 420, D2 = D * D, x = cam.position.x, z = cam.position.z; for (const c of this.L) { if (!c.visible) continue; const dx = c.position.x - x, dz = c.position.z - z; if (dx * dx + dz * dz > D2) { c.visible = false; this.hid.push(c); } } },
   after() { for (const c of this.hid) c.visible = true; this.hid.length = 0; },
 };
 const PERF2 = {
@@ -208,16 +208,18 @@ const AUTOQ = {
     if (A.prev && now - A.prev.t < 9000 && now - A.prev.t > 3500) { // 바로 전 단계가 효과가 없으면(화면 주사율 고정 등) 더 낮추지 않는다
       if (fps < A.prev.fps * 1.08) { if (++A.flat >= 2) { A.lock = true; return; } } else A.flat = 0; A.prev = null;
     }
-    if (fps < 45) A.bad++; else A.bad = Math.max(0, A.bad - 1);
-    if (A.bad >= 2 && now > A.cool) { A.bad = 0; A.cool = now + 6000; A.prev = { t: now, fps }; A.step(); }
+    // 아주 보수적으로: 30fps 아래가 10초 넘게(5번 연속) 이어질 때만 한 칸씩
+    if (fps < 30) A.bad++; else A.bad = 0;
+    if (A.bad >= 5 && now > A.cool) { A.bad = 0; A.cool = now + 20000; A.prev = { t: now, fps }; A.step(); }
   },
   step() {
-    const names = ['낮음', '보통', '높음', '최고'];
-    if (PR_SCALE > 0.76 && effPR() > 1.0) { PR_SCALE = Math.round((PR_SCALE - 0.125) * 1000) / 1000; try { localStorage.setItem('sbc3d_prs', PR_SCALE); } catch (e) { } try { applyQualityLive(); } catch (e) { } toast('화면이 버벅여서 해상도를 조금 낮췄다 (설정 > 접근성에서 끄기)', 3500); return; }
-    if (G.quality <= 0) { this.lock = true; return; }
-    G.quality--; PR_SCALE = 1; try { localStorage.setItem('sbc3d_q', G.quality); localStorage.setItem('sbc3d_prs', 1); } catch (e) { }
+    // 1) 해상도는 최대 15%까지만 (0.925 → 0.85), 조용히
+    if (PR_SCALE > 0.86) { PR_SCALE = Math.max(0.85, Math.round((PR_SCALE - 0.075) * 1000) / 1000); try { localStorage.setItem('sbc3d_prs', PR_SCALE); } catch (e) { } try { applyQualityLive(); } catch (e) { } return; }
+    // 2) 그래픽 단계는 최고 → 높음 한 번만 (높음 아래로는 절대 자동으로 내리지 않음), 알림 띄움
+    if (G.quality < 3) { this.lock = true; return; }
+    G.quality = 2; this.lock = true; try { localStorage.setItem('sbc3d_q', G.quality); } catch (e) { }
     try { applyQualityLive(); } catch (e) { } this.shadow();
-    toast(`화면이 버벅여서 그래픽을 ${names[G.quality]}으로 낮췄다 (설정 > 접근성에서 끄기)`, 4500);
+    toast('화면이 많이 버벅여서 그래픽을 최고 → 높음으로 바꿨다 (설정 > 그래픽 품질에서 되돌리기)', 5000);
   },
   shadow() { // 그림자 지도 크기도 단계에 맞춘다
     try { const q = Q(), s = ENV.sun; if (!s || !q.shadow || !s.castShadow) return; if (s.shadow.mapSize.x !== q.shadow) { s.shadow.mapSize.set(q.shadow, q.shadow); if (s.shadow.map) { s.shadow.map.dispose(); s.shadow.map = null; } const R = q.shadow >= 4096 ? 120 : q.shadow >= 2048 ? 95 : 70; ENV.shadowR = R; Object.assign(s.shadow.camera, { left: -R, right: R, top: R, bottom: -R }); s.shadow.camera.updateProjectionMatrix(); } } catch (e) { }

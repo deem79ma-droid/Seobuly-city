@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="google-site-verification" content="6bog7EXcQvXpF35GhbPdJgBkD5aAElbaMYkgYsVpZt4" />
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-F8D/ERyRlpLKRXKS4bu0CWj1oDIpPKqU33jnlMLg7MQ=' 'sha256-xcjYCZyOgJ2vcKX+0cAHFybB/D82sxx0jqinFfK1pGw=' 'sha256-NOjokGtHrKtcTHW4GblfDDbW08WJ05S+HG76cu8MsTc=' 'sha256-ZLVYSw7JX7EkUsQpiKkDygIuc/X29cACgxq9iMue+Bk=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'self'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-F8D/ERyRlpLKRXKS4bu0CWj1oDIpPKqU33jnlMLg7MQ=' 'sha256-xcjYCZyOgJ2vcKX+0cAHFybB/D82sxx0jqinFfK1pGw=' 'sha256-NOjokGtHrKtcTHW4GblfDDbW08WJ05S+HG76cu8MsTc=' 'sha256-qRxke3BTQfEGAHgueODORe7szWAo2fbnB+Gd8kYzljY=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#07080c">
@@ -412,11 +412,14 @@ const QUALITY = [
   { pr: 2.0, shadow: 4096, bloom: true, grass: 30000, trees: 1, view: 2400, npcView: 180, lamps: 8, aa: true },
 ];
 const Q = () => QUALITY[G.quality];
-// 폰: 같은 단계라도 GPU 부담이 큰 것(블룸·가로등 조명 수·큰 그림자 지도)은 줄인다 — 모양은 그대로, 픽셀 비율은 최대 1.5
-if (IS_TOUCH) { QUALITY[1].lamps = 2; QUALITY[2].bloom = false; QUALITY[2].lamps = 3; QUALITY[2].grass = 12000; QUALITY[3].shadow = 2048; QUALITY[3].lamps = 4; }
-let PR_SCALE = 1; try { const v = +localStorage.getItem('sbc3d_prs'); if (v >= 0.6 && v <= 1) PR_SCALE = v; } catch (e) { }
-// 실제로 쓰는 픽셀 비율: 품질 단계 상한 · 폰은 1.5 상한 · 자동 조절 배율
-function effPR() { const q = Q(); let m = Math.min(devicePixelRatio || 1, q.pr); if (IS_TOUCH) m = Math.min(m, 1.5); return Math.max(0.6, m * PR_SCALE); }
+// 폰: 보이는 화면은 선명하게 — 높음 이상은 기기 본래 해상도(최대 2배)까지. 블룸·조명·그림자는 PC와 같은 단계 그대로
+if (IS_TOUCH) { QUALITY[2].pr = 2; }
+let PR_SCALE = 1; try {
+  // 예전(#15) 자동 조절이 낮춰 둔 해상도·그래픽 단계는 한 번 되돌린다 (그때는 해상도 → 단계 순서로 낮추며 sbc3d_prs를 남겼다)
+  if (!localStorage.getItem('sbc3d_sharp1')) { const o = localStorage.getItem('sbc3d_prs'); if (o === '1') localStorage.removeItem('sbc3d_q'); localStorage.removeItem('sbc3d_prs'); localStorage.setItem('sbc3d_sharp1', '1'); }
+  const v = +localStorage.getItem('sbc3d_prs'); if (v >= 0.85 && v <= 1) PR_SCALE = v; } catch (e) { }
+// 실제로 쓰는 픽셀 비율: 품질 단계 상한 · 폰은 2배 상한 · 자동 조절은 최대 15%까지만 낮춤
+function effPR() { const q = Q(); let m = Math.min(devicePixelRatio || 1, q.pr); if (IS_TOUCH) m = Math.min(m, 2); return Math.max(0.6, m * Math.max(0.85, PR_SCALE)); }
 
 // ================= AUDIO (synth) =================
 const AU = {
@@ -2370,7 +2373,7 @@ function initEnv() {
   for (let i = 0; i < q.lamps; i++) { const l = new THREE.PointLight(0xffc880, 0, 22, 1.6); scene.add(l); ENV.lampLights.push(l); }
   ENV.carLight = new THREE.SpotLight(0xfff2dd, 0, 60, 0.55, 0.5, 1.2); scene.add(ENV.carLight, ENV.carLight.target);
   ENV.clubLights = [];
-  for (let i = (!IS_TOUCH && G.quality >= 2) ? 0 : 1, i1 = (!IS_TOUCH && G.quality >= 2) ? 3 : 2; i < i1; i++) { const l = new THREE.SpotLight(0xff00ff, 0, 60, 0.35, 0.4, 1); l.position.set(CLUB.x + (i - 1) * 14, LAND + 12, CLUB.z - CLUB.d / 2 + 2); scene.add(l, l.target); ENV.clubLights.push(l); }
+  for (let i = G.quality >= 2 ? 0 : 1, i1 = G.quality >= 2 ? 3 : 2; i < i1; i++) { const l = new THREE.SpotLight(0xff00ff, 0, 60, 0.35, 0.4, 1); l.position.set(CLUB.x + (i - 1) * 14, LAND + 12, CLUB.z - CLUB.d / 2 + 2); scene.add(l, l.target); ENV.clubLights.push(l); }
 }
 const _skyCol = new THREE.Color(), _c2 = new THREE.Color();
 function updateEnv(dt, focus) {
@@ -5878,7 +5881,7 @@ function scOptions(o, hq) {
     const mt = m.material; if (mt && mt.dispose) { if (mt.map && mt.map.dispose) mt.map.dispose(); if (mt.normalMap && mt.normalMap.dispose) mt.normalMap.dispose(); mt.dispose(); }
   } };
   // 거리별 품질: 가까운 캐릭터 몇 명만 '멀티용 저폴리'(재질별로 묶음), 나머지는 초경량
-  const SC_MAX_LOW = (typeof IS_TOUCH !== 'undefined' && IS_TOUCH) ? 5 : 8, SC_NEAR_NPC = 12, SC_NEAR_PLAYER = 35, SC_FAR = 1.5; // 멀어지면 (가까움 거리 × 1.5) 넘어서 내려감
+  const SC_MAX_LOW = 8, SC_NEAR_NPC = 12, SC_NEAR_PLAYER = 35, SC_FAR = 1.5; // 멀어지면 (가까움 거리 × 1.5) 넘어서 내려감
   const SC_LOWSET = new Map(); // 캐릭터 → 마지막 업데이트 시각 (사라진 캐릭터는 2초 뒤 자리 반납)
   const SC_GAP = (typeof IS_TOUCH !== 'undefined' && IS_TOUCH) ? 160 : 60; // 캐릭터를 연달아 만들면 끊기므로 사이를 띄운다 (폰은 더 길게)
   let SC_LAST = -1e9; const scNow = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -19781,7 +19784,7 @@ if (window.__SBC) Object.assign(window.__SBC, { BUS2, SUB2, STN2, SCHOOL2, MOVE,
 // 6) 돌발 사건·전투기 재질을 미리 컴파일해서 처음 나타날 때 멈칫하지 않게 한다
 const CROWD2 = {
   im: null, cap: 0, _selT: 0, _mkT: 0, n: 0,
-  FULL: [26, 38, 52, 66], MAXF: [8, 12, 20, 28],
+  FULL: [45, 65, 85, 100], MAXF: [12, 20, 30, 40], // 화면에 또렷이 보이는 거리 안은 진짜 캐릭터
   build() {
     const N = PEDS.length + 4; this.cap = N;
     const mk = (geo, n) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0 }), n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.receiveShadow = true; m.setColorAt(0, new THREE.Color()); scene.add(m); return m; };
@@ -19856,7 +19859,7 @@ if (typeof renderPeds === 'function') {
 
 // ---------- 먼 차: 한 덩어리 모형 ----------
 const VLOD = {
-  D: [36, 50, 70, 90], geo: new Map(), px: new Map(), hid: [], shown: [], mat: null,
+  D: [90, 130, 170, 220], geo: new Map(), px: new Map(), hid: [], shown: [], mat: null,
   key(v) { return v.model + '|' + v.color; },
   ok(v) { return (v.isTraffic || v.isParked) && !v.owner && (v.kind === 'car' || v.kind === 'bike') && !v.dead && !(v.burnT > 0) && !v.siren && v !== ME.vehicle && !v.driver; },
   merge(v) {
@@ -19904,7 +19907,7 @@ const VLOD = {
 
 // ---------- 나무: 먼 숲은 단순한 모양 · 아주 먼 숲은 안 그림 (300m 조각 단위) ----------
 const TREEL = {
-  L: null, low: {}, LOD: [170, 230, 300, 380], FAR: [650, 850, 1100, 1400],
+  L: null, low: {}, LOD: [260, 360, 480, 600], FAR: [800, 1100, 1500, 1900],
   init() {
     if (this.L || typeof treeMeshes === 'undefined' || !treeMeshes.length) return; this.L = [];
     const typeOf = new Map(); for (const k in TREE_GEO) { const T = TREE_GEO[k]; if (T.leaf) typeOf.set(T.leaf, ['leaf', k]); if (T.trunk) typeOf.set(T.trunk, ['trunk', k]); }
@@ -19935,7 +19938,7 @@ function TREELOD(cam) { TREEL.tick(cam); }
 const THIN = {
   L: [], _t: -1e9, hid: [],
   scan() { const L = []; for (const c of scene.children) { if (!c.isMesh || c.isInstancedMesh || c.children.length) continue; const pr = c.geometry && c.geometry.parameters; if (c.geometry && c.geometry.type === 'CylinderGeometry' && pr && Math.max(pr.radiusTop, pr.radiusBottom) * Math.max(c.scale.x, c.scale.z) < 0.15) L.push(c); } this.L = L; },
-  before(cam) { const t = performance.now(); if (t - this._t > 5000) { this._t = t; this.scan(); } const D = [140, 200, 260, 320][G.quality | 0] || 260, D2 = D * D, x = cam.position.x, z = cam.position.z; for (const c of this.L) { if (!c.visible) continue; const dx = c.position.x - x, dz = c.position.z - z; if (dx * dx + dz * dz > D2) { c.visible = false; this.hid.push(c); } } },
+  before(cam) { const t = performance.now(); if (t - this._t > 5000) { this._t = t; this.scan(); } const D = [220, 320, 420, 520][G.quality | 0] || 420, D2 = D * D, x = cam.position.x, z = cam.position.z; for (const c of this.L) { if (!c.visible) continue; const dx = c.position.x - x, dz = c.position.z - z; if (dx * dx + dz * dz > D2) { c.visible = false; this.hid.push(c); } } },
   after() { for (const c of this.hid) c.visible = true; this.hid.length = 0; },
 };
 const PERF2 = {
@@ -19981,16 +19984,18 @@ const AUTOQ = {
     if (A.prev && now - A.prev.t < 9000 && now - A.prev.t > 3500) { // 바로 전 단계가 효과가 없으면(화면 주사율 고정 등) 더 낮추지 않는다
       if (fps < A.prev.fps * 1.08) { if (++A.flat >= 2) { A.lock = true; return; } } else A.flat = 0; A.prev = null;
     }
-    if (fps < 45) A.bad++; else A.bad = Math.max(0, A.bad - 1);
-    if (A.bad >= 2 && now > A.cool) { A.bad = 0; A.cool = now + 6000; A.prev = { t: now, fps }; A.step(); }
+    // 아주 보수적으로: 30fps 아래가 10초 넘게(5번 연속) 이어질 때만 한 칸씩
+    if (fps < 30) A.bad++; else A.bad = 0;
+    if (A.bad >= 5 && now > A.cool) { A.bad = 0; A.cool = now + 20000; A.prev = { t: now, fps }; A.step(); }
   },
   step() {
-    const names = ['낮음', '보통', '높음', '최고'];
-    if (PR_SCALE > 0.76 && effPR() > 1.0) { PR_SCALE = Math.round((PR_SCALE - 0.125) * 1000) / 1000; try { localStorage.setItem('sbc3d_prs', PR_SCALE); } catch (e) { } try { applyQualityLive(); } catch (e) { } toast('화면이 버벅여서 해상도를 조금 낮췄다 (설정 > 접근성에서 끄기)', 3500); return; }
-    if (G.quality <= 0) { this.lock = true; return; }
-    G.quality--; PR_SCALE = 1; try { localStorage.setItem('sbc3d_q', G.quality); localStorage.setItem('sbc3d_prs', 1); } catch (e) { }
+    // 1) 해상도는 최대 15%까지만 (0.925 → 0.85), 조용히
+    if (PR_SCALE > 0.86) { PR_SCALE = Math.max(0.85, Math.round((PR_SCALE - 0.075) * 1000) / 1000); try { localStorage.setItem('sbc3d_prs', PR_SCALE); } catch (e) { } try { applyQualityLive(); } catch (e) { } return; }
+    // 2) 그래픽 단계는 최고 → 높음 한 번만 (높음 아래로는 절대 자동으로 내리지 않음), 알림 띄움
+    if (G.quality < 3) { this.lock = true; return; }
+    G.quality = 2; this.lock = true; try { localStorage.setItem('sbc3d_q', G.quality); } catch (e) { }
     try { applyQualityLive(); } catch (e) { } this.shadow();
-    toast(`화면이 버벅여서 그래픽을 ${names[G.quality]}으로 낮췄다 (설정 > 접근성에서 끄기)`, 4500);
+    toast('화면이 많이 버벅여서 그래픽을 최고 → 높음으로 바꿨다 (설정 > 그래픽 품질에서 되돌리기)', 5000);
   },
   shadow() { // 그림자 지도 크기도 단계에 맞춘다
     try { const q = Q(), s = ENV.sun; if (!s || !q.shadow || !s.castShadow) return; if (s.shadow.mapSize.x !== q.shadow) { s.shadow.mapSize.set(q.shadow, q.shadow); if (s.shadow.map) { s.shadow.map.dispose(); s.shadow.map = null; } const R = q.shadow >= 4096 ? 120 : q.shadow >= 2048 ? 95 : 70; ENV.shadowR = R; Object.assign(s.shadow.camera, { left: -R, right: R, top: R, bottom: -R }); s.shadow.camera.updateProjectionMatrix(); } } catch (e) { }
@@ -20021,6 +20026,91 @@ const PREWARM = {
 setTimeout(function pw() { if (!G.started) return setTimeout(pw, 3000); const go = () => PREWARM.run(); if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go(); }, 20000);
 
 if (window.__SBC) Object.assign(window.__SBC, { CROWD2, VLOD, PERF2, AUTOQ, PREWARM, TERRAIN_CHUNKS, effPR, applyQualityLive, get PR_SCALE() { return PR_SCALE; } });
+
+// @v 2026102402
+// ================= 보이는 것만 제대로, 안 보이는 것은 아끼기 =================
+// 1) 캐릭터(행인·다른 플레이어)는 원래 화면 밖이어도 그려졌다(스키닝 메시 frustumCulled=false) → 화면 밖이면 그리지 않음
+// 2) 건물 뒤에 완전히 가려진 차·캐릭터는 그리지 않음 (건물 상자에 광선 4개를 쏴서 전부 막힐 때만 — 조금이라도 보이면 그림)
+// 3) 화면 밖·가려진 행인/운전자는 뼈대 애니메이션 계산을 건너뜀 (게임 로직·위치는 그대로)
+const VIS = {
+  on: true, occOn: true, fr: new THREE.Frustum(), pm: new THREE.Matrix4(), sp: new THREE.Sphere(), hid: [], cell: 24, grid: new Map(), boxes: [], _n: -1, stamp: 0,
+  stats: { chOff: 0, chOcc: 0, vOcc: 0, rays: 0 },
+  // 가림막: 충돌 상자 중 크고 높은 건물 덩어리만 (얇은 벽·울타리·차양·유리는 제외)
+  build() {
+    if (typeof COLLIDERS === 'undefined' || COLLIDERS.length === this._n) return; this._n = COLLIDERS.length; this.grid.clear(); this.boxes = [];
+    const C = this.cell;
+    for (const c of COLLIDERS) {
+      if (c.circle || c.type !== 'bld' || c.on === false) continue; const w = c.x1 - c.x0, d = c.z1 - c.z0; if (w < 5 || d < 5 || c.y1 - Math.max(c.y0, -5) < 6 || c.y1 > 900) continue;
+      const b = { x0: c.x0 + 0.3, x1: c.x1 - 0.3, z0: c.z0 + 0.3, z1: c.z1 - 0.3, y0: Math.max(c.y0, -20), y1: c.y1 - 0.4, s: 0, c };
+      // 실제 건물 높이를 넘는 충돌 상자(하늘 끝까지 막는 벽)는 높이를 건물 메시 기준으로 모름 → 120m 넘으면 가림막으로 쓰지 않음
+      if (b.y1 - b.y0 > 120) continue; this.boxes.push(b);
+      for (let ix = Math.floor(b.x0 / C); ix <= Math.floor(b.x1 / C); ix++) for (let iz = Math.floor(b.z0 / C); iz <= Math.floor(b.z1 / C); iz++) { const k = ix * 100003 + iz; let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(b); }
+    }
+  },
+  // 선분(카메라 → 점)이 가림막 상자를 지나는가
+  seg(ax, ay, az, bx, by, bz) {
+    this.stats.rays++; const dx = bx - ax, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dz), C = this.cell, st = ++this.stamp;
+    const n = Math.max(1, Math.ceil(L / (C * 0.5)));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, k = Math.floor((ax + dx * t) / C) * 100003 + Math.floor((az + dz * t) / C), a = this.grid.get(k); if (!a) continue;
+      for (const b of a) {
+        if (b.s === st) continue; b.s = st;
+        if (ax > b.x0 && ax < b.x1 && az > b.z0 && az < b.z1 && ay < b.y1) continue; // 카메라가 상자 안(벽에 붙음) → 이 상자는 무시
+        let t0 = 0, t1 = 1;
+        const slab = (o, d, lo, hi) => { if (Math.abs(d) < 1e-9) return o > lo && o < hi; let u = (lo - o) / d, v = (hi - o) / d; if (u > v) { const w = u; u = v; v = w; } if (u > t0) t0 = u; if (v < t1) t1 = v; return t0 < t1; };
+        if (slab(ax, dx, b.x0, b.x1) && slab(az, dz, b.z0, b.z1) && slab(ay, dy, b.y0, b.y1) && t1 < 0.999 && t0 > 0.001) return true;
+      }
+    }
+    return false;
+  },
+  // 물체(바닥 중심 x,y,z · 반지름 r · 높이 h)가 건물에 완전히 가려졌나 — 양 옆 · 위아래 4점이 모두 막혀야 가려진 것
+  occl(cp, x, y, z, r, h) {
+    if (!this.occOn || !this.boxes.length) return false; const dx = x - cp.x, dz = z - cp.z, L = Math.hypot(dx, dz); if (L < 6 || L > 700) return false;
+    const ux = -dz / L * r, uz = dx / L * r;
+    return this.seg(cp.x, cp.y, cp.z, x + ux, y + 0.15, z + uz) && this.seg(cp.x, cp.y, cp.z, x - ux, y + 0.15, z - uz) && this.seg(cp.x, cp.y, cp.z, x + ux, y + h, z + uz) && this.seg(cp.x, cp.y, cp.z, x - ux, y + h, z - uz);
+  },
+  inView(x, y, z, r) { this.sp.center.set(x, y, z); this.sp.radius = r; return this.fr.intersectsSphere(this.sp); },
+  hide(o) { if (o.visible) { o.visible = false; this.hid.push(o); } },
+  before(cam) {
+    if (!this.on || !G.started) return; const S = this.stats; S.chOff = S.chOcc = S.vOcc = S.rays = 0;
+    if ((this._bT = (this._bT || 0) + 1) % 120 === 1) this.build();
+    cam.updateMatrixWorld(); this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()); this.fr.setFromProjectionMatrix(this.pm);
+    const cp = cam.position, occ = this.occOn && !(typeof INTERIOR !== 'undefined' && INTERIOR.cur) && cp.y < 160;
+    // 캐릭터: 화면 밖(여유 3m — 그림자가 화면 안으로 드리울 수 있으니) 또는 완전히 가려짐 → 이번 프레임은 그리지 않음
+    const ch = (c, x, y, z, s) => {
+      if (!c || !c.root.visible) return; let off = !this.inView(x, y + 0.9 * s, z, 1.2 * s + 3);
+      if (off) S.chOff++; else if (occ && this.occl(cp, x, y, z, 0.6 * s, 1.9 * s)) { off = true; S.chOcc++; }
+      c._off = off; if (off) this.hide(c.root);
+    };
+    for (const p of PEDS) if (p.char && p.char.root.visible) ch(p.char, p.char.root.position.x, p.char.root.position.y, p.char.root.position.z, p.char.root.scale.y || 1);
+    if (G.players) for (const rp of G.players.values()) if (rp.char && rp.char.root.visible && rp.char.root.parent === scene) { const o = rp.char.root.position; ch(rp.char, o.x, o.y, o.z, 1); }
+    // 차: 부품마다 화면 밖은 three.js가 이미 거름 → 건물에 완전히 가려진 차만 통째로
+    for (const v of vehicles.values()) {
+      const m = v.mesh; v._off = false; if (v.npcDriver) v.npcDriver._off = false; if (!m || !m.visible || v === ME.vehicle) continue;
+      if (!this.inView(m.position.x, m.position.y + 1, m.position.z, (v._occR || 3) + 2)) { v._off = true; if (v.npcDriver) v.npcDriver._off = true; continue; }
+      if (!occ) continue; if (!v._occR) { const b = new THREE.Box3().setFromObject(m), sz = b.getSize(new THREE.Vector3()); v._occR = Math.max(1.2, Math.min(8, Math.hypot(sz.x, sz.z) / 2)); v._occH = Math.max(1, Math.min(6, sz.y)); }
+      if (this.occl(cp, m.position.x, m.position.y, m.position.z, v._occR, v._occH)) { v._off = true; if (v.npcDriver) v.npcDriver._off = true; S.vOcc++; this.hide(m); }
+    }
+    if (typeof VLOD !== 'undefined' && occ) for (const pr of VLOD.shown) { if (!pr.visible) continue; const g = pr.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const e = pr.matrix.elements, r = g.boundingSphere.radius; if (this.occl(cp, e[12], e[13], e[14], Math.min(r, 6), Math.min(r * 1.2, 5))) { this.hide(pr); S.vOcc++; } }
+  },
+  after() { for (const o of this.hid) o.visible = true; this.hid.length = 0; },
+  hook() {
+    if (typeof PERF === 'undefined' || PERF._vis) return; PERF._vis = true;
+    const b0 = PERF.before, a0 = PERF.after;
+    PERF.before = function (cam) { b0.call(PERF, cam); if (PERF.on && G.started) { try { VIS.before(cam); } catch (e) { VIS.after(); if (!VIS._e) { VIS._e = 1; console.warn('vis', e); } } } };
+    PERF.after = function () { try { VIS.after(); } finally { a0.call(PERF); } };
+  },
+};
+VIS.hook();
+// 화면 밖·가려진 캐릭터는 자세(뼈대) 계산 생략 — 다시 보이는 첫 프레임에만 한 번 계산이 밀림
+{
+  const CP = Character.prototype, up = CP.update;
+  CP.update = function (dt, s) {
+    if (this._off && this !== ME.char && VIS.on) { this._offDt = (this._offDt || 0) + dt; if (this._offDt < 1) return; dt = Math.min(this._offDt, 0.1); } // 1초에 한 번은 계산(말풍선·상태 갱신)
+    this._offDt = 0; return up.call(this, dt, s);
+  };
+}
+if (window.__SBC) Object.assign(window.__SBC, { VIS, THREE });
 
 </script>
 

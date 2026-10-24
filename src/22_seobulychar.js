@@ -2644,7 +2644,7 @@ function scOptions(o, hq) {
     const mt = m.material; if (mt && mt.dispose) { if (mt.map && mt.map.dispose) mt.map.dispose(); if (mt.normalMap && mt.normalMap.dispose) mt.normalMap.dispose(); mt.dispose(); }
   } };
   // 거리별 품질: 가까운 캐릭터 몇 명만 '멀티용 저폴리'(재질별로 묶음), 나머지는 초경량
-  const SC_MAX_LOW = (typeof IS_TOUCH !== 'undefined' && IS_TOUCH) ? 5 : 8, SC_NEAR_NPC = 12, SC_NEAR_PLAYER = 35, SC_FAR = 1.5; // 멀어지면 (가까움 거리 × 1.5) 넘어서 내려감
+  const SC_MAX_LOW = 8, SC_NEAR_NPC = 12, SC_NEAR_PLAYER = 35, SC_FAR = 1.5; // 멀어지면 (가까움 거리 × 1.5) 넘어서 내려감
   const SC_LOWSET = new Map(); // 캐릭터 → 마지막 업데이트 시각 (사라진 캐릭터는 2초 뒤 자리 반납)
   const SC_GAP = (typeof IS_TOUCH !== 'undefined' && IS_TOUCH) ? 160 : 60; // 캐릭터를 연달아 만들면 끊기므로 사이를 띄운다 (폰은 더 길게)
   let SC_LAST = -1e9; const scNow = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
