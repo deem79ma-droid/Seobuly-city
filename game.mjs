@@ -18905,7 +18905,7 @@ const SKY2 = {
     if (!this.ready) { this.init(); if (!this.ready) return; }
     if (ENV.stars.visible) ENV.stars.visible = false; if (ENV.moon && ENV.moon.visible) ENV.moon.visible = false;
     const fx = ME.vehicle ? ME.vehicle : ME; const f = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
-    const night = ENV.night || 0, day = 1 - night, rain = G.rainAmt || 0, D = ENV.sunDir; const inside = !!INTERIOR.cur || (typeof SUB2 !== 'undefined' && SUB2.on);
+    const night = ENV.night || 0, day = 1 - night, rain = G.rainAmt || 0, D = ENV.sunDir; const inside = !!INTERIOR.cur || (typeof SUB2 !== 'undefined' && SUB2.on) || (typeof WARD2 !== 'undefined' && !!WARD2.cur);
     // 해: 해가 뜬 방향
     const sunUp = D.y > -0.05; const sa = inside || !sunUp ? 0 : clamp((D.y + 0.05) * 6, 0, 1) * (1 - rain * 0.9);
     this.sun.visible = this.sunGlow.visible = sa > 0.01;
@@ -19024,48 +19024,72 @@ if (typeof CINE_EV !== 'undefined') {
 if (typeof COURT !== 'undefined') { const _on0 = COURT.onNet.bind(COURT); COURT.onNet = function (m, f) { if (m && m.t === 'lawAns' && m.to === ME.id && m.ok) COURT._lawyerId = f; return _on0(m, f); }; const _dn0 = COURT.done.bind(COURT); COURT.done = function () { const r = _dn0(); setTimeout(() => { COURT._lawyerId = null; }, 500); return r; }; }
 
 // ---------- 병원: 치료실 침대에 누워 회복 ----------
+// 죽어서 이송되거나 원무과에서 치료를 받으면, 개인 치료실 침대에 누워 회복 시간을 보낸 뒤 일어나 병원 정문으로 나온다.
+// (치료실은 내 화면에만 만드는 작은 방 · 지도·NPC에는 병원 정문에 있는 것으로 보인다)
 const WARD2 = {
-  cur: null,
-  hide() { return false; },
-  beds(I) { const hw = I.W / 2, hd = I.D / 2, nb = Math.max(3, Math.floor((I.D - 4) / 2.8)); const L = []; for (let i = 0; i < nb; i++) L.push({ x: I.O.x + hw - 1.4, z: I.O.z - hd + 2 + i * 2.8, y: I.O.y }); return L; },
-  isHosp(I) { return !!(I && I.b && (I.b.kind === 'hospital' || (I.b.fac && I.b.fac.type === 'hospital'))); },
+  O: { x: 5400, y: 60, z: -3900 }, cur: null, set: null, cols: [],
+  hide() { return !!this.cur; },
+  build() {
+    if (this.set) { this.set.visible = true; } else {
+      const O = this.O, mb = new MB(), gl = new MB(); const B = (x, y, z, w, h, d, c) => mb.box(O.x + x, O.y + y, O.z + z, w, h, d, C(c));
+      B(0, -0.15, 0, 12, 0.15, 10, 0xdfe6ea); for (let x = -5.5; x <= 5.5; x += 1) B(x, 0, 0, 0.02, 0.004, 10, 0xc8d0d6); // 타일 바닥
+      B(0, 0, -5, 12, 3.2, 0.2, 0xe4f0ee); B(0, 0, 5, 12, 3.2, 0.2, 0xe4f0ee); B(-6, 0, 0, 0.2, 3.2, 10, 0xeaf3f2); B(6, 0, 0, 0.2, 3.2, 10, 0xeaf3f2); B(0, 3.2, 0, 12, 0.15, 10, 0xf6f8fa);
+      B(0, 0, -4.88, 12, 0.12, 0.05, 0x9ab0b8); B(0, 1.0, -4.88, 12, 0.06, 0.04, 0xb8c8cc); // 걸레받이 · 벽 손잡이
+      // 침대 (머리 -z)
+      B(0, 0, 0, 1.2, 0.5, 2.2, 0xb8c2ca); B(0, 0.5, 0, 1.1, 0.16, 2.1, 0xf6f8fa); B(0, 0.62, 0.3, 1.14, 0.08, 1.4, 0x6aa8d8); B(0, 0.62, -0.78, 0.8, 0.12, 0.4, 0xffffff);
+      B(0, 0.5, -1.12, 1.2, 0.7, 0.06, 0x8a96a0); B(0, 0.5, 1.12, 1.2, 0.35, 0.06, 0x8a96a0); for (const s of [-1, 1]) B(s * 0.62, 0.66, -0.2, 0.04, 0.22, 1.2, 0xc8d0d6); // 머리판 · 발판 · 난간
+      for (const s of [-1, 1]) for (const z of [-1, 1]) B(s * 0.5, 0, z, 0.1, 0.12, 0.1, 0x333333);
+      // 수액 걸이 · 환자 감시 모니터 · 수납장 · 보호자 의자 · 커튼 레일
+      B(0.95, 0, -0.9, 0.05, 2.0, 0.05, 0xc8ccd2); B(0.95, 1.95, -0.9, 0.4, 0.03, 0.03, 0xc8ccd2); B(1.1, 1.6, -0.9, 0.16, 0.3, 0.06, 0xdcecf8);
+      B(1.4, 0, -1.7, 0.6, 1.1, 0.5, 0xe8ecef); B(1.4, 1.1, -1.7, 0.08, 0.4, 0.08, 0x8a8e96); B(1.4, 1.5, -1.68, 0.6, 0.42, 0.12, 0x2a2e36);
+      B(2.6, 0, -4.4, 1.4, 1.0, 0.8, 0xd8dcd8); B(-1.6, 0, 1.4, 0.5, 0.45, 0.5, 0x3a8ad8); B(-1.6, 0.45, 1.62, 0.5, 0.5, 0.06, 0x3a8ad8);
+      B(0, 2.6, 2.0, 3.4, 0.04, 0.04, 0xb8bcc2); B(0, 1.1, 2.0, 3.2, 1.5, 0.02, 0xbfe0f0); // 발 쪽 커튼
+      B(-4.2, 1.2, -4.85, 0.9, 0.3, 0.02, 0xe52a3a); B(-4.2, 0.9, -4.85, 0.3, 0.9, 0.02, 0xe52a3a); // 적십자
+      gl.box(O.x + 5.85, O.y + 0.9, O.z - 1, 0.04, 1.4, 3.2, C(0xd8ecff)); // 창 (햇빛)
+      gl.box(O.x + 1.4, O.y + 1.55, O.z - 1.61, 0.5, 0.32, 0.01, C(0x2ad86a)); // 모니터 화면
+      for (const z of [-2.5, 2.5]) gl.box(O.x, O.y + 3.13, O.z + z, 2.4, 0.04, 0.5, C(0xf4fbff));
+      const g = new THREE.Group(); g.add(new THREE.Mesh(mb.geo(), MAT.plain), new THREE.Mesh(gl.geo(), MAT.glow)); scene.add(g); this.set = g;
+    }
+    const O = this.O; for (const [x0, z0, x1, z1] of [[-6.2, -5.2, 6.2, -4.9], [-6.2, 4.9, 6.2, 5.2], [-6.2, -5.2, -5.9, 5.2], [5.9, -5.2, 6.2, 5.2]]) this.cols.push(addCollider(O.x + x0, O.z + z0, O.x + x1, O.z + z1, O.y + 3.3, 'bld', null, O.y - 1));
+    if (INTERIOR.light && !INTERIOR.cur) { INTERIOR.light.position.set(O.x, O.y + 2.9, O.z); INTERIOR.light.intensity = 30; INTERIOR.light.distance = 18; }
+  },
+  clearRoom() { for (const c of this.cols) if (c) removeCollider(c); this.cols = []; if (this.set) this.set.visible = false; if (!INTERIOR.cur && INTERIOR.light) INTERIOR.light.intensity = 0; },
+  nearestHosp(x, z) { let best = null, bd = 1e9; for (const f of FACILITIES) if (f.type === 'hospital') { const d = Math.hypot(f.x - x, f.z - z); if (d < bd) { bd = d; best = f; } } return best; },
   start(fac, sec) {
-    const b = fac && fac.bld; if (!b || INTERIOR.cur) return false;
-    try { INTERIOR.enter(b, {}); } catch (e) { return false; }
-    const I = INTERIOR.cur; if (!I || I.b !== b) return false;
-    const L = this.beds(I); const taken = new Set(); for (const rp of G.players.values()) if ((rp.bi ?? -1) === b.id) L.forEach((q, i) => { if (Math.hypot((rp.tx ?? rp.x) - q.x, (rp.tz ?? rp.z) - q.z) < 0.8) taken.add(i); });
-    let i = Math.abs(hashStr(ME.id)) % L.length; for (let k = 0; k < L.length && taken.has(i); k++) i = (i + 1) % L.length;
-    this.cur = { I, bed: L[i], ph: 'lie', t: 0, sec: sec || 0 }; ME.x = L[i].x - 1.2; ME.z = L[i].z; ME.vx = ME.vz = 0; CAM.pitch = 0.5; CAM.yaw = Math.PI / 2; // 통로 쪽에서 침대를 내려다본다
+    if (!fac || this.cur || ME.vehicle) return false;
+    if (INTERIOR.cur) { try { INTERIOR.dispose(); } catch (e) { } }
+    this.build(); const O = this.O;
+    this.cur = { ph: 'lie', t: 0, sec: sec || 0, back: { x: fac.x, z: fac.z } };
+    ME.x = O.x - 1.3; ME.z = O.z; ME.y = O.y + 0.02; ME.vx = ME.vz = ME.vy = 0; ME.fallTop = null; CAM.yaw = Math.PI / 2 - 0.5; CAM.pitch = 0.45;
     return true;
   },
-  lie(c, x, y, z, k) { if (!c || !c.root) return; c.root.position.set(x, y + lerp(0.68, 0, 1 - k), z + 0.85 * k); c.root.rotation.set(-Math.PI / 2 * k, k < 1 ? Math.PI / 2 * (1 - k) : 0, 0); },
+  lie(c, k) { if (!c || !c.root) return; const O = this.O; c.root.visible = true; c.root.position.set(O.x - (1 - k) * 0.8, O.y + 0.7 * k, O.z + 0.85 * k); c.root.rotation.set(-Math.PI / 2 * k, Math.PI / 2 * (1 - k), 0); },
+  finish() {
+    const W = this.cur; this.cur = null; this.clearRoom(); if (ME.char) { ME.char.root.rotation.x = 0; ME.char.root.rotation.z = 0; }
+    if (!W || ME.dead || ME.jail) return; const b = W.back; ME.x = b.x; ME.z = b.z; const r = resolveCircle(ME.x, ME.z, 0.35, ME.y, 1.8); ME.x = r.x; ME.z = r.z; ME.y = groundHeight(ME.x, ME.z) + 0.05; ME.vx = ME.vz = ME.vy = 0; ME.fallTop = null; sfx('door');
+    toast('침대에서 일어나 병원을 나왔다', 2600);
+  },
   tick(dt) {
-    const W = this.cur; const I = INTERIOR.cur;
-    if (W) {
-      if (I !== W.I || ME.dead || ME.jail) { this.cur = null; return; }
-      const bd = W.bed; W.t += dt;
-      if (W.ph === 'lie') {
-        ME.x = bd.x - 1.2; ME.z = bd.z; ME.vx = ME.vz = 0; if (typeof INP !== 'undefined') { INP.mx = INP.mz = 0; }
-        const k = Math.min(1, W.t / 0.6); this.lie(ME.char, bd.x, bd.y, bd.z, k);
-        if (W.sec && W.t >= W.sec) { W.ph = 'up'; W.t = 0; }
-        else if (!W.sec && !ME.recov) { W.ph = 'up'; W.t = 0; }
-      } else { // 일어나기 (1초)
-        const k = 1 - Math.min(1, W.t / 1.0); ME.x = bd.x - 1.2; ME.z = bd.z; this.lie(ME.char, bd.x, bd.y, bd.z, k);
-        if (W.t >= 1.0) { this.cur = null; if (ME.char) { ME.char.root.rotation.x = 0; ME.char.root.rotation.z = 0; } toast('침대에서 일어났다 — 문으로 걸어 나가면 된다', 2600); }
-      }
-    }
-    // 같은 병원 안의 다른 환자도 누워 있게 보인다 (침대 자리에 있는 사람)
-    if (I && this.isHosp(I)) { const L = this.beds(I); for (const rp of G.players.values()) { if ((rp.bi ?? -1) !== I.b.id || !rp.char) continue; const x = rp.tx ?? rp.x, z = rp.tz ?? rp.z; for (const q of L) if (Math.abs(x - (q.x - 1.2)) < 0.35 && Math.abs(z - q.z) < 0.35) { this.lie(rp.char, q.x, q.y, q.z, 1); break; } } }
+    const W = this.cur; if (!W) return;
+    if (ME.dead || ME.jail || ME.vehicle) { this.cur = null; this.clearRoom(); return; }
+    const O = this.O; W.t += dt; if (ENV.rain) ENV.rain.visible = false;
+    ME.x = O.x - 1.3; ME.z = O.z; ME.y = O.y + 0.02; ME.vx = ME.vz = ME.vy = 0; INP.mx = INP.mz = 0;
+    if (W.ph === 'lie') {
+      this.lie(ME.char, Math.min(1, W.t / 0.6));
+      if ((W.sec && W.t >= W.sec) || (!W.sec && !ME.recov)) { W.ph = 'up'; W.t = 0; }
+    } else { this.lie(ME.char, 1 - Math.min(1, W.t / 1.0)); if (W.t >= 1.0) this.finish(); }
   },
 };
+{
+  const _fa1 = floorAt; floorAt = function (x, z, y) { const g = _fa1(x, z, y); if (WARD2.cur && Math.abs(x - WARD2.O.x) < 7 && Math.abs(z - WARD2.O.z) < 6) return Math.max(g, WARD2.O.y); return g; };
+  const _an1 = anchorOf; anchorOf = function (o) { if (o === ME && WARD2.cur) { const b = WARD2.cur.back; return { x: b.x, y: groundHeight(b.x, b.z), z: b.z }; } return _an1(o); };
+}
 if (typeof ME !== 'undefined') {
   const _rs0 = ME.respawn.bind(ME);
-  ME.respawn = function () {
-    _rs0(); try { let best = null, bd = 1e9; for (const f of FACILITIES) if (f.type === 'hospital' && f.bld) { const d = Math.hypot(f.x - ME.x, f.z - ME.z); if (d < bd) { bd = d; best = f; } } if (best) WARD2.start(best, 0); } catch (e) { console.warn('ward', e); }
-  };
+  ME.respawn = function () { _rs0(); try { WARD2.start(WARD2.nearestHosp(ME.x, ME.z), 0); } catch (e) { console.warn('ward', e); } };
 }
-// 원무과에서 치료를 받으면 잠깐 침대에 누웠다가 일어난다
-LIFE2.menu(/병원$/, items => items.map(it => (/치료|진료|수액/.test(it.t || '') && typeof it.fn === 'function') ? Object.assign({}, it, { fn: function () { const hp0 = ME.hp, m0 = ME.money + (CARD.bal || 0); const r = it.fn.apply(this, arguments); setTimeout(() => { try { if ((ME.hp > hp0 || ME.money + (CARD.bal || 0) < m0) && !WARD2.cur && !ME.recov) { const I = INTERIOR.cur; if (I && WARD2.isHosp(I)) { const L = WARD2.beds(I); const bd = L[Math.abs(hashStr(ME.id)) % L.length]; WARD2.cur = { I, bed: bd, ph: 'lie', t: 0, sec: 6 }; CAM.pitch = 0.5; CAM.yaw = Math.PI / 2; toast('치료실 침대에서 6초 쉬는 중…', 2500); } } } catch (e) { } }, 80); return r; } }) : it));
+// 원무과에서 치료를 받으면 치료실 침대에 6초 누웠다가 일어난다 (돈을 냈거나 체력이 올랐을 때만)
+LIFE2.menu(/병원$/, items => items.map(it => (/치료|진료|수액/.test(it.t || '') && typeof it.fn === 'function') ? Object.assign({}, it, { fn: function () { const hp0 = ME.hp, m0 = ME.money + (CARD.bal || 0); const r = it.fn.apply(this, arguments); setTimeout(() => { try { if ((ME.hp > hp0 || ME.money + (CARD.bal || 0) < m0) && !WARD2.cur && !ME.recov && !ME.vehicle) { const a = anchorOf(ME); if (WARD2.start(WARD2.nearestHosp(a.x, a.z), 6)) toast('치료실 침대에서 잠깐 쉬는 중…', 2500); } } catch (e) { } }, 400); return r; } }) : it));
 
 // ---------- 군부대 전투기 초계 · 방공 ----------
 const ADF = {
