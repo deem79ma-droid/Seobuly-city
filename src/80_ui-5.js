@@ -9,7 +9,7 @@ const UI = {
   init() {
     $('#mapClose').onclick = () => this.closeMap();
     this.initMapZoom();
-    $('#bigmapC').addEventListener('click', e => { if (this._mdrag) { this._mdrag = false; return; } const r = e.target.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * 1400, y = (e.clientY - r.top) / r.height * 900; const w = this.mapToWorld(x, y); this.waypoint = w; toast('📍 목적지 설정'); this.drawBigMap(); });
+    $('#bigmapC').addEventListener('click', e => { if (this._mdrag) { this._mdrag = false; return; } const r = e.target.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * e.target.width, y = (e.clientY - r.top) / r.height * e.target.height; const w = this.mapToWorld(x, y); this.waypoint = w; toast('📍 목적지 설정'); this.drawBigMap(); });
     $('#menu').addEventListener('click', e => { if (e.target.id === 'menu') this.closeMenu(); });
     { const mb = $('#menuBox'); let busy = false; const addX = () => { if (busy || mb.querySelector(':scope > .xbtn')) return; busy = true; const x = document.createElement('button'); x.className = 'xbtn'; x.type = 'button'; x.setAttribute('aria-label', '닫기'); x.textContent = '✕'; x.onclick = e => { e.stopPropagation(); sfx('ui'); this.closeMenu(); }; mb.insertBefore(x, mb.firstChild); busy = false; }; new MutationObserver(addX).observe(mb, { childList: true }); }
     this.buildHotbar();
@@ -35,7 +35,7 @@ const UI = {
     if (IS_TOUCH) { const tb = $('#topL').getBoundingClientRect().bottom; const ch = $('#chat'); const top = Math.round(tb + 6) + 'px'; if (ch.style.top !== top) ch.style.top = top; } // 모바일: 채팅/방 코드 안내가 왼쪽 위 정보창과 겹치지 않게 정보창 바로 아래에
   },
   updateStars(flash) { let s = ''; for (let i = 0; i < 5; i++) s += `<span class="${i < ME.wanted ? 'on' : ''}">★</span>`; $('#stars').innerHTML = ME.wanted ? s : ''; },
-  updateInv() { const i = ME.inv; const parts = []; if (i.wood) parts.push(`목재 ${i.wood}`); if (i.meat) parts.push(`고기 ${i.meat}`); if (i.grenade) parts.push(`수류탄 ${i.grenade} (B)`); if (i.tbomb) parts.push(`시한폭탄 ${i.tbomb} (N)`); if (i.mine) parts.push(`지뢰 ${i.mine} (O)`); if (i.food) parts.push(`도시락 ${i.food}`); if (i.medkit) parts.push(`구급상자 ${i.medkit}`); if (i.repairkit) parts.push(`정비키트 ${i.repairkit}`); if (i.jerry) parts.push(`주유통 ${i.jerry}`); if (i.hay) parts.push(`건초 ${i.hay}`); if (i.drink) parts.push(`음료 ${i.drink}`); if (i.card) parts.push(`출소카드 ${i.card}`); if (i.rod) parts.push('낚싯대'); if (i.fish) parts.push(`물고기 ${i.fish}`); if (ME.keys && ME.keys.length) parts.push(`열쇠 ${ME.keys.length}`); $('#inv').textContent = parts.join('  ') || '인벤토리 비어있음'; },
+  updateInv() { const i = ME.inv; const parts = []; if (i.wood) parts.push(`목재 ${i.wood}`); if (i.meat) parts.push(`고기 ${i.meat}`); if (i.grenade) parts.push(`수류탄 ${i.grenade} (B)`); if (i.tbomb) parts.push(`시한폭탄 ${i.tbomb} (N)`); if (i.mine) parts.push(`지뢰 ${i.mine} (O)`); if (i.c4) parts.push(`C4 ${i.c4} (C 설치 · Y 기폭)`); if (i.food) parts.push(`도시락 ${i.food}`); if (i.medkit) parts.push(`구급상자 ${i.medkit}`); if (i.repairkit) parts.push(`정비키트 ${i.repairkit}`); if (i.jerry) parts.push(`주유통 ${i.jerry}`); if (i.hay) parts.push(`건초 ${i.hay}`); if (i.drink) parts.push(`음료 ${i.drink}`); if (i.card) parts.push(`출소카드 ${i.card}`); if (i.rod) parts.push('낚싯대'); if (i.fish) parts.push(`물고기 ${i.fish}`); if (ME.keys && ME.keys.length) parts.push(`열쇠 ${ME.keys.length}`); $('#inv').textContent = parts.join('  ') || '인벤토리 비어있음'; },
   buildHotbar() { const hb = $('#hotbar'); hb.innerHTML = ''; WEAPON_ORDER.forEach((w, i) => { if (!ME.weapons[w]) return; const s = document.createElement('span'); s.textContent = `${i + 1} ${WEAPONS[w].name}`; s.className = ME.weapon === w ? 'on' : ''; hb.appendChild(s); }); },
   updateWeapon() { const W = WEAPONS[ME.weapon]; $('#wName').textContent = `${W.icon} ${W.name}`; $('#wAmmo').textContent = W.melee ? (W.chop ? '나무를 베면 목재 획득' : '') : `${ME.mag[ME.weapon] || 0} / ${ME.ammo[ME.weapon] || 0}${ME.reloadT > 0 ? ' · 재장전…' : ''}`; this.buildHotbar(); },
   damageFlash(a) { const e = $('#dmgFlash'); e.style.transition = 'none'; e.style.opacity = Math.min(0.9, 0.3 + a); requestAnimationFrame(() => { e.style.transition = 'opacity .5s'; e.style.opacity = 0; }); },
@@ -149,9 +149,9 @@ const UI = {
     const items = [];
     for (const w of WEAPON_ORDER) { const W = WEAPONS[w]; if (!W.price) continue; if (!ME.weapons[w]) items.push({ ic: W.icon, t: W.name, p: W.price, d: W.melee ? '근접 무기' : `탄창 ${W.mag}발 포함`, fn: () => { ME.weapons[w] = 1; if (!W.melee) { ME.mag[w] = W.mag; ME.ammo[w] = (ME.ammo[w] || 0) + W.mag; } selectWeapon(w); this.buildHotbar(); saveGame(); setTimeout(() => CINE_EV.gun(W.name), 150); } }); else if (!W.melee) items.push({ ic: '📦', t: `${W.name} 탄약`, p: W.ammoPrice, d: `+${W.mag * 2}발 (보유 ${ME.ammo[w] || 0})`, stay: true, fn: () => { ME.ammo[w] = (ME.ammo[w] || 0) + W.mag * 2; UI.updateWeapon(); this.openGun(); return true; } }); }
     items.push({ ic: '🦺', t: '방탄조끼', p: 2500, d: ME.armor > 0 ? '이미 입고 있다' : '목숨 +1 (피해 100을 대신 받고 부서짐 · 죽으면 잃음)', dis: ME.armor > 0, disMsg: '이미 방탄조끼를 입고 있다', fn: () => { ME.armor = 100; toast('🦺 방탄조끼 착용 — 피해 100까지 대신 막아 준다'); } });
-    items.push({ ic: '', t: '수류탄 3개', p: 4500, d: `B 키로 던지기 · 2.4초 뒤 폭발 · 보유 ${ME.inv.grenade | 0}개`, stay: true, fn: () => { ME.inv.grenade = (ME.inv.grenade | 0) + 3; UI.updateInv && UI.updateInv(); this.openGun(); return true; } });
-    items.push({ ic: '', t: '시한폭탄 1개', p: 12000, d: `N 키 · 던지면 차·땅에 붙고 6초 뒤 큰 폭발 · 보유 ${ME.inv.tbomb | 0}개`, stay: true, fn: () => { ME.inv.tbomb = (ME.inv.tbomb | 0) + 1; UI.updateInv && UI.updateInv(); this.openGun(); return true; } });
-    items.push({ ic: '', t: '지뢰 2개', p: 9000, d: `O 키 · 발밑에 설치 · 2초 뒤부터 밟으면 폭발 · 보유 ${ME.inv.mine | 0}개`, stay: true, fn: () => { ME.inv.mine = (ME.inv.mine | 0) + 2; UI.updateInv && UI.updateInv(); this.openGun(); return true; } });
+    items.push({ ic: '', t: '수류탄 3개', p: 4500, d: `B 키로 던지기 · 3초 뒤 폭발 · 보유 ${ME.inv.grenade | 0}개`, stay: true, fn: () => { ME.inv.grenade = (ME.inv.grenade | 0) + 3; UI.updateInv && UI.updateInv(); this.openGun(); return true; } });
+    items.push({ ic: '', t: '시한폭탄 1개', p: 12000, d: `N 키 · 던지면 차·땅에 붙고 8초 뒤 큰 폭발 · 보유 ${ME.inv.tbomb | 0}개`, stay: true, fn: () => { ME.inv.tbomb = (ME.inv.tbomb | 0) + 1; UI.updateInv && UI.updateInv(); this.openGun(); return true; } });
+    items.push({ ic: '', t: '지뢰 2개', p: 9000, d: `O 키 · 발밑에 설치 · 3초 뒤부터 가까이 가면 폭발 · 보유 ${ME.inv.mine | 0}개`, stay: true, fn: () => { ME.inv.mine = (ME.inv.mine | 0) + 2; UI.updateInv && UI.updateInv(); this.openGun(); return true; } });
     this.openMenu('🔫 총포사', '무기와 탄약 · 경찰 앞에서 쏘면 수배된다', items);
   },
   openClothes() { WARDROBE.open(); },
@@ -270,6 +270,8 @@ const UI = {
       { ic: '💣', t: `수류탄 ${n('grenade')}`, p: 0, dis: !n('grenade'), disMsg: '없음', fn: () => GRENADE.throw('g') },
       { ic: '⏲️', t: `시한폭탄 ${n('tbomb')}`, p: 0, dis: !n('tbomb'), disMsg: '없음', fn: () => GRENADE.throw('tb') },
       { ic: '🧨', t: `지뢰 ${n('mine')}`, p: 0, dis: !n('mine') || inV, disMsg: '없거나 차 안', fn: () => GRENADE.plant() },
+      { ic: '🧱', t: `C4 ${n('c4')}`, p: 0, dis: !n('c4') || inV, disMsg: '없거나 차 안', fn: () => GRENADE.place('c4') },
+      { ic: '📡', t: 'C4 기폭', p: 0, dis: !GRENADE.list.some(g => g.by === ME.id && g.k === 'c4'), disMsg: '설치한 C4가 없다', fn: () => GRENADE.det() },
       { ic: '🩹', t: `구급상자 ${n('medkit')}`, p: 0, dis: !n('medkit'), disMsg: '없음', fn: () => { ME.inv.medkit--; ME.hp = Math.min(100, ME.hp + 60); toast('🩹 +60 HP'); } },
     ], { phone: 'x', after: box => { const hd = document.createElement('div'); hd.className = 'phbar'; hd.innerHTML = '<span>빠른 메뉴</span>'; box.insertBefore(hd, box.firstChild); this.phIcons(box); const dock = document.createElement('div'); dock.className = 'phdock'; const x = document.createElement('button'); x.type = 'button'; x.className = 'phx'; x.textContent = '✕ 닫기'; x.onclick = () => this.closeMenu(); dock.appendChild(x); box.appendChild(dock); } });
   },
@@ -406,8 +408,8 @@ const UI = {
   setMapZoom(z, cx, cz) { const M = this.mapZ; M.z = clamp(z, 1, 12); const ww = HM.W * HM.res, wh = HM.H * HM.res; M.cx = clamp(cx ?? M.cx, HM.x0, HM.x0 + ww); M.cz = clamp(cz ?? M.cz, HM.z0, HM.z0 + wh); if (M.z <= 1.001) { M.cx = HM.x0 + ww / 2; M.cz = HM.z0 + wh / 2; } this.drawBigMap(); },
   initMapZoom() {
     const cv = $('#bigmapC'), box = $('#bigmap'); cv.style.touchAction = 'none'; const M = this.mapZ; const pts = new Map(); let pd = 0, mv = 0;
-    const toC = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 1400, (e.clientY - r.top) / r.height * 900]; };
-    const zoomAt = (f, px, py) => { const w = this.mapToWorld(px, py); const z2 = clamp(M.z * f, 1, 12); const k2 = this._ms.k / M.z * z2; this.setMapZoom(z2, w.x - (px - 700) / k2, w.z - (py - 450) / k2); };
+    const toC = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * cv.width, (e.clientY - r.top) / r.height * cv.height]; };
+    const zoomAt = (f, px, py) => { const w = this.mapToWorld(px, py); const z2 = clamp(M.z * f, 1, 12); const k2 = this._ms.k / M.z * z2; this.setMapZoom(z2, w.x - (px - cv.width / 2) / k2, w.z - (py - cv.height / 2) / k2); };
     cv.addEventListener('wheel', e => { e.preventDefault(); const [px, py] = toC(e); zoomAt(e.deltaY < 0 ? 1.25 : 0.8, px, py); }, { passive: false });
     cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, toC(e)); mv = 0; if (pts.size === 2) { const [a, b] = [...pts.values()]; pd = Math.hypot(a[0] - b[0], a[1] - b[1]); } try { cv.setPointerCapture(e.pointerId); } catch (_) { } });
     cv.addEventListener('pointermove', e => {
@@ -419,7 +421,7 @@ const UI = {
     const up = e => { pts.delete(e.pointerId); pd = 0; if (!pts.size) setTimeout(() => { this._mdrag = false; }, 60); };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     const bar = document.createElement('div'); bar.style.cssText = 'position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:2';
-    for (const [t, fn] of [['+', () => zoomAt(1.5, 700, 450)], ['-', () => zoomAt(1 / 1.5, 700, 450)], ['내 위치', () => { const a = anchorOf(ME); this.setMapZoom(Math.max(M.z, 4), a.x, a.z); }], ['전체', () => this.setMapZoom(1)]]) { const b = document.createElement('button'); b.className = 'btn b3'; b.textContent = t; b.style.cssText = 'min-width:56px;font-size:20px;padding:10px 12px'; b.onclick = e => { e.stopPropagation(); sfx('ui'); fn(); }; bar.appendChild(b); }
+    for (const [t, fn] of [['+', () => zoomAt(1.5, cv.width / 2, cv.height / 2)], ['-', () => zoomAt(1 / 1.5, cv.width / 2, cv.height / 2)], ['내 위치', () => { const a = anchorOf(ME); this.setMapZoom(Math.max(M.z, 4), a.x, a.z); }], ['전체', () => this.setMapZoom(1)]]) { const b = document.createElement('button'); b.className = 'btn b3'; b.textContent = t; b.style.cssText = 'min-width:56px;font-size:20px;padding:10px 12px'; b.onclick = e => { e.stopPropagation(); sfx('ui'); fn(); }; bar.appendChild(b); }
     box.appendChild(bar);
   },
   openMap() { this.mapZ.z = 1; this.mapOpen = true; $('#bigmap').classList.remove('hidden'); if (document.pointerLockElement) document.exitPointerLock(); this.drawBigMap(); },

@@ -174,7 +174,7 @@ const WORK = LIFE2.reg({
   },
   // ---------- 폰 앱 ----------
   certOpen() {
-    const it = Object.entries(CERTS).map(([k, C2]) => ({ ic: '', t: `${C2.n}${this.cert[k] ? ' (취득)' : ''}`, p: this.cert[k] ? '' : C2.fee, d: this.cert[k] ? `${JOB_BY[C2.job].name} 지원 가능` : `필기 5문제 중 4개 이상 · ${JOB_BY[C2.job].name} 지원에 필요`, dis: !!this.cert[k] || this.certCool > 0, disMsg: this.cert[k] ? '이미 땄다' : `떨어진 직후 — ${Math.ceil(this.certCool)}초 뒤 재응시`, fn: () => LIFE2.quiz(C2.n, C2.Q, 5, 4, r => { this.cert[k] = 1; sfx('levelup'); CINE.big(`${C2.n} 합격`, `${r}/5 정답 · 이제 ${JOB_BY[C2.job].name}에 지원할 수 있다`, '#7fd88a', 3200); saveGame(); }, r => { this.certCool = 120; toast(`불합격 (${r}/5) — 2분 뒤 다시 응시`, 3500); sfx('error'); }) }));
+    const it = Object.entries(CERTS).map(([k, C2]) => ({ ic: '', t: `${C2.n}${this.cert[k] ? ' (취득)' : ''}`, p: this.cert[k] ? '' : C2.fee, d: this.cert[k] ? `${C2.job ? JOB_BY[C2.job].name : '총포사 폭발물 구매'} 지원 가능` : `필기 5문제 중 4개 이상 · ${C2.job ? JOB_BY[C2.job].name : '총포사 폭발물 구매'} 지원에 필요`, dis: !!this.cert[k] || this.certCool > 0, disMsg: this.cert[k] ? '이미 땄다' : `떨어진 직후 — ${Math.ceil(this.certCool)}초 뒤 재응시`, fn: () => LIFE2.quiz(C2.n, C2.Q, 5, 4, r => { this.cert[k] = 1; sfx('levelup'); CINE.big(`${C2.n} 합격`, `${r}/5 정답 · 이제 ${C2.job ? JOB_BY[C2.job].name : '총포사 폭발물 구매'}에 지원할 수 있다`, '#7fd88a', 3200); saveGame(); }, r => { this.certCool = 120; toast(`불합격 (${r}/5) — 2분 뒤 다시 응시`, 3500); sfx('error'); }) }));
     it.push({ ic: '', t: `운전면허${MOVE.lic ? ' (취득)' : ''}`, p: '', d: MOVE.licLine(), fn: () => setTimeout(() => MOVE.licOpen(), 30) });
     UI.openMenu('자격증', '시험 응시료는 응시할 때 낸다 · 떨어지면 2분 뒤 재응시 (플레이 시간)', it);
   },

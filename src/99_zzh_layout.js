@@ -122,4 +122,51 @@ const SAFE_D = {
   all() { for (const el of document.querySelectorAll('#menuBox .item .d')) this.fix(el); },
 };
 { const _om = UI.openMenu; UI.openMenu = function () { const r = _om.apply(this, arguments); try { SAFE_D.all(); } catch (e) { } return r; }; }
-if (window.__SBC) Object.assign(window.__SBC, { LAYOUT, SAFE_D });
+// ---------- 지도 열기 · 조이스틱 자리 ----------
+// 1) 미니맵을 누르면(또는 미니맵 아래 '지도' 단추) 큰 지도가 열린다. 큰 지도 캔버스는 화면 모양(세로·가로)에 맞춰 크기를 다시 잡는다
+// 2) 조이스틱 터치 영역은 왼쪽 위 정보(위치·미니맵·게이지) 아래에서 시작한다 — 가로 화면에서는 게이지를 미니맵 오른쪽으로 옮겨 자리를 확보
+const MAPUI = {
+  fit() {
+    const cv = document.getElementById('bigmapC'); if (!cv) return; const port = innerHeight > innerWidth;
+    const cw = Math.round(innerWidth * (port ? 0.96 : 0.8)), ch = Math.round(innerHeight * (port ? 0.72 : 0.92));
+    const k = Math.max(1.25, Math.min(devicePixelRatio || 1, 2) * 0.8), W = Math.min(2400, Math.round(cw * k)), H = Math.min(2400, Math.round(ch * k));
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+  },
+  init() {
+    if (this._ok) return; const mini = document.getElementById('mini'); if (!mini) return; this._ok = true;
+    const open = e => { if (e) { e.preventDefault(); e.stopPropagation(); } if (!G.started || UI.mapOpen) return; try { sfx('ui'); } catch (_) { } UI.openMap(); };
+    mini.style.pointerEvents = 'auto'; mini.style.cursor = 'pointer'; mini.title = '큰 지도 열기 (M)'; mini.addEventListener('click', open);
+    const b = document.createElement('button'); b.id = 'mapBtn'; b.type = 'button'; b.textContent = '지도'; b.setAttribute('aria-label', '큰 지도 열기'); b.addEventListener('click', open);
+    mini.insertAdjacentElement('afterend', b);
+    const o = UI.openMap; UI.openMap = function () { try { MAPUI.fit(); } catch (_) { } return o.apply(this, arguments); };
+    addEventListener('resize', () => { if (UI.mapOpen) { MAPUI.fit(); try { UI.drawBigMap(); } catch (_) { } } });
+    // 닫기: 단추 · 바깥 어두운 곳 누르기 · Esc
+    const box = document.getElementById('bigmap'); box.addEventListener('click', e => { if (e.target === box) UI.closeMap(); });
+    addEventListener('keydown', e => { if (e.key === 'Escape' && UI.mapOpen) { e.stopPropagation(); UI.closeMap(); } }, true);
+  },
+  joy() {
+    if (!IS_TOUCH || !G.started) return; const joy = document.getElementById('joy'); if (!joy) return;
+    let bot = 0; const W = innerWidth; for (const id of ['topL', 'bars', 'needBars', 'w3stat', 'mapBtn']) { const e = document.getElementById(id); if (!e || !e.offsetParent) continue; const r = e.getBoundingClientRect(); if (r.width && r.left < W * 0.5) bot = Math.max(bot, r.bottom); }
+    const top = Math.round(bot + 12); if (joy._top !== top) { joy._top = top; joy.style.top = top + 'px'; joy.style.height = 'auto'; joy.style.bottom = '0px'; }
+  },
+};
+{
+  const st = document.createElement('style'); st.textContent = `
+#mapBtn{pointer-events:auto;align-self:stretch;margin:-2px 0 2px;padding:3px 0;border:0;border-radius:9px;background:rgba(10,16,28,.72);color:#e8ecf6;font:800 12px 'Noto Sans KR',sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#mapBtn::before{content:'';display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px;border:2px solid #9fd0ff;border-radius:2px}
+body.touch #mapBtn{min-height:30px;font-size:12px}
+#bars{pointer-events:auto}
+#bigmapC{width:auto;height:auto}
+#bigmap .x{right:max(16px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top))}
+/* 가로 화면(폰): 미니맵은 왼쪽, 게이지·지도 단추는 미니맵 오른쪽 → 왼쪽 열이 짧아져 조이스틱 자리가 생긴다 */
+@media (orientation:landscape){
+ body.touch #bars{display:grid!important;grid-template-columns:auto auto;column-gap:8px;row-gap:5px;align-items:center;align-content:start}
+ body.touch #bars>#mini{grid-column:1;grid-row:1 / span 8}
+ body.touch #bars>*:not(#mini){grid-column:2}
+ body.touch #bars>#mapBtn{margin:0;width:84px}
+}
+body.touch #joy{left:env(safe-area-inset-left,0px)}
+`; document.head.appendChild(st);
+  setInterval(() => { try { MAPUI.init(); MAPUI.joy(); } catch (e) { } }, 400);
+}
+if (window.__SBC) Object.assign(window.__SBC, { LAYOUT, SAFE_D, MAPUI });
