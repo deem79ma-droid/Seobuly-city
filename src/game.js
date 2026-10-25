@@ -1,4 +1,4 @@
-// @v 2026102513
+// @v 2026102514
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -6818,7 +6818,7 @@ function initInput() {
     if (k === 'l' && ME.vehicle && ME.vehicle.M.police) ME.vehicle.siren = !ME.vehicle.siren;
     if (k === 'u') COMFORT.unstick(true); if (k === 'z' && ME.vehicle) INP.lookBack = !INP.lookBack;
     if (k === 'j') POLICE.open();
-    if (k === 'q') cycleWeapon(-1); if (k === 'x') ME.dance = -1; if (k === 'b') GRENADE.throw('g'); if (k === 'n') GRENADE.throw('tb'); if (k === 'o') GRENADE.plant();
+    if (k === 'q') cycleWeapon(-1); if (k === 'x') ME.dance = -1; 
     const dm = /^Digit([1-9])$/.exec(e.code); if (dm) { if (typeof INVM !== 'undefined') { if (+dm[1] <= INVM.H) INVM.select(+dm[1] - 1); } else selectWeapon(WEAPON_ORDER[+dm[1] - 1]); }
     if (k === ' ') e.preventDefault();
   });
@@ -9054,7 +9054,7 @@ const NET = {
       case 'stun': case 'wanted': case 'robRes': case 'pedTip': case 'grudge': case 'kill': case 'meat': case 'petDead': case 'adopted': case 'bounty': if (m.to === ME.id) handlePersonal(m); break;
       case 'plotFail': if (m.to === ME.id) { ME.money += Math.max(0, Math.floor(+m.amt || 0)); toast('' + m.msg + ' (환불)'); } break;
       case 'income': if (m.to === ME.id) { const r = ECON.net(Math.max(0, +m.amt || 0) * ECON.rentMul(), 'rent'); ME.money += r.net; sfx('cash'); toast(`임대 수익 ${fmtMoney(r.net)} 수령${r.tax ? ` (세금 -${fmtMoney(r.tax)})` : ''}`); } break;
-      case 'nade': if (m.o && typeof m.o.x === 'number' && isFinite(m.o.x + m.o.y + m.o.z)) { const o = m.o; GRENADE.spawn({ id: String(o.id || '').slice(0, 40) || undefined, k: ['g', 'tb', 'mine', 'c4'].includes(o.k) ? o.k : 'g', sv: o.sv != null ? String(o.sv).slice(0, 40) : undefined, x: +o.x, y: +o.y, z: +o.z, vx: clamp(+o.vx || 0, -60, 60), vy: clamp(+o.vy || 0, -60, 60), vz: clamp(+o.vz || 0, -60, 60), by: f }); } break;
+      case 'nade': if (m.o && typeof m.o.x === 'number' && isFinite(m.o.x + m.o.y + m.o.z)) { const o = m.o; GRENADE.spawn({ id: String(o.id || '').slice(0, 40) || undefined, k: ['g', 'tb', 'mine', 'c4', 'sm', 'mo', 'fb'].includes(o.k) ? o.k : 'g', sv: o.sv != null ? String(o.sv).slice(0, 40) : undefined, x: +o.x, y: +o.y, z: +o.z, vx: clamp(+o.vx || 0, -60, 60), vy: clamp(+o.vy || 0, -60, 60), vz: clamp(+o.vz || 0, -60, 60), by: f }); } break;
       case 'missile': if (m.o && isFinite(+m.o.x + +m.o.y + +m.o.z)) { const o = m.o; MISSILE.spawn({ id: String(o.id || '').slice(0, 40) || (f + '_m' + Math.random()), x: +o.x, y: +o.y, z: +o.z, vx: clamp(+o.vx || 0, -400, 400), vy: clamp(+o.vy || 0, -400, 400), vz: clamp(+o.vz || 0, -400, 400), tg: o.tg ? String(o.tg).slice(0, 40) : null, by: f }); } break;
       case 'c4det': if (Array.isArray(m.ids)) for (const id of m.ids.slice(0, 3)) { const g = GRENADE.list.find(q => q.id === String(id)); if (g && g.by === f && g.k === 'c4') GRENADE.remoteBoom(g.id); } break;
       case 'mineBoom': if (!G.isHost && f === G.hostId) GRENADE.remoteBoom(String(m.id)); break;
@@ -9144,7 +9144,7 @@ const UI = {
     if (IS_TOUCH) { const tb = $('#topL').getBoundingClientRect().bottom; const ch = $('#chat'); const top = Math.round(tb + 6) + 'px'; if (ch.style.top !== top) ch.style.top = top; } // 모바일: 채팅/방 코드 안내가 왼쪽 위 정보창과 겹치지 않게 정보창 바로 아래에
   },
   updateStars(flash) { let s = ''; for (let i = 0; i < 5; i++) s += `<span class="${i < ME.wanted ? 'on' : ''}">★</span>`; $('#stars').innerHTML = ME.wanted ? s : ''; },
-  updateInv() { const i = ME.inv; const parts = []; if (i.wood) parts.push(`목재 ${i.wood}`); if (i.meat) parts.push(`고기 ${i.meat}`); if (i.grenade) parts.push(`수류탄 ${i.grenade} (B)`); if (i.tbomb) parts.push(`시한폭탄 ${i.tbomb} (N)`); if (i.mine) parts.push(`지뢰 ${i.mine} (O)`); if (i.c4) parts.push(`C4 ${i.c4} (C 설치 · Y 기폭)`); if (i.food) parts.push(`도시락 ${i.food}`); if (i.medkit) parts.push(`구급상자 ${i.medkit}`); if (i.repairkit) parts.push(`정비키트 ${i.repairkit}`); if (i.jerry) parts.push(`주유통 ${i.jerry}`); if (i.hay) parts.push(`건초 ${i.hay}`); if (i.drink) parts.push(`음료 ${i.drink}`); if (i.card) parts.push(`출소카드 ${i.card}`); if (i.rod) parts.push('낚싯대'); if (i.fish) parts.push(`물고기 ${i.fish}`); if (ME.keys && ME.keys.length) parts.push(`열쇠 ${ME.keys.length}`); $('#inv').textContent = parts.join('  ') || '인벤토리 비어있음'; },
+  updateInv() { const i = ME.inv; const parts = []; if (i.wood) parts.push(`목재 ${i.wood}`); if (i.meat) parts.push(`고기 ${i.meat}`); if (i.grenade) parts.push(`수류탄 ${i.grenade}`); if (i.tbomb) parts.push(`시한폭탄 ${i.tbomb}`); if (i.mine) parts.push(`지뢰 ${i.mine}`); if (i.c4) parts.push(`C4 ${i.c4} (Y 기폭)`); if (i.smoke) parts.push(`연막탄 ${i.smoke}`); if (i.molotov) parts.push(`화염병 ${i.molotov}`); if (i.flash) parts.push(`섬광탄 ${i.flash}`); if (i.food) parts.push(`도시락 ${i.food}`); if (i.medkit) parts.push(`구급상자 ${i.medkit}`); if (i.repairkit) parts.push(`정비키트 ${i.repairkit}`); if (i.jerry) parts.push(`주유통 ${i.jerry}`); if (i.hay) parts.push(`건초 ${i.hay}`); if (i.drink) parts.push(`음료 ${i.drink}`); if (i.card) parts.push(`출소카드 ${i.card}`); if (i.rod) parts.push('낚싯대'); if (i.fish) parts.push(`물고기 ${i.fish}`); if (ME.keys && ME.keys.length) parts.push(`열쇠 ${ME.keys.length}`); $('#inv').textContent = parts.join('  ') || '인벤토리 비어있음'; },
   buildHotbar() { const hb = $('#hotbar'); hb.innerHTML = ''; WEAPON_ORDER.forEach((w, i) => { if (!ME.weapons[w]) return; const s = document.createElement('span'); s.textContent = `${i + 1} ${WEAPONS[w].name}`; s.className = ME.weapon === w ? 'on' : ''; hb.appendChild(s); }); },
   updateWeapon() { const W = WEAPONS[ME.weapon]; $('#wName').textContent = `${W.icon} ${W.name}`; $('#wAmmo').textContent = W.melee ? (W.chop ? '나무를 베면 목재 획득' : '') : `${ME.mag[ME.weapon] || 0} / ${ME.ammo[ME.weapon] || 0}${ME.reloadT > 0 ? ' · 재장전…' : ''}`; this.buildHotbar(); },
   damageFlash(a) { const e = $('#dmgFlash'); e.style.transition = 'none'; e.style.opacity = Math.min(0.9, 0.3 + a); requestAnimationFrame(() => { e.style.transition = 'opacity .5s'; e.style.opacity = 0; }); },
@@ -9258,9 +9258,9 @@ const UI = {
     const items = [];
     for (const w of WEAPON_ORDER) { const W = WEAPONS[w]; if (!W.price) continue; if (!ME.weapons[w]) items.push({ ic: W.icon, t: W.name, p: W.price, d: W.melee ? '근접 무기' : `탄창 ${W.mag}발 포함`, fn: () => { ME.weapons[w] = 1; if (!W.melee) { ME.mag[w] = W.mag; ME.ammo[w] = (ME.ammo[w] || 0) + W.mag; } selectWeapon(w); this.buildHotbar(); saveGame(); setTimeout(() => CINE_EV.gun(W.name), 150); } }); else if (!W.melee) items.push({ ic: '', t: `${W.name} 탄약`, p: W.ammoPrice, d: `+${W.mag * 2}발 (보유 ${ME.ammo[w] || 0})`, stay: true, fn: () => { ME.ammo[w] = (ME.ammo[w] || 0) + W.mag * 2; UI.updateWeapon(); this.openGun(); return true; } }); }
     items.push({ ic: '', t: '방탄조끼', p: 2500, d: ME.armor > 0 ? '이미 입고 있다' : '목숨 +1 (피해 100을 대신 받고 부서짐 · 죽으면 잃음)', dis: ME.armor > 0, disMsg: '이미 방탄조끼를 입고 있다', fn: () => { ME.armor = 100; toast('방탄조끼 착용 — 피해 100까지 대신 막아 준다'); } });
-    items.push({ ic: '', t: '수류탄 3개', p: 4500, d: `B 키로 던지기 · 3초 뒤 폭발 · 보유 ${ME.inv.grenade | 0}개`, stay: true, fn: () => { ME.inv.grenade = (ME.inv.grenade | 0) + 3; UI.updateInv && UI.updateInv(); this.openGun(); return true; } });
-    items.push({ ic: '', t: '시한폭탄 1개', p: 12000, d: `N 키 · 던지면 차·땅에 붙고 8초 뒤 큰 폭발 · 보유 ${ME.inv.tbomb | 0}개`, stay: true, fn: () => { ME.inv.tbomb = (ME.inv.tbomb | 0) + 1; UI.updateInv && UI.updateInv(); this.openGun(); return true; } });
-    items.push({ ic: '', t: '지뢰 2개', p: 9000, d: `O 키 · 발밑에 설치 · 3초 뒤부터 가까이 가면 폭발 · 보유 ${ME.inv.mine | 0}개`, stay: true, fn: () => { ME.inv.mine = (ME.inv.mine | 0) + 2; UI.updateInv && UI.updateInv(); this.openGun(); return true; } });
+    items.push({ ic: '', t: '수류탄 3개', p: 4500, d: `손 칸에 들고 공격으로 던지기 · 3초 뒤 폭발 · 보유 ${ME.inv.grenade | 0}개`, stay: true, fn: () => { ME.inv.grenade = (ME.inv.grenade | 0) + 3; UI.updateInv && UI.updateInv(); this.openGun(); return true; } });
+    items.push({ ic: '', t: '시한폭탄 1개', p: 12000, d: `손 칸에 들고 공격으로 던지기 · 차·땅에 붙고 5초 뒤 큰 폭발 · 보유 ${ME.inv.tbomb | 0}개`, stay: true, fn: () => { ME.inv.tbomb = (ME.inv.tbomb | 0) + 1; UI.updateInv && UI.updateInv(); this.openGun(); return true; } });
+    items.push({ ic: '', t: '지뢰 2개', p: 9000, d: `손 칸에 들고 공격으로 설치 · 3초 뒤부터 밟으면 폭발 · 보유 ${ME.inv.mine | 0}개`, stay: true, fn: () => { ME.inv.mine = (ME.inv.mine | 0) + 2; UI.updateInv && UI.updateInv(); this.openGun(); return true; } });
     this.openMenu('총포사', '무기와 탄약 · 경찰 앞에서 쏘면 수배된다', items);
   },
   openClothes() { WARDROBE.open(); },
@@ -19365,55 +19365,93 @@ if (window.__SBC) Object.assign(window.__SBC, { COURT2, WARD2, ADF, ARMY, CINE, 
 // 지하철: 표를 사면 열차 객차 안에 타고 가며, 터널 불빛이 지나간다. 도착하면 목적지 역 출구로 나온다.
 // 학교: 교무실에서 정규 수업(무료 · 25초) — 경험치 + 학업 점수(3번마다 지식 +1) · 8분에 한 번 · 하루 4번 · 돈은 주지 않는다
 const BUS2 = {
-  ready: false, L: null, T: 0, segs: [], buses: [], ride: null, _bT: 0, N: 3, SP: 11, DW: 9,
+  // 시내버스: 노선마다 기점 ↔ 종점을 하루 종일 왕복한다 (종점에서 잠깐 쉬었다가 반대 방향으로). 위치는 같은 게임 시각으로 계산 → 모두 같은 자리에 보인다.
+  // 정류장에 서 있는 버스 옆에서 E: 타기(요금은 기존 교통카드/현금 결제) · 정류장에 설 때 E: 내리기
+  ready: false, L: null, lines: [], buses: [], ride: null, _bT: 0, DW: 9, LAY: 22,
+  DEF: [
+    { no: '101', col: 0x2a6ad0, css: '#2a6ad0', D: [7, 9, 1, 4, 3], N: 3, SP: 11 },
+    { no: '102', col: 0x239a4a, css: '#239a4a', D: [12, 10, 1, 5, 6], N: 3, SP: 11 },
+    { no: '103', col: 0xe0861e, css: '#e0861e', D: [14, 9, 2], N: 2, SP: 12 },
+    { no: '9000', col: 0xc8283a, css: '#c8283a', D: [17, 1, 20], N: 2, SP: 16 },
+  ],
   init() {
     if (this.ready || !MOVE.stops || MOVE.stops.length < 4 || typeof ROUTE === 'undefined') return; this.ready = true;
-    const C0 = { x: 760, z: 0 }; let S = MOVE.stops.slice().sort((a, b) => Math.hypot(a.x - C0.x, a.z - C0.z) - Math.hypot(b.x - C0.x, b.z - C0.z)).slice(0, 6);
-    const cx = S.reduce((s, q) => s + q.x, 0) / S.length, cz = S.reduce((s, q) => s + q.z, 0) / S.length; S.sort((a, b) => Math.atan2(a.z - cz, a.x - cx) - Math.atan2(b.z - cz, b.x - cx));
-    const segs = []; let t = 0;
-    for (let i = 0; i < S.length; i++) {
-      const a = S[i], b = S[(i + 1) % S.length]; let P = null; try { P = ROUTE.plan(a.x, a.z, b.x, b.z); } catch (e) { P = null; }
-      if (!P || !P.pts || P.pts.length < 2 || P.len > 3000) { this.ready = false; this.L = null; this._fail = (this._fail || 0) + 1; if (this._fail > 3) this.ready = true; return; }
-      segs.push({ k: 'dw', st: a, t0: t, d: this.DW, at: P.pts[0] }); t += this.DW;
-      segs.push({ k: 'dr', P, t0: t, d: P.len / this.SP, from: a, to: b }); t += P.len / this.SP;
+    const lines = [];
+    for (const D of this.DEF) {
+      const S = D.D.map(id => MOVE.stops.find(q => q.id === id)).filter(Boolean); if (S.length < 2) continue;
+      const legs = []; let ok = true; const plan = (a, b) => { let P = null; try { P = ROUTE.plan(a.x, a.z, b.x, b.z); } catch (e) { P = null; } return P && P.pts && P.pts.length >= 2 && P.len < 6000 ? P : null; };
+      for (let i = 0; i < S.length - 1 && ok; i++) { const f = plan(S[i], S[i + 1]), b = plan(S[i + 1], S[i]); if (!f || !b) ok = false; else legs.push({ f, b }); }
+      if (!ok) continue;
+      const L = Object.assign({}, D, { S, segs: [], T: 0 }); const n = S.length; let t = 0; const seg = (o) => { o.t0 = t; t += o.d; L.segs.push(o); };
+      for (let i = 0; i < n; i++) { seg({ k: 'dw', st: S[i], d: i === 0 ? this.LAY : i === n - 1 ? this.LAY : this.DW, dir: i === n - 1 ? -1 : 1, term: i === 0 || i === n - 1 }); if (i < n - 1) seg({ k: 'dr', P: legs[i].f, d: this.driveT(legs[i].f.len, L.SP), from: S[i], to: S[i + 1], dir: 1 }); }
+      for (let i = n - 2; i >= 1; i--) { seg({ k: 'dr', P: legs[i].b, d: this.driveT(legs[i].b.len, L.SP), from: S[i + 1], to: S[i], dir: -1 }); seg({ k: 'dw', st: S[i], d: this.DW, dir: -1 }); }
+      seg({ k: 'dr', P: legs[0].b, d: this.driveT(legs[0].b.len, L.SP), from: S[1], to: S[0], dir: -1 });
+      L.T = t; lines.push(L);
     }
-    this.segs = segs; this.T = t; this.L = S;
-    const g = this.geo(); for (let k = 0; k < this.N; k++) { const m = new THREE.Mesh(g, MAT.plain); m.add(this.glass()); m.castShadow = G.quality >= 2; m.receiveShadow = false; m.visible = false; scene.add(m); this.buses.push({ m, x: 0, z: 0, yaw: 0, seg: null }); }
+    if (!lines.length) { this.ready = false; this._fail = (this._fail || 0) + 1; if (this._fail > 3) this.ready = true; return; }
+    this.lines = lines; const all = new Set(); for (const L of lines) for (const s of L.S) all.add(s); this.L = [...all];
+    for (const L of lines) { const g = this.geo(L.col); for (let k = 0; k < L.N; k++) { const m = new THREE.Mesh(g, MAT.plain); m.add(this.glass()); const sg = this.sign(L); m.add(sg.front, sg.side1, sg.side2); m.castShadow = G.quality >= 2; m.receiveShadow = false; m.visible = false; scene.add(m); this.buses.push({ m, L, k, sg, x: 0, z: 0, yaw: 0, dw: null }); } }
+    try { if (typeof NPCLIFE !== 'undefined') while (NPCLIFE.pax.length < this.buses.length) NPCLIFE.pax.push([]); } catch (e) { }
   },
-  geo() {
+  driveT(len, sp) { const a = 1.6; return len >= sp * sp / a ? len / sp + sp / a : 2 * Math.sqrt(len / a); },
+  driveS(len, sp, tau) { const a = 1.6; if (len >= sp * sp / a) { const ta = sp / a, T = len / sp + ta; if (tau < ta) return 0.5 * a * tau * tau; if (tau > T - ta) { const r = T - tau; return len - 0.5 * a * r * r; } return 0.5 * a * ta * ta + sp * (tau - ta); } const T = 2 * Math.sqrt(len / a); return tau < T / 2 ? 0.5 * a * tau * tau : len - 0.5 * a * (T - tau) * (T - tau); },
+  geo(col) {
     const mb = new MB(); const L = 11, W = 2.5; const B = (x, y, z, w, h, d, c) => mb.box(x, y, z, w, h, d, C(c));
-    B(0, 0.45, 0, W, 1.15, L, 0x2a8a4a); B(0, 2.75, 0, W, 0.35, L, 0xf2f4f2); B(0, 3.1, 0, W - 0.4, 0.18, L - 2, 0xd8dcd8); // 몸체 · 지붕 · 냉방기
+    B(0, 0.45, 0, W, 1.15, L, col); B(0, 2.75, 0, W, 0.35, L, 0xf2f4f2); B(0, 3.1, 0, W - 0.4, 0.18, L - 2, 0xd8dcd8); // 몸체 · 지붕 · 냉방기
     B(0, 1.6, -L / 2 + 0.05, W - 0.02, 1.15, 0.08, 0x1a2430); B(0, 2.7, 0, W - 0.1, 0.05, L - 0.2, 0xe8ecef); B(0, 1.58, 0, W - 0.1, 0.03, L - 0.3, 0x6a6e76); // 뒷유리 · 실내 천장 · 바닥
     for (let z = -3.6; z <= 3.6; z += 1.5) for (const sx of [-0.62, 0.62]) { if (sx > 0 && z > 1.8) continue; B(sx, 1.6, z, 0.55, 0.42, 0.48, 0x2a5ad0); B(sx, 2.0, z - 0.21, 0.55, 0.5, 0.07, 0x2a5ad0); } // 좌석 (안이 보인다)
     for (let z = -3; z <= 3; z += 3) B(0, 1.6, z, 0.05, 1.12, 0.05, 0xc8ccd2); B(0, 2.5, 0, 0.05, 0.05, L - 1.5, 0xc8ccd2); // 손잡이 봉
-    for (let z = -4.4; z <= 4.4; z += 1.47) for (const sx of [-1, 1]) B(sx * (W / 2 - 0.04), 1.6, z, 0.08, 1.15, 0.1, 0x2a8a4a); // 창틀 기둥 (옆면만)
-    B(0, 0.45, L / 2, W - 0.1, 2.6, 0.06, 0x1a2430); B(0, 2.3, L / 2 + 0.04, 1.6, 0.36, 0.04, 0xffb020); // 앞유리 · 행선지 표시
+    for (let z = -4.4; z <= 4.4; z += 1.47) for (const sx of [-1, 1]) B(sx * (W / 2 - 0.04), 1.6, z, 0.08, 1.15, 0.1, col); // 창틀 기둥 (옆면만)
+    B(0, 0.45, L / 2, W - 0.1, 2.6, 0.06, 0x1a2430); // 앞유리
     B(W / 2 + 0.02, 0.45, 2.6, 0.04, 2.2, 1.1, 0x10161e); B(W / 2 + 0.02, 0.45, -1.4, 0.04, 2.2, 1.1, 0x10161e); // 출입문 (오른쪽)
-    B(0, 0.2, 0, W + 0.04, 0.3, L + 0.04, 0x1e1e22); // 범퍼 띠
+    B(0, 0.2, 0, W + 0.04, 0.3, L + 0.04, 0x1e1e22); B(0, 0.95, 0, W + 0.03, 0.12, L + 0.03, 0xf2f4f2); // 범퍼 띠 · 흰 띠
     for (const z of [3.3, -3.0]) for (const s of [-1, 1]) B(s * (W / 2 - 0.1), 0, z, 0.32, 0.95, 0.95, 0x111111); // 바퀴
     for (const s of [-1, 1]) { B(s * 0.85, 0.75, L / 2 + 0.05, 0.4, 0.22, 0.04, 0xfff4d0); B(s * 0.9, 0.9, -L / 2 - 0.05, 0.3, 0.3, 0.04, 0xc81a1a); }
     return mb.geo();
   },
+  // 행선 표시 (앞: 번호 + 가는 곳 · 옆: 번호 + 기점↔종점)
+  sign(L) {
+    const mk = (w, h, cw, ch) => { const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t })); return { m, cv, t }; };
+    const f = mk(1.9, 0.36, 320, 60); f.m.position.set(0, 2.32, 5.54); const s1 = mk(2.6, 0.34, 420, 56), s2 = mk(2.6, 0.34, 420, 56);
+    s1.m.position.set(1.262, 2.32, 0.4); s1.m.rotation.y = Math.PI / 2; s2.m.position.set(-1.262, 2.32, 0.4); s2.m.rotation.y = -Math.PI / 2;
+    const side = (o) => { const c = o.cv.getContext('2d'); c.fillStyle = '#0a0d12'; c.fillRect(0, 0, 420, 56); c.fillStyle = L.css; c.fillRect(0, 0, 92, 56); c.fillStyle = '#fff'; c.font = '900 34px "Noto Sans KR",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(L.no, 46, 30); c.fillStyle = '#ffb020'; c.font = '700 22px "Noto Sans KR",sans-serif'; c.fillText(`${L.S[0].n} ↔ ${L.S[L.S.length - 1].n}`.slice(0, 26), 256, 30); o.t.needsUpdate = true; };
+    side(s1); side(s2);
+    return { front: f.m, side1: s1.m, side2: s2.m, f, dir: 0 };
+  },
+  drawFront(b, dir) {
+    if (b.sg.dir === dir) return; b.sg.dir = dir; const L = b.L, o = b.sg.f, c = o.cv.getContext('2d'); const to = dir > 0 ? L.S[L.S.length - 1] : L.S[0];
+    c.fillStyle = '#0a0d12'; c.fillRect(0, 0, 320, 60); c.fillStyle = L.css; c.fillRect(0, 0, 86, 60); c.fillStyle = '#fff'; c.font = '900 32px "Noto Sans KR",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(L.no, 43, 32);
+    c.fillStyle = '#ffb020'; let fs = 26; c.font = `800 ${fs}px "Noto Sans KR",sans-serif`; const t = to.n + ' 행'; const w = c.measureText(t).width; if (w > 224) { fs = Math.floor(fs * 224 / w); c.font = `800 ${fs}px "Noto Sans KR",sans-serif`; } c.fillText(t, 203, 32); o.t.needsUpdate = true;
+  },
   clock() { return (G.time || 0) * 60; },
   glass() { const mb = new MB(); const L = 11, W = 2.5; mb.box(W / 2 - 0.01, 1.6, 0, 0.02, 1.15, L - 0.1, C(0x2a3a4a)); mb.box(-W / 2 + 0.01, 1.6, 0, 0.02, 1.15, L - 0.1, C(0x2a3a4a)); return new THREE.Mesh(mb.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false })); },
-  state(k, out) {
-    const T = this.T; let t = ((this.clock() + k * T / this.N) % T + T) % T; let s = this.segs[0];
-    for (const q of this.segs) if (t >= q.t0 && t < q.t0 + q.d) { s = q; break; }
-    if (s.k === 'dw') { const nx = this.segs[(this.segs.indexOf(s) + 1) % this.segs.length]; const p0 = nx.P.pts[0], p1 = nx.P.pts[Math.min(2, nx.P.pts.length - 1)]; out.x = p0.x; out.z = p0.z; out.yaw = Math.atan2(p1.x - p0.x, p1.z - p0.z); out.dw = s.st; out.left = s.t0 + s.d - t; }
-    else { const u = (t - s.t0) * this.SP; const p = ROUTE.pointAt(s.P, u), q = ROUTE.pointAt(s.P, Math.min(s.P.len, u + 3)); out.x = p.x; out.z = p.z; if (Math.hypot(q.x - p.x, q.z - p.z) > 0.2) out.yaw = Math.atan2(q.x - p.x, q.z - p.z); out.dw = null; out.next = s.to; out.left = s.t0 + s.d - t; }
+  tau(b) { const L = b.L, T = L.T; return ((this.clock() + b.k * T / L.N) % T + T) % T; },
+  state(i, out) {
+    const b = this.buses[i], L = b.L; const t = this.tau(b); let si = 0; for (let j = 0; j < L.segs.length; j++) { const q = L.segs[j]; if (t >= q.t0 && t < q.t0 + q.d) { si = j; break; } } const s = L.segs[si];
+    if (s.k === 'dw') { const nx = L.segs[(si + 1) % L.segs.length], pv = L.segs[(si - 1 + L.segs.length) % L.segs.length]; const p0 = nx.P.pts[0], p1 = nx.P.pts[Math.min(2, nx.P.pts.length - 1)]; const pp = pv.P.pts, e1 = pp[pp.length - 1], e0 = pp[Math.max(0, pp.length - 3)];
+      // 앞 구간 끝 → 다음 구간 시작으로 천천히 옮겨 간다 (종점에서는 돌아 나오는 것처럼)
+      const dl = s.term ? 3 : 0, tr = s.term ? 9 : 1.5; const k0 = clamp((t - s.t0 - dl) / tr, 0, 1), k = k0 * k0 * (3 - 2 * k0); const ya = Math.atan2(e1.x - e0.x, e1.z - e0.z), yb = Math.atan2(p1.x - p0.x, p1.z - p0.z);
+      out.x = lerp(e1.x, p0.x, k); out.z = lerp(e1.z, p0.z, k); out.yaw = ya + angDiff(ya, yb) * k; out.dw = s.st; out.left = s.t0 + s.d - t; out.dir = s.dir; out.next = null; out.term = !!s.term; }
+    else { const u = this.driveS(s.P.len, L.SP, t - s.t0); const p = ROUTE.pointAt(s.P, u), q = ROUTE.pointAt(s.P, Math.min(s.P.len, u + 3)); out.x = p.x; out.z = p.z; if (Math.hypot(q.x - p.x, q.z - p.z) > 0.2) out.yaw = Math.atan2(q.x - p.x, q.z - p.z); out.dw = null; out.next = s.to; out.left = s.t0 + s.d - t; out.dir = s.dir; out.term = false; }
     return out;
   },
-  // 이 정류장에 다음 버스가 설 때까지 남은 초
-  eta(st) { let best = 1e9; const T = this.T; const sg = this.segs.find(q => q.k === 'dw' && q.st === st); if (!sg) return null; for (let k = 0; k < this.N; k++) { const t = ((this.clock() + k * T / this.N) % T + T) % T; let d = sg.t0 - t; if (d < -sg.d) d += T; best = Math.min(best, Math.max(0, d)); } return best; },
+  // 이 정류장에 다음 버스가 설 때까지 남은 초 (전체 · 노선별)
+  etas(st) {
+    const R = []; for (const L of this.lines) { if (!L.S.includes(st)) continue; for (const dir of [1, -1]) { let best = 1e9; const sgs = L.segs.filter(q => q.k === 'dw' && q.st === st && (q.dir === dir || (q.term && L.S[dir > 0 ? 0 : L.S.length - 1] === st))); if (!sgs.length) continue;
+      for (const b of this.buses) { if (b.L !== L) continue; const t = this.tau(b); for (const sg of sgs) { let d = sg.t0 - t; if (d < -sg.d) d += L.T; best = Math.min(best, Math.max(0, d)); } }
+      const to = dir > 0 ? L.S[L.S.length - 1] : L.S[0]; if (to !== st) R.push({ L, dir, to, eta: best }); } }
+    return R;
+  },
+  eta(st) { const r = this.etas(st); return r.length ? Math.min(...r.map(q => q.eta)) : null; },
   tick(dt) {
     if (!this.ready) { if ((this._iT = (this._iT || 0) - dt) <= 0) { this._iT = 2; this.init(); } return; }
     if (!this.L) return;
     const cam = camera.position; const vv = ([240, 340, 460, 520][G.quality] || 520);
     this.buses.forEach((b, k) => {
       const yaw0 = b.yaw; this.state(k, b); if (b.yaw === undefined || !Number.isFinite(b.yaw)) b.yaw = yaw0 || 0;
-      b.vy = dampAng(b.vy ?? b.yaw, b.yaw, 6, dt);
-      const vis = Math.hypot(b.x - cam.x, b.z - cam.z) < vv && !INTERIOR.cur && !SUB2.on; b.m.visible = vis;
-      if (vis || (this.ride && this.ride.k === k)) { b.y = groundHeight(b.x, b.z); b.m.position.set(b.x, b.y, b.z); b.m.rotation.y = b.vy; }
+      b.vy = dampAng(b.vy ?? b.yaw, b.yaw, b.dw && b.term ? 2.2 : 6, dt);
+      const vis = Math.hypot(b.x - cam.x, b.z - cam.z) < vv && !INTERIOR.cur && !SUB2.on && !(typeof METRO !== 'undefined' && METRO.isUnder); b.m.visible = vis;
+      if (vis || (this.ride && this.ride.k === k)) { b.y = groundHeight(b.x, b.z); b.m.position.set(b.x, b.y, b.z); b.m.rotation.y = b.vy; this.drawFront(b, b.dir || 1); }
     });
     const R = this.ride;
     if (R) {
@@ -19421,7 +19459,8 @@ const BUS2 = {
       if (ME.dead || ME.jail || ME.vehicle || INTERIOR.cur) { this.off(null, '버스에서 내렸다'); return; }
       const sy = Math.sin(b.vy), cy = Math.cos(b.vy); ME.x = b.x + cy * 0.4 + sy * 1.5; ME.z = b.z - sy * 0.4 + cy * 1.5; ME.y = (b.y ?? groundHeight(b.x, b.z)) + 0.35; ME.vx = ME.vz = ME.vy = 0; INP.mx = INP.mz = 0;
       if (ME.char) ME.char.root.visible = false;
-      if (b.dw && b.dw !== R.from && b.dw !== R.last) { R.last = b.dw; toast(`${b.dw.n} 정류장 — E: 내리기`, 2600); sfx('ui'); }
+      if (b.dw && b.dw !== R.from && b.dw !== R.last) { R.last = b.dw; toast(`${b.dw.n} 정류장${b.term ? ' — 종점입니다' : ''} — E: 내리기`, 2600); sfx('ui'); }
+      if (b.dw && b.term && b.left < 3 && b.dw !== R.from) { this.off(b.dw, `${b.L.no}번 종점 ${b.dw.n}에서 내렸다`); return; }
       if (!b.dw) R.from = null;
     }
     if ((this._bT -= dt) <= 0) { this._bT = 0.3; this.hud(); }
@@ -19430,8 +19469,8 @@ const BUS2 = {
   board(k) {
     if (this.ride || ME.vehicle || MOVE.ride) return; const b = this.buses[k]; if (!b || !b.dw) { toast('버스가 막 떠났다'); return; }
     const f = MOVE.fare(1250); if (f > 0 && !CARD.pay(f)) { toast('요금이 모자라다 (현금+카드)'); sfx('error'); return; }
-    if (MOVE.tcard) MOVE.xfer = f === 0 ? -999 : LIFE2.pt;
-    this.ride = { k, from: b.dw, last: b.dw, t: 0 }; CAM.pitch = Math.max(CAM.pitch, 0.38); sfx('door'); /* 버스 지붕 너머로 거리가 보이게 */ toast(`시내버스 탑승${f ? ' · ' + fmtMoney(f) : ' · 환승 무료'} — 정류장에 설 때 E로 내린다`, 3200); try { LIFE2.ev('transit'); } catch (e) { }
+    if (MOVE.tcard) MOVE.xfer = f === 0 ? -999 : LIFE2.pt; const to = (b.dir || 1) > 0 ? b.L.S[b.L.S.length - 1] : b.L.S[0];
+    this.ride = { k, from: b.dw, last: b.dw, t: 0 }; CAM.pitch = Math.max(CAM.pitch, 0.38); sfx('door'); toast(`${b.L.no}번 버스 (${to.n} 방면) 탑승${f ? ' · ' + fmtMoney(f) : ' · 환승 무료'} — 정류장에 설 때 E로 내린다`, 3200); try { LIFE2.ev('transit'); } catch (e) { }
   },
   off(st, msg) {
     const R = this.ride; if (!R) return; this.ride = null; const b = this.buses[R.k];
@@ -19443,13 +19482,13 @@ const BUS2 = {
     if (!this.L || ME.dead || ME.jail) return;
     if (this.ride) { const b = this.buses[this.ride.k]; if (b.dw) cand(0.1, { label: `${b.dw.n} 정류장에서 내리기`, key: 'E', fn: () => this.off(b.dw) }); return; }
     if (ME.vehicle || INTERIOR.cur || MOVE.ride) return;
-    const n = this.near(9); if (n) cand(n.d - 1, { label: `시내버스 타기 (${MOVE.fare(1250) ? fmtMoney(MOVE.fare(1250)) : '환승 무료'}) · ${Math.ceil(n.b.left)}초 뒤 출발`, key: 'E', fn: () => this.board(n.k) });
+    const n = this.near(9); if (n) { const b = n.b, to = (b.dir || 1) > 0 ? b.L.S[b.L.S.length - 1] : b.L.S[0]; cand(n.d - 1, { label: `${b.L.no}번 버스 타기 · ${to.n} 방면 (${MOVE.fare(1250) ? fmtMoney(MOVE.fare(1250)) : '환승 무료'}) · ${Math.ceil(b.left)}초 뒤 출발`, key: 'E', fn: () => this.board(n.k) }); }
   },
   hud() {
     let el = document.getElementById('busBan'); if (!el) { el = document.createElement('div'); el.id = 'busBan'; document.body.appendChild(el); }
     let t = '';
-    if (this.ride) { const b = this.buses[this.ride.k]; t = b.dw ? `<b>시내버스</b> ${escHtml(b.dw.n)} 정류장 정차 중 · E: 내리기 · ${Math.ceil(b.left)}초 뒤 출발` : `<b>시내버스</b> 다음 정류장: ${escHtml(b.next ? b.next.n : '')} · ${Math.ceil(b.left)}초`; }
-    else if (!ME.vehicle && !INTERIOR.cur && this.L) { for (const s of this.L) if (Math.hypot(s.x - ME.x, s.z - ME.z) < 7) { const e = this.eta(s); if (e !== null) t = e < 1 ? `<b>시내버스</b> ${escHtml(s.n)} — 버스가 서 있다 · 가까이 가서 E` : `<b>시내버스</b> ${escHtml(s.n)} — 다음 버스 ${Math.ceil(e)}초 뒤 도착`; break; } }
+    if (this.ride) { const b = this.buses[this.ride.k]; t = b.dw ? `<b>${b.L.no}번</b> ${escHtml(b.dw.n)} 정류장 정차 중 · E: 내리기 · ${Math.ceil(b.left)}초 뒤 출발` : `<b>${b.L.no}번</b> 다음 정류장: ${escHtml(b.next ? b.next.n : '')} · ${Math.ceil(b.left)}초`; }
+    else if (!ME.vehicle && !INTERIOR.cur && this.L) { for (const s of this.L) if (Math.hypot(s.x - ME.x, s.z - ME.z) < 7) { const E = this.etas(s).sort((a, b) => a.eta - b.eta).slice(0, 3); if (E.length) t = `<b>${escHtml(s.n)}</b> ` + E.map(q => `${q.L.no}번 ${escHtml(q.to.n)}행 ${q.eta < 1 ? '정차 중' : Math.ceil(q.eta) + '초'}`).join(' · '); break; } }
     if (!t) { if (el.classList.contains('on')) el.classList.remove('on'); return; }
     if (el._t !== t) { el._t = t; el.innerHTML = `<i></i>${t}`; } if (!el.classList.contains('on')) el.classList.add('on');
   },
@@ -19965,7 +20004,7 @@ CERTS.blast = { n: '화약류 취급 면허', fee: 200000, job: null, clean: tru
           if (!lic) { it.dis = true; it.disMsg = '화약류 취급 면허가 필요하다 (폰 > 일 > 자격증)'; it.d = '면허 필요 · ' + it.d; }
           else if ((inv[key] | 0) + add > C[key]) { it.dis = true; it.disMsg = `최대 ${C[key]}개까지 가지고 다닐 수 있다`; } };
         fix(/^수류탄/, 'grenade', ` · 최대 ${C.grenade}개`, 3); fix(/^시한폭탄/, 'tbomb', ` · 최대 ${C.tbomb}개`, 1); fix(/^지뢰/, 'mine', ` · 최대 ${C.mine}개`, 1 + 1);
-        const c4 = { ic: '', t: 'C4 폭약 1개', p: 25000, d: `C 키(폰: ) 설치 · 차에 붙일 수 있다 · Y 키로 150m 안에서 원격 기폭 · 보유 ${inv.c4 | 0}개`, stay: true, fn: () => { inv.c4 = Math.min(C.c4, (inv.c4 | 0) + 1); UI.updateInv && UI.updateInv(); UI.openGun(); return true; } };
+        const c4 = { ic: '', t: 'C4 폭약 1개', p: 25000, d: `손 칸에 들고 공격으로 설치 · 차에 붙일 수 있다 · Y 키(폰: 기폭 버튼)로 150m 안에서 원격 기폭 · 보유 ${inv.c4 | 0}개`, stay: true, fn: () => { inv.c4 = Math.min(C.c4, (inv.c4 | 0) + 1); UI.updateInv && UI.updateInv(); UI.openGun(); return true; } };
         if (!lic) { c4.dis = true; c4.disMsg = '화약류 취급 면허가 필요하다 (폰 > 일 > 자격증)'; c4.d = '면허 필요 · ' + c4.d; } else if ((inv.c4 | 0) >= C.c4) { c4.dis = true; c4.disMsg = `최대 ${C.c4}개까지`; }
         const i = items.findIndex(x => /^지뢰/.test(x.t)); items.splice(i >= 0 ? i + 1 : items.length, 0, c4);
         if (!lic) d = (d || '') + ' · 폭발물은 화약류 취급 면허가 있어야 산다';
@@ -20121,7 +20160,7 @@ GRENADE.hostOk = function (m, f) {
 // ---------- 조작: PC 키 C 설치 · Y 기폭 / 폰 단추 ----------
 addEventListener('keydown', e => {
   if (!G.started || e.repeat || winOpen() || (typeof PHOTO !== 'undefined' && PHOTO.on)) return; const t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA') return;
-  const k = (e.key || '').toLowerCase(); if (k === 'c' && !ME.vehicle) GRENADE.place('c4'); else if (k === 'y') GRENADE.det();
+  const k = (e.key || '').toLowerCase(); if (k === 'y') GRENADE.det();
 });
 const BOMBUI = {
   init() {
@@ -20211,7 +20250,7 @@ if (window.__SBC) Object.assign(window.__SBC, { PSAVE, saveGame, loadSave: () =>
 // ================= 소지품: 손 4칸 + 가방 4칸 · 물건마다 무게 =================
 // · 손 4칸(빠르게 꺼내 쓰는 칸)에 든 것만 바로 쓸 수 있다. 가방 4칸은 보관용 — 쓰려면 손으로 옮긴다
 // · 8칸이 다 차면 새로 생긴 물건은 바닥에 가방째 내려놓는다 (가득 찬 채로는 떨어진 가방을 줍지 않는다)
-// · 물건마다 무게가 있어서 많이 들수록 걷기·뛰기·점프가 느려지고 지친다 (차·오토바이·헬기·배를 타면 상관없다)
+// · 물건마다 무게가 있어서 많이 들수록 걷기·뛰기·점프가 느려지고 지친다 (차·오토바이·헬기를 타면 상관없다)
 // · PC: 1~4 손 칸 · 휠/Q 넘기기 · I 소지품 / 폰: 화면 아래 칸 누르기 · 가방 버튼
 const ITEM_KG = {
   bat: 1.0, axe: 2.2, pistol: 1.1, smg: 3.0, shotgun: 3.6, rifle: 3.8, sniper: 6.5,
@@ -20272,7 +20311,7 @@ const INVM = {
   },
   all() {
     const L = []; for (const w of WEAPON_ORDER) if (w !== 'fist' && ME.weapons[w]) L.push('w:' + w);
-    for (const k of ['grenade', 'tbomb', 'mine', 'c4']) if ((ME.inv[k] | 0) > 0) L.push('i:' + k);
+    for (const k of ['grenade', 'tbomb', 'mine', 'c4', 'smoke', 'molotov', 'flash']) if ((ME.inv[k] | 0) > 0) L.push('i:' + k);
     for (const k in ME.inv) { if (this.EXPL[k] || k === 'fishV') continue; if ((ME.inv[k] | 0) > 0 && this.name('i:' + k)) L.push('i:' + k); }
     return L;
   },
@@ -20436,7 +20475,7 @@ body.driving #hb{opacity:.6}`;
 <div><div class="lbl">손 <small>바로 쓰는 칸 · ${IS_TOUCH ? '화면 아래' : '1~4 키'}</small></div><div class="row">${hand}</div>
 <div class="lbl">가방 <small>보관 · 쓰려면 손으로 꺼낸다</small></div><div class="row">${bag}</div></div>
 <div class="info">${info}</div>
-<div class="hint">무거우면 걷고 뛰는 게 느려지고 빨리 지친다 · 차·오토바이·헬기·배를 타면 상관없다 · 칸이 다 차면 새 물건은 바닥에 내려놓는다</div></div>`;
+<div class="hint">무거우면 걷고 뛰는 게 느려지고 빨리 지친다 · 차·오토바이·헬기를 타면 상관없다 · 칸이 다 차면 새 물건은 바닥에 내려놓는다</div></div>`;
     const s = innerHeight < 520 ? 54 : Math.floor(Math.max(46, Math.min(64, (Math.min(460, innerWidth * 0.96) - 60) / 4))); w.querySelectorAll('.row').forEach(x => x.style.setProperty('--s', s + 'px'));
     w.querySelector('.box').onclick = e => {
       const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const d = b.dataset;
@@ -20854,111 +20893,158 @@ BOMBUI.opts = function () {
 };
 if (window.__SBC) Object.assign(window.__SBC, { THROWAIM, GRENADE });
 
-// ================= 지하철 (진짜 지하) : 도시 밑에 역 · 터널 · 달리는 열차 =================
-// · 역은 실제 그 자리 땅 밑에 있다. 길가 입구(유리 지붕)의 계단으로 걸어 내려가면 지하 1층 대합실 → 개찰구 → 지하 2층 승강장.
-// · 역과 역 사이는 진짜 터널로 이어져 있고, 열차 4편성이 시간표대로 오간다 (모두 같은 게임 시각으로 계산 → 다 같은 자리에 보인다).
-// · 열차가 서서 문이 열리면 걸어서 탄다 → 객차 안을 걸어 다닐 수 있고, 창밖으로 터널 불빛이 지나간다 → 다음 역에서 문이 열리면 걸어서 내린다.
-// · 지상은 계단 입구 부분만 땅이 뚫려 보인다 (가까운 입구 한 곳). 나머지 지하 공간은 땅 밑에 있어서 위에서는 안 보인다.
+// ================= 지하철 v3 (진짜 지하) : 1호선 · 2호선 · 환승역 · 역마다 출구 여러 개 · 종착역 회차선 =================
+// · 역은 실제 그 자리 땅 밑에 있다. 지상 출구(유리 지붕)의 계단으로 내려가면 지하 1층 대합실 → 개찰구 → 승강장.
+// · 1호선(보라)은 지하 2층, 2호선(초록)은 더 깊은 지하 3층을 달린다. 광장역에서는 1호선 승강장 계단으로 더 내려가면 2호선으로 갈아탈 수 있다.
+// · 열차는 하루 종일 시간표대로 왕복한다. 종착역에서는 손님을 내리고 → 역 뒤 회차선으로 들어가 → 선로를 바꿔 → 반대쪽 승강장으로 다시 들어온다 (사라지지 않는다).
+// · 모든 위치는 같은 게임 시각으로 계산 → 누구 화면에서나 열차가 같은 자리에 보인다.
+// · 지상은 가까운 출구 한 곳만 땅이 뚫려 보인다. 나머지 지하 공간은 땅 밑에 있어서 위에서는 안 보인다.
 const METRO = {
-  B1: -6.5, B2: -13, PZ0: -11, PZ1: -0.5, TS: -13.25, TN: 1.75, MID: -5.75, PX: 46, TX: 70,
-  CARS: [-36, -18, 0, 18, 36], DOFF: [-6.5, -2.2, 2.2, 6.5], NT: 4,
-  S: [], ready: false, cur: null, paid: false, cool: 0, crowd: [], spawnT: 0, _bT: 0, ride: null, deep: false, trains: [], links: [], seq: [], P: 0,
+  B1: -6.5, B2: -13, B3: -21.5, HW: 6.5, TO: 8.75, ZC: -7, PX: 48, TX: 74, CX: 34, CZ0: -17, CZ1: 15, TAIL: 140, TEND: 200,
+  CARS: [-36, -18, 0, 18, 36], DOFF: [-6.5, -2.2, 2.2, 6.5],
+  LINES: [
+    { id: 1, n: '1호선', col: 0x7a4ad0, css: '#7a4ad0', lit: 0xc8b0ff, NT: 4, D: [4, 1, 9] },
+    { id: 2, n: '2호선', col: 0x1f9a52, css: '#1f9a52', lit: 0x9dffc0, NT: 3, D: [10, 1, 2] },
+  ],
+  NAMES: { 4: '서불리역', 1: '광장역', 9: '지올르역', 10: '캥지베시장역', 2: '서불리북부역' },
+  // 출구: 대합실 벽의 문(ox, oz)에서 바깥(ux, uz)으로 → 2m 평지 → 계단(13.3m)으로 지상까지
+  EXITS: [{ no: 1, ox: -14, oz: 15, ux: 0, uz: 1 }, { no: 2, ox: 14, oz: 15, ux: 0, uz: 1 }, { no: 3, ox: 34, oz: 8, ux: 1, uz: 0 }, { no: 4, ox: -34, oz: 8, ux: -1, uz: 0 }],
+  S: [], ready: false, cur: null, paid: false, cool: 0, crowd: [], spawnT: 0, _bT: 0, ride: null, deep: false, isUnder: false,
   doorsX() { const L = []; for (const c of this.CARS) for (const o of this.DOFF) L.push(c + o); return L; },
-  // ---------- 처음 한 번: 입구 자리 찾기 · 노선 · 시간표 · 터널 · 열차 ----------
+  laneZ(sd) { return this.ZC + (sd === 'N' ? this.TO : -this.TO); },
+  side(lv, dir) { return dir > 0 ? lv.fwd : lv.bwd; },
+  // 출구 좌표: a = 문에서 바깥쪽 거리, b = 옆 (계단 쪽 -, 에스컬레이터 쪽 +)
+  EX(e, a, b) { return { x: e.ox + a * e.ux + b * e.uz, z: e.oz + a * e.uz - b * e.ux }; },
+  ERect(e, a0, a1, b0, b1) { const p = this.EX(e, a0, b0), q = this.EX(e, a1, b1); return { x0: Math.min(p.x, q.x), x1: Math.max(p.x, q.x), z0: Math.min(p.z, q.z), z1: Math.max(p.z, q.z) }; },
+  stairN(drop) { return Math.max(4, Math.round(Math.abs(drop) / 0.3)); },
+  // ---------- 처음 한 번: 역 자리 · 노선 · 시간표 · 터널 · 열차 ----------
   init() {
     if (this.ready || !MOVE.subs || MOVE.subs.length < 2 || !G.started) return; this.ready = true;
     try { STN2.done = true; if (STN2.g) { scene.remove(STN2.g); STN2.g = null; } } catch (e) { }
-    this.S = MOVE.subs.map((st, i) => { const P = this.findEntry(st); const O = { x: P.x, y: LAND, z: P.z - 31 }; return { i, st, P, O, hole: { x0: O.x - 3.8, x1: O.x + 3.8, z0: O.z + 20.5, z1: O.z + 29.3 }, b: null }; });
-    for (const s of this.S) { s.st.x = s.O.x; s.st.z = s.O.z + 31; } // 지도 · 폰 길안내의 역 위치 = 진짜 입구
-    const n = this.S.length;
-    for (const s of this.S) { const nx = this.S[s.i + 1], pv = this.S[s.i - 1]; const h = nx ? Math.sign(nx.O.x - s.O.x) || 1 : Math.sign(s.O.x - pv.O.x) || 1; s.h = h; s.fwd = h < 0 ? 'N' : 'S'; s.bwd = s.fwd === 'N' ? 'S' : 'N'; }
-    // 노선: 역 가운데 → 역 끝 → 곡선 터널 → 다음 역 끝 → 다음 역 가운데
-    this.links = [];
-    for (let i = 0; i < n - 1; i++) {
-      const A = this.S[i], B = this.S[i + 1], h = Math.sign(B.O.x - A.O.x) || 1, cA = { x: A.O.x, z: A.O.z + this.MID }, cB = { x: B.O.x, z: B.O.z + this.MID };
-      const eA = { x: cA.x + h * this.TX, z: cA.z }, eB = { x: cB.x - h * this.TX, z: cB.z }; const D = clamp(Math.abs(eB.x - eA.x) * 0.45, 30, 420);
-      const pts = []; for (let x = 0; x < this.TX; x += 6) pts.push({ x: cA.x + h * x, z: cA.z });
-      const N = Math.max(12, Math.ceil(Math.hypot(eB.x - eA.x, eB.z - eA.z) / 4)); for (let k = 0; k <= N; k++) { const t = k / N, u = 1 - t; const p1x = eA.x + h * D, p2x = eB.x - h * D; pts.push({ x: u * u * u * eA.x + 3 * u * u * t * p1x + 3 * u * t * t * p2x + t * t * t * eB.x, z: u * u * u * eA.z + 3 * u * u * t * eA.z + 3 * u * t * t * eB.z + t * t * t * eB.z }); }
-      for (let x = this.TX - 6; x >= 0; x -= 6) pts.push({ x: cB.x - h * x, z: cB.z }); pts[pts.length - 1] = { x: cB.x, z: cB.z };
-      const center = this.mkPath(pts); this.links.push({ center, fwd: this.lane(pts, false), bwd: this.lane(pts.slice().reverse(), false), from: i, to: i + 1 });
+    const byD = {}; this.S = [];
+    const getSt = (d) => {
+      if (byD[d]) return byD[d]; const nm = this.NAMES[d]; let st = MOVE.subs.find(q => q.n === nm);
+      if (!st) { const D = DISTRICTS.find(q => q.id === d); if (!D) return null; let n = null; try { n = ROUTE.nearestOnRoad(D.cx - 40, D.cz - 40); } catch (e) { } st = n ? { n: nm, x: n.x, z: n.z } : { n: nm, x: D.cx, z: D.cz }; MOVE.subs.push(st); }
+      const s = { i: this.S.length, st, n: nm, lv: [], b: null, _cols: [] }; this.S.push(s); byD[d] = s; return s;
+    };
+    for (const L of this.LINES) { L.S = L.D.map(getSt).filter(Boolean); L.trains = []; L.links = []; L.seq = []; L.P = 0; }
+    this.LINES = this.LINES.filter(L => L.S.length >= 2);
+    // 역 자리 (출구가 많이 나올 수 있는 곳)
+    for (const s of this.S) {
+      const P = this.findO(s); s.O = { x: P.x, y: LAND, z: P.z };
+      s.exits = this.EXITS.filter(e => P.ok.includes(e.no)).map(e => { const h = this.ERect(e, 6.5, 15.3, -3.8, 3.8); const t = this.EX(e, 16.4, -1.8); return Object.assign({}, e, { hole: { x0: s.O.x + h.x0, x1: s.O.x + h.x1, z0: s.O.z + h.z0, z1: s.O.z + h.z1 }, top: { x: s.O.x + t.x, z: s.O.z + t.z } }); });
+      if (!s.exits.length) { const e = this.EXITS[0]; const h = this.ERect(e, 6.5, 15.3, -3.8, 3.8); const t = this.EX(e, 16.4, -1.8); s.exits = [Object.assign({}, e, { hole: { x0: s.O.x + h.x0, x1: s.O.x + h.x1, z0: s.O.z + h.z0, z1: s.O.z + h.z1 }, top: { x: s.O.x + t.x, z: s.O.z + t.z } })]; }
+      s.st.x = s.exits[0].top.x; s.st.z = s.exits[0].top.z; // 지도 · 폰 길안내의 역 위치 = 진짜 출구
     }
-    this.schedule(); this.buildTunnels(); this.buildEntrances(); this.buildTrains();
+    // 승강장 층 (노선마다): 1호선 지하 2층, 2호선 지하 3층 · 광장역은 1호선 승강장에서 2호선으로 내려간다
+    for (const L of this.LINES) {
+      const n = L.S.length;
+      L.S.forEach((s, i) => {
+        const nx = L.S[i + 1], pv = L.S[i - 1]; const h = nx ? Math.sign(nx.O.x - s.O.x) || 1 : Math.sign(s.O.x - pv.O.x) || 1;
+        const PY = L.id === 1 ? this.B2 : this.B3; const parent = s.lv.find(q => q.PY > PY) || null;
+        const from = parent || 'B1', yu = parent ? parent.PY : this.B1, ns = this.stairN(yu - PY), run = ns * 0.5;
+        const xt = parent ? parent.xb + 4 : 8;
+        s.lv.push({ L, li: i, s, PY, from, xt, xb: xt + run, ns, h, fwd: h < 0 ? 'N' : 'S', bwd: h < 0 ? 'S' : 'N', T: { N: { ph: 'away', t: 30, open: 0 }, S: { ph: 'away', t: 30, open: 0 } } });
+      });
+      // 노선: 역 가운데 → 역 끝 → 곡선 터널 → 다음 역 끝 → 다음 역 가운데
+      for (let i = 0; i < n - 1; i++) {
+        const A = L.S[i], B = L.S[i + 1], h = Math.sign(B.O.x - A.O.x) || 1, cA = { x: A.O.x, z: A.O.z + this.ZC }, cB = { x: B.O.x, z: B.O.z + this.ZC };
+        const eA = { x: cA.x + h * this.TX, z: cA.z }, eB = { x: cB.x - h * this.TX, z: cB.z }; const D = clamp(Math.abs(eB.x - eA.x) * 0.45, 30, 420);
+        const pts = []; for (let x = 0; x < this.TX; x += 6) pts.push({ x: cA.x + h * x, z: cA.z });
+        const N = Math.max(12, Math.ceil(Math.hypot(eB.x - eA.x, eB.z - eA.z) / 4)); for (let k = 0; k <= N; k++) { const t = k / N, u = 1 - t; const p1x = eA.x + h * D, p2x = eB.x - h * D; pts.push({ x: u * u * u * eA.x + 3 * u * u * t * p1x + 3 * u * t * t * p2x + t * t * t * eB.x, z: u * u * u * eA.z + 3 * u * u * t * eA.z + 3 * u * t * t * eB.z + t * t * t * eB.z }); }
+        for (let x = this.TX - 6; x >= 0; x -= 6) pts.push({ x: cB.x - h * x, z: cB.z }); pts[pts.length - 1] = { x: cB.x, z: cB.z };
+        L.links.push({ center: this.mkPath(pts), fwd: this.lane(pts), bwd: this.lane(pts.slice().reverse()), from: i, to: i + 1 });
+      }
+      // 종착역 회차선: 도착한 선로로 역 뒤까지 들어갔다가 → 선로를 바꿔 반대쪽 승강장으로
+      L.tail = {};
+      for (const ti of [0, n - 1]) {
+        const s = L.S[ti], o = ti === 0 ? L.S[1] : L.S[n - 2]; const hT = Math.sign(s.O.x - o.O.x) || 1; const cx = s.O.x, cz = s.O.z + this.ZC, zA = cz - hT * this.TO, zB = cz + hT * this.TO;
+        const po = []; for (let x = 0; x <= this.TAIL; x += 7) po.push({ x: cx + hT * x, z: zA });
+        const pi = [{ x: cx + hT * this.TAIL, z: zA }, { x: cx + hT * 122, z: zA }]; for (let k = 1; k <= 14; k++) { const u = k / 14, sm = u * u * (3 - 2 * u); pi.push({ x: cx + hT * (122 - 40 * u), z: zA + (zB - zA) * sm }); } for (let x = 76; x >= 0; x -= 7) pi.push({ x: cx + hT * x, z: zB }); pi[pi.length - 1] = { x: cx, z: zB };
+        L.tail[ti] = { out: this.mkPath(po), inn: this.mkPath(pi), hT, cx, cz };
+      }
+      this.schedule(L);
+    }
+    this.buildTunnels(); this.buildEntrances(); this.buildTrains();
     // 예전 지상 지하철 표지(보라 상자)는 치우고 버스 정류장만 다시 그린다
     try { if (MOVE.mesh) { scene.remove(MOVE.mesh); MOVE.mesh.geometry.dispose(); const mb = new MB(); for (const st of MOVE.stops || []) { const y = groundHeight(st.x, st.z); if (!Number.isFinite(y)) continue; mb.box(st.x, y, st.z, 0.12, 2.6, 0.12, C(0x8a929c)); mb.box(st.x, y + 2.25, st.z, 0.7, 0.55, 0.08, C(0x1a6ad0)); mb.box(st.x, y + 2.3, st.z + 0.05, 0.5, 0.18, 0.02, C(0xffffff)); } MOVE.mesh = new THREE.Mesh(mb.geo(), MAT.plain); MOVE.mesh.receiveShadow = true; scene.add(MOVE.mesh); } } catch (e) { }
     this.setupClip();
     try { if (grassMesh && grassMesh.material && this.PL) { const m = grassMesh.material; m.clippingPlanes = this.PL; m.clipIntersection = true; m.needsUpdate = true; } } catch (e) { }
   },
-  findEntry(st) {
-    const ok = (px, pz) => {
-      if (Math.hypot(px - st.x, pz - st.z) < 6) return false;
-      for (const p of (typeof PLOTS !== 'undefined' ? PLOTS : [])) if (Math.hypot(p.x - px, p.z - pz) < 26) return false;
-      for (let x = px - 4.6; x <= px + 4.61; x += 1.5) for (let z = pz - 11.5; z <= pz + 2.51; z += 1.5) {
-        if (roadDistAt(x, z) < 5.5) return false; const h = terrainH(x, z); if (Math.abs(h - LAND) > 0.6 || landF(x, z) < 0.995) return false;
-        if (resolveCircle(x, z, 0.6, LAND + 0.4, 1.5).hit) return false;
-      }
-      return true;
+  findO(s) {
+    const st = s.st; const plots = typeof PLOTS !== 'undefined' ? PLOTS : [];
+    const okPt = (x, z) => { if (roadDistAt(x, z) < 5.5) return false; const h = terrainH(x, z); if (Math.abs(h - LAND) > 0.6 || landF(x, z) < 0.995) return false; if (resolveCircle(x, z, 0.6, LAND + 0.4, 1.5).hit) return false; return true; };
+    const exitOk = (ox, oz, e) => {
+      const c = this.EX(e, 11, 0); for (const p of plots) if (Math.hypot(p.x - (ox + c.x), p.z - (oz + c.z)) < 24) return false;
+      for (const o of this.S) if (o !== s && o.O && Math.hypot(o.O.x - ox, o.O.z - oz) < 160) return false;
+      for (let a = 6; a <= 16.7; a += 2.1) for (let b = -4.6; b <= 6.0; b += 2.65) { const q = this.EX(e, a, b); if (!okPt(ox + q.x, oz + q.z)) return false; } return true;
     };
-    for (let r = 8; r <= 90; r += 3) for (let a = 0; a < 24; a++) { const x = st.x + Math.cos(a / 24 * TAU) * r, z = st.z + Math.sin(a / 24 * TAU) * r; if (ok(x, z)) return { x, z }; }
-    return { x: st.x + 8, z: st.z + 8 };
+    let best = null, bs = -1;
+    for (let r = 0; r <= 114; r += 6) { const na = r ? 24 : 1; for (let a = 0; a < na; a++) { const ox = st.x + Math.cos(a / na * TAU) * r, oz = st.z + Math.sin(a / na * TAU) * r; const ok = []; for (const e of this.EXITS) if (exitOk(ox, oz, e)) ok.push(e.no); if (ok.length > bs) { bs = ok.length; best = { x: ox, z: oz, ok }; if (bs >= 4) return best; } } if (bs >= 3 && r >= 42) return best; }
+    return best && bs > 0 ? best : { x: st.x, z: st.z - 31, ok: [1] };
   },
   mkPath(pts) { const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)); return { pts, cum, L: cum[cum.length - 1] }; },
-  lane(pts) { // 진행 방향 오른쪽 7.5m (오른쪽 통행)
-    const out = []; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; let tx = b.x - a.x, tz = b.z - a.z; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; out.push({ x: pts[i].x + 7.5 * tz, z: pts[i].z - 7.5 * tx }); }
+  lane(pts) { // 진행 방향 오른쪽 (오른쪽 통행)
+    const out = [], o = this.TO; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; let tx = b.x - a.x, tz = b.z - a.z; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; out.push({ x: pts[i].x + o * tz, z: pts[i].z - o * tx }); }
     return this.mkPath(out);
   },
   at(P, s, out = {}) { // 경로 위 s 지점 (양 끝 밖은 직선으로 늘린다)
     const C = P.cum, p = P.pts; let i = 0; if (s <= 0) i = 0; else if (s >= P.L) i = p.length - 2; else { let lo = 0, hi = C.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (C[m] <= s) lo = m; else hi = m; } i = lo; }
-    const a = p[i], b = p[i + 1], seg = C[i + 1] - C[i] || 1; const t = (s - C[i]) / seg; let tx = (b.x - a.x) / seg, tz = (b.z - a.z) / seg; out.x = a.x + (b.x - a.x) * t; out.z = a.z + (b.z - a.z) * t; out.tx = tx; out.tz = tz; return out;
+    const a = p[i], b = p[i + 1], seg = C[i + 1] - C[i] || 1; const t = (s - C[i]) / seg; const tx = (b.x - a.x) / seg, tz = (b.z - a.z) / seg; out.x = a.x + (b.x - a.x) * t; out.z = a.z + (b.z - a.z) * t; out.tx = tx; out.tz = tz; return out;
   },
   runT(L) { const vm = 17, a = 1.0; return L >= vm * vm / a ? L / vm + vm / a : 2 * Math.sqrt(L / a); },
   runS(L, tau) { const vm = 17, a = 1.0; if (L >= vm * vm / a) { const ta = vm / a, T = L / vm + ta; if (tau < ta) return 0.5 * a * tau * tau; if (tau > T - ta) { const r = T - tau; return L - 0.5 * a * r * r; } return 0.5 * a * ta * ta + vm * (tau - ta); } const T = 2 * Math.sqrt(L / a); return tau < T / 2 ? 0.5 * a * tau * tau : L - 0.5 * a * (T - tau) * (T - tau); },
-  schedule() {
-    const n = this.S.length, seq = [], L = this.links;
-    for (let i = 0; i < n; i++) { seq.push({ k: 'dwell', st: i, dir: 1, d: i === 0 ? 26 : 22, path: i < n - 1 ? L[i].fwd : L[i - 1].fwd, s: i < n - 1 ? 0 : null }); if (i < n - 1) seq.push({ k: 'run', dir: 1, path: L[i].fwd, d: this.runT(L[i].fwd.L), from: i, to: i + 1 }); }
-    seq.push({ k: 'hide', d: 14, st: n - 1 });
-    for (let i = n - 1; i >= 0; i--) { seq.push({ k: 'dwell', st: i, dir: -1, d: i === n - 1 ? 26 : 22, path: i > 0 ? L[i - 1].bwd : L[0].bwd, s: i > 0 ? 0 : null }); if (i > 0) seq.push({ k: 'run', dir: -1, path: L[i - 1].bwd, d: this.runT(L[i - 1].bwd.L), from: i, to: i - 1 }); }
-    seq.push({ k: 'hide', d: 14, st: 0 });
+  // 시간표: 정방향으로 끝까지 → 회차 → 역방향으로 끝까지 → 회차 → 반복 (하루 1440초에 딱 맞춘다)
+  schedule(L) {
+    const n = L.S.length, seq = [], K = L.links; const turn = (ti) => { const T = L.tail[ti]; seq.push({ k: 'tout', st: ti, path: T.out, d: this.runT(T.out.L) }); seq.push({ k: 'trev', st: ti, path: T.out, d: 10 }); seq.push({ k: 'tin', st: ti, path: T.inn, d: this.runT(T.inn.L) }); };
+    for (let i = 0; i < n; i++) { seq.push({ k: 'dwell', st: i, dir: 1, d: i === 0 ? 26 : i === n - 1 ? 16 : 22, path: i < n - 1 ? K[i].fwd : K[i - 1].fwd, s: i < n - 1 ? 0 : null }); if (i < n - 1) seq.push({ k: 'run', dir: 1, path: K[i].fwd, d: this.runT(K[i].fwd.L), from: i, to: i + 1 }); }
+    turn(n - 1);
+    for (let i = n - 1; i >= 0; i--) { seq.push({ k: 'dwell', st: i, dir: -1, d: i === n - 1 ? 26 : i === 0 ? 16 : 22, path: i > 0 ? K[i - 1].bwd : K[0].bwd, s: i > 0 ? 0 : null }); if (i > 0) seq.push({ k: 'run', dir: -1, path: K[i - 1].bwd, d: this.runT(K[i - 1].bwd.L), from: i, to: i - 1 }); }
+    turn(0);
     for (const e of seq) if (e.k === 'dwell' && e.s === null) e.s = e.path.L;
-    let P = seq.reduce((a, e) => a + e.d, 0); const k = Math.max(1, Math.round(1440 / P)); const extra = (1440 / k - P) / 2; for (const e of seq) if (e.k === 'hide') e.d += extra; // 하루(1440초)에 딱 맞게 → 자정에도 열차가 튀지 않는다
-    let t = 0; for (const e of seq) { e.t0 = t; t += e.d; } this.seq = seq; this.P = t;
+    const P = seq.reduce((a, e) => a + e.d, 0); const k = Math.max(1, Math.round(1440 / P)); const extra = (1440 / k - P) / 2; for (const e of seq) if (e.k === 'trev') e.d += extra;
+    let t = 0; for (const e of seq) { e.t0 = t; t += e.d; } L.seq = seq; L.P = t;
   },
   clock() { return (G.time || 0) * 60; },
   // 열차 k의 지금 상태
-  state(k, o = {}) {
-    const P = this.P; const tau = (((this.clock() + k * P / this.NT) % P) + P) % P; let e = this.seq[0], ei = 0;
-    for (let i = 0; i < this.seq.length; i++) { const q = this.seq[i]; if (tau >= q.t0 && tau < q.t0 + q.d) { e = q; ei = i; break; } }
-    const el = tau - e.t0; o.e = e; o.ei = ei; o.el = el; o.left = e.d - el; o.tau = tau;
-    if (e.k === 'dwell') { o.path = e.path; o.s = e.s; o.st = e.st; o.dir = e.dir; o.open = clamp(Math.min((el - 2) / 1.4, (e.d - 2.5 - el) / 1.4), 0, 1); o.hide = false; }
-    else if (e.k === 'run') { o.path = e.path; o.s = this.runS(e.path.L, el); o.st = -1; o.dir = e.dir; o.open = 0; o.hide = false; }
-    else { o.hide = true; o.open = 0; o.st = e.st; o.path = null; }
-    o.to = o.dir > 0 ? this.S[this.S.length - 1].st : this.S[0].st; return o;
+  state(L, k, o = {}) {
+    const P = L.P; const tau = (((this.clock() + k * P / L.NT) % P) + P) % P; let e = L.seq[0], ei = 0;
+    for (let i = 0; i < L.seq.length; i++) { const q = L.seq[i]; if (tau >= q.t0 && tau < q.t0 + q.d) { e = q; ei = i; break; } }
+    const el = tau - e.t0; o.e = e; o.ei = ei; o.el = el; o.left = e.d - el; o.tau = tau; o.L = L;
+    if (e.k === 'dwell') { o.path = e.path; o.s = e.s; o.st = e.st; o.dir = e.dir; o.open = clamp(Math.min((el - 2) / 1.4, (e.d - 2.5 - el) / 1.4), 0, 1); o.turn = false; }
+    else if (e.k === 'run') { o.path = e.path; o.s = this.runS(e.path.L, el); o.st = -1; o.dir = e.dir; o.open = 0; o.turn = false; }
+    else { o.path = e.path; o.s = e.k === 'trev' ? e.path.L : this.runS(e.path.L, el); o.st = e.st; o.dir = e.st === 0 ? 1 : -1; o.open = 0; o.turn = true; }
+    o.hide = false; o.to = o.dir > 0 ? L.S[L.S.length - 1].st : L.S[0].st; return o;
   },
   // 이 역 · 이 방향에 다음 열차가 설 때까지 (초) · 지금 서 있는 열차
-  board4(i, dir) {
+  board4(L, i, dir) {
     let best = { eta: 1e9, k: -1 }, dw = null, out = null;
-    for (let k = 0; k < this.NT; k++) { const T = this.trains[k]; if (!T) continue; const s = T.s_;
-      if (s.e.k === 'dwell' && s.st === i && s.dir === dir) dw = { k, s };
-      const tau = s.tau; for (const e of this.seq) { if (e.k !== 'dwell' || e.st !== i || e.dir !== dir) continue; let d = e.t0 - tau; if (d < 0) d += this.P; if (d < best.eta) best = { eta: d, k }; if (tau - e.t0 - e.d >= 0 && tau - e.t0 - e.d < 9) out = { k, ago: tau - e.t0 - e.d }; } }
+    for (let k = 0; k < L.NT; k++) { const T = L.trains[k]; if (!T) continue; const s = T.s_;
+      if (s.e && s.e.k === 'dwell' && s.st === i && s.dir === dir) dw = { k, s };
+      const tau = s.tau; for (const e of L.seq) { if (e.k !== 'dwell' || e.st !== i || e.dir !== dir) continue; let d = e.t0 - tau; if (d < 0) d += L.P; if (d < best.eta) best = { eta: d, k }; if (tau - e.t0 - e.d >= 0 && tau - e.t0 - e.d < 9) out = { k, ago: tau - e.t0 - e.d }; } }
     return { dw, next: best, out };
   },
-  // ---------- 지상 입구 · 땅 뚫기 ----------
+  // ---------- 지상 출구 · 땅 뚫기 ----------
   buildEntrances() {
     const mb = new MB(), gl = new MB(), gs = new MB(); const g = new THREE.Group(); g.userData.metro = true;
     for (const s of this.S) {
-      const O = s.O, y = LAND; const B = (x, yy, z, w, h, d, c) => mb.box(O.x + x, y + yy, O.z + z, w, h, d, C(c));
-      for (const sx of [-1, 1]) for (const z of [20.4, 29.4]) { B(sx * 4.05, 0, z, 0.16, 2.9, 0.16, 0x4a4e56); s._cols = s._cols || []; s._cols.push(addCollider(O.x + sx * 4.05 - 0.12, O.z + z - 0.12, O.x + sx * 4.05 + 0.12, O.z + z + 0.12, y + 2.9, 'bld', null, y - 0.3)); }
-      B(0, 2.9, 24.9, 8.6, 0.12, 9.6, 0x5a3ad0); gs.box(O.x, y + 2.75, O.z + 24.9, 8.2, 0.05, 9.2, C(0xbfe4f4)); B(0, 2.6, 20.4, 8.4, 0.3, 0.12, 0x4a4e56); B(0, 2.6, 29.4, 8.4, 0.3, 0.12, 0x4a4e56);
-      B(0, 1.12, 20.45, 7.6, 0.06, 0.1, 0x9aa0a8); // 뒤쪽 난간 손잡이
-      for (const sx of [-1, 1]) B(sx * 3.72, 1.12, 24.9, 0.1, 0.06, 8.8, 0x9aa0a8);
-      for (let x = -3.2; x <= 3.2; x += 0.6) B(x, 0.005, 30.2, 0.3, 0.01, 0.3, 0xf2c23a); // 점자블록
-      B(5.2, 0, 30.3, 0.4, 3.6, 0.4, 0x2a2e36); gl.box(O.x + 5.2, y + 3.6, O.z + 30.3, 0.8, 0.8, 0.8, C(0x7a5aff)); s._cols.push(addCollider(O.x + 5.0, O.z + 30.1, O.x + 5.4, O.z + 30.5, y + 3.6, 'bld', null, y - 0.3));
-      try { const sp = textSprite(`지하철 ${s.st.n}`, '#ffffff', 'rgba(70,40,170,.88)', 44); sp.position.set(O.x + 5.2, y + 4.7, O.z + 30.3); sp.scale.multiplyScalar(0.62); g.add(sp); const sp2 = textSprite('↓ 타는 곳 · 지하 2층', '#ffffff', 'rgba(24,136,74,.9)', 34); sp2.position.set(O.x, y + 3.35, O.z + 29.5); sp2.scale.multiplyScalar(0.5); g.add(sp2); } catch (e) { }
+      const O = s.O, y = LAND; const lc = s.lv.length ? s.lv[0].L.col : 0x7a4ad0; const lines = s.lv.map(q => q.L.n).join(' · ');
+      for (const e of s.exits) {
+        const B = (a, b, yy, la, lb, h, c, solid) => { const p = this.EX(e, a, b), w = Math.abs(e.ux) * la + Math.abs(e.uz) * lb, d = Math.abs(e.uz) * la + Math.abs(e.ux) * lb; mb.box(O.x + p.x, y + yy, O.z + p.z, w, h, d, C(c)); if (solid) s._cols.push(addCollider(O.x + p.x - w / 2, O.z + p.z - d / 2, O.x + p.x + w / 2, O.z + p.z + d / 2, y + yy + h, 'bld', null, y - 0.3)); };
+        for (const sb of [-1, 1]) for (const a of [6.4, 15.4]) B(a, sb * 4.05, 0, 0.16, 0.16, 2.9, 0x4a4e56, true);
+        B(10.9, 0, 2.9, 9.6, 8.6, 0.12, lc); { const p = this.EX(e, 10.9, 0); gs.box(O.x + p.x, y + 2.75, O.z + p.z, Math.abs(e.ux) * 9.2 + Math.abs(e.uz) * 8.2, 0.05, Math.abs(e.uz) * 9.2 + Math.abs(e.ux) * 8.2, C(0xbfe4f4)); }
+        B(6.4, 0, 2.6, 0.12, 8.4, 0.3, 0x4a4e56); B(15.4, 0, 2.6, 0.12, 8.4, 0.3, 0x4a4e56);
+        B(6.45, 0, 1.12, 0.1, 7.6, 0.06, 0x9aa0a8); for (const sb of [-1, 1]) B(10.9, sb * 3.72, 1.12, 8.8, 0.1, 0.06, 0x9aa0a8);
+        for (let b = -3.2; b <= 3.2; b += 0.6) B(16.2, b, 0.005, 0.3, 0.3, 0.01, 0xf2c23a);
+        B(16.3, 5.2, 0, 0.4, 0.4, 3.6, 0x2a2e36, true); { const p = this.EX(e, 16.3, 5.2); gl.box(O.x + p.x, y + 3.6, O.z + p.z, 0.8, 0.8, 0.8, C(lc)); }
+        try { const p = this.EX(e, 16.3, 5.2); const sp = textSprite(`${s.n} ${e.no}번 출구`, '#ffffff', 'rgba(40,30,70,.9)', 44); sp.position.set(O.x + p.x, y + 4.7, O.z + p.z); sp.scale.multiplyScalar(0.62); g.add(sp); const q = this.EX(e, 15.5, 0); const sp2 = textSprite(`↓ ${lines} 타는 곳`, '#ffffff', 'rgba(24,136,74,.9)', 34); sp2.position.set(O.x + q.x, y + 3.35, O.z + q.z); sp2.scale.multiplyScalar(0.5); g.add(sp2); } catch (er) { }
+      }
     }
     g.add(new THREE.Mesh(mb.geo(), MAT.plain), new THREE.Mesh(gl.geo(), MAT.glow)); const gm = new THREE.Mesh(gs.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false })); g.add(gm);
     g.children[0].material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.2 }); // 땅 뚫기 영향을 안 받게 따로
     scene.add(g); this.entG = g;
   },
-  // 가까운 입구 한 곳만 땅(지형 · 도로 · 인도)을 상자 모양으로 잘라낸다 (클리핑 평면 6개의 교집합)
+  // 가까운 출구 한 곳만 땅(지형 · 도로 · 인도)을 상자 모양으로 잘라낸다 (클리핑 평면 6개의 교집합)
   setupClip() {
     try {
       renderer.localClippingEnabled = true; const PL = this.PL = [0, 1, 2, 3, 4, 5].map(() => new THREE.Plane(new THREE.Vector3(1, 0, 0), 1e7));
@@ -20966,48 +21052,53 @@ const METRO = {
       scene.traverse(o => {
         if (!o.isMesh || !o.geometry || o.userData.metro) return; let p = o; while (p) { if (p.userData && p.userData.metro) return; p = p.parent; }
         if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); if (!o.geometry.boundingBox) return; box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
-        for (const s of this.S) { hb.min.set(s.hole.x0, LAND - 3, s.hole.z0); hb.max.set(s.hole.x1, LAND + 0.6, s.hole.z1); if (box.intersectsBox(hb)) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) if (m) mats.add(m); } }
+        for (const s of this.S) for (const e of s.exits) { const h = e.hole; hb.min.set(h.x0, LAND - 3, h.z0); hb.max.set(h.x1, LAND + 0.6, h.z1); if (box.intersectsBox(hb)) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) if (m) mats.add(m); } }
       });
       for (const m of mats) { m.clippingPlanes = PL; m.clipIntersection = true; m.needsUpdate = true; } this.clipMats = mats;
     } catch (e) { console.warn('metro clip', e); }
   },
-  clipTo(s) {
-    const PL = this.PL; if (!PL) return; if (this._clipS === s) return; this._clipS = s;
-    if (!s) { for (const p of PL) { p.normal.set(1, 0, 0); p.constant = 1e7; } return; } const h = s.hole;
+  clipTo(e) {
+    const PL = this.PL; if (!PL) return; if (this._clipE === e) return; this._clipE = e;
+    if (!e) { for (const p of PL) { p.normal.set(1, 0, 0); p.constant = 1e7; } return; } const h = e.hole;
     PL[0].set(new THREE.Vector3(-1, 0, 0), h.x0); PL[1].set(new THREE.Vector3(1, 0, 0), -h.x1); PL[2].set(new THREE.Vector3(0, 0, -1), h.z0); PL[3].set(new THREE.Vector3(0, 0, 1), -h.z1); PL[4].set(new THREE.Vector3(0, -1, 0), LAND - 3); PL[5].set(new THREE.Vector3(0, 1, 0), -(LAND + 0.6));
   },
-  // ---------- 터널 (역과 역 사이) ----------
+  // ---------- 터널 (역과 역 사이 · 종착역 뒤 회차선) ----------
   obox(mb, cx, cy, cz, len, h, w, tx, tz, col) {
     const ux = tx * len / 2, uz = tz * len / 2, vx = -tz * w / 2, vz = tx * w / 2; const P = (a, b, y) => [cx + a * ux + b * vx, y, cz + a * uz + b * vz]; const y0 = cy, y1 = cy + h;
     const c = [P(-1, -1, y0), P(1, -1, y0), P(1, 1, y0), P(-1, 1, y0), P(-1, -1, y1), P(1, -1, y1), P(1, 1, y1), P(-1, 1, y1)];
     mb.quad(c[4], c[5], c[6], c[7], col); mb.quad(c[3], c[2], c[1], c[0], col); mb.quad(c[0], c[1], c[5], c[4], col); mb.quad(c[1], c[2], c[6], c[5], col); mb.quad(c[2], c[3], c[7], c[6], col); mb.quad(c[3], c[0], c[4], c[7], col);
   },
   buildTunnels() {
-    const mb = new MB(), gl = new MB(); const y0 = LAND + this.B2 - 1.6; const CW = C(0x3a3c40), CF = C(0x56524c), CC = C(0x2a2c30), CR = C(0x9aa0a8), CS = C(0x6a5a48), CL = C(0xffe2a0);
-    for (const L of this.links) {
-      const P = L.center, step = 5; const a = {}, b = {};
-      for (let s = this.TX; s < P.L - this.TX; s += step) {
-        const s1 = Math.min(P.L - this.TX, s + step); this.at(P, (s + s1) / 2, a); const len = s1 - s + 0.25, tx = a.tx, tz = a.tz, nx = -tz, nz = tx;
-        this.obox(mb, a.x, y0 - 0.3, a.z, len, 0.3, 20.4, tx, tz, CF);
-        this.obox(mb, a.x + nx * 10.1, y0, a.z + nz * 10.1, len, 6.4, 0.3, tx, tz, CW); this.obox(mb, a.x - nx * 10.1, y0, a.z - nz * 10.1, len, 6.4, 0.3, tx, tz, CW);
-        this.obox(mb, a.x, y0 + 6.4, a.z, len, 0.3, 20.4, tx, tz, CC);
-        for (const lo of [7.5, -7.5]) { for (const r of [0.72, -0.72]) this.obox(mb, a.x + nx * (lo + r), y0 + 0.42, a.z + nz * (lo + r), len, 0.15, 0.07, tx, tz, CR); for (let k = 0; k < 5; k++) { this.at(P, s + k * (step / 5), b); this.obox(mb, b.x + nx * lo, y0 + 0.3, b.z + nz * lo, 0.22, 0.12, 2.6, b.tx, b.tz, CS); } }
-        if (Math.floor(s / 20) !== Math.floor(s1 / 20)) for (const sd of [1, -1]) this.obox(gl, a.x + nx * sd * 9.92, y0 + 3.9, a.z + nz * sd * 9.92, 2.6, 0.08, 0.04, tx, tz, CL);
-        if (Math.floor(s / 60) !== Math.floor(s1 / 60)) this.obox(mb, a.x, y0 + 0.3, a.z, 0.6, 6.1, 0.6, tx, tz, C(0x4a4c50)); // 가운데 기둥
+    const mb = new MB(), gl = new MB(); const CW = C(0x3a3c40), CF = C(0x56524c), CC = C(0x2a2c30), CR = C(0x9aa0a8), CS = C(0x6a5a48), CL = C(0xffe2a0); const W = this.TO + 2.6;
+    const tube = (P, s0, s1, y0, lanes = true) => { const step = 5; const a = {}, b = {};
+      for (let s = s0; s < s1; s += step) {
+        const e = Math.min(s1, s + step); this.at(P, (s + e) / 2, a); const len = e - s + 0.25, tx = a.tx, tz = a.tz, nx = -tz, nz = tx;
+        this.obox(mb, a.x, y0 - 0.3, a.z, len, 0.3, W * 2, tx, tz, CF);
+        this.obox(mb, a.x + nx * (W - 0.25), y0, a.z + nz * (W - 0.25), len, 6.4, 0.3, tx, tz, CW); this.obox(mb, a.x - nx * (W - 0.25), y0, a.z - nz * (W - 0.25), len, 6.4, 0.3, tx, tz, CW);
+        this.obox(mb, a.x, y0 + 6.4, a.z, len, 0.3, W * 2, tx, tz, CC);
+        if (lanes) for (const lo of [this.TO, -this.TO]) { for (const r of [0.72, -0.72]) this.obox(mb, a.x + nx * (lo + r), y0 + 0.42, a.z + nz * (lo + r), len, 0.15, 0.07, tx, tz, CR); for (let k = 0; k < 5; k++) { this.at(P, s + k * (step / 5), b); this.obox(mb, b.x + nx * lo, y0 + 0.3, b.z + nz * lo, 0.22, 0.12, 2.6, b.tx, b.tz, CS); } }
+        if (Math.floor(s / 20) !== Math.floor(e / 20)) for (const sd of [1, -1]) this.obox(gl, a.x + nx * sd * (W - 0.43), y0 + 3.9, a.z + nz * sd * (W - 0.43), 2.6, 0.08, 0.04, tx, tz, CL);
+      } };
+    for (const L of this.LINES) {
+      const y0 = LAND + (L.id === 1 ? this.B2 : this.B3) - 1.6;
+      for (const K of L.links) tube(K.center, this.TX, K.center.L - this.TX, y0);
+      for (const ti in L.tail) { const T = L.tail[ti]; const cp = this.mkPath([{ x: T.cx, z: T.cz }, { x: T.cx + T.hT * (this.TEND + 2), z: T.cz }]); tube(cp, this.TX, this.TEND, y0);
+        // 건넘선 (선로 바꾸는 곳) · 끝 막이
+        const P = T.inn, o = {}; for (let s = 0; s < P.L; s += 1.2) { this.at(P, s, o); const nx = -o.tz, nz = o.tx; for (const r of [0.72, -0.72]) this.obox(mb, o.x + nx * r, y0 + 0.42, o.z + nz * r, 1.3, 0.15, 0.07, o.tx, o.tz, CR); if (Math.round(s / 1.2) % 2 === 0) this.obox(mb, o.x, y0 + 0.3, o.z, 0.22, 0.12, 2.6, o.tx, o.tz, CS); }
+        this.obox(mb, T.cx + T.hT * this.TEND, y0, T.cz, 0.4, 6.4, W * 2, 1, 0, C(0x15161a)); for (const lo of [this.TO, -this.TO]) { this.obox(mb, T.cx + T.hT * (this.TEND - 1.2), y0 + 0.3, T.cz + lo, 0.6, 1.0, 2.4, 1, 0, C(0xd8b020)); this.obox(gl, T.cx + T.hT * (this.TEND - 1.55), y0 + 1.0, T.cz + lo, 0.05, 0.25, 0.25, 1, 0, C(0xff3a2a)); }
       }
     }
     const g = new THREE.Group(); g.userData.metro = true; const m = new THREE.Mesh(mb.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); g.add(m, new THREE.Mesh(gl.geo(), MAT.glow)); g.visible = false; scene.add(g); this.tunG = g;
   },
-  // ---------- 열차 (5량 · 안을 걸어 다닐 수 있다) ----------
-  buildTrains() {
+  // ---------- 열차 (5량 · 안을 걸어 다닐 수 있다 · 노선 색) ----------
+  trainGeo(LC) {
     const mb = new MB(), gs = new MB(), dm = new MB(), lit = new MB(); const Bx = (m, x, y, z, w, h, d, c) => m.box(x, y, z, w, h, d, C(c));
     const L = 17.6, W = 3.1;
     Bx(mb, 0, -1.1, 0, L, 0.95, W - 0.2, 0x2a2c30); Bx(mb, 0, -0.15, 0, L, 0.15, W, 0x9aa0a8); Bx(mb, 0, 0.002, 0, L - 0.2, 0.01, W - 0.3, 0x6a6e76);
     for (const s of [-1, 1]) {
-      const z = s * (W / 2 - 0.03); const doorsAt = this.DOFF; let xs = [-L / 2, ...doorsAt.flatMap(x => [x - 0.75, x + 0.75]), L / 2];
-      for (let i = 0; i < xs.length; i += 2) { const a = xs[i], b = xs[i + 1], cx = (a + b) / 2, w = b - a; Bx(mb, cx, 0, z, w, 0.85, 0.06, 0xd8dce2); Bx(mb, cx, 2.0, z, w, 0.5, 0.06, 0xd8dce2); Bx(mb, cx, 0.07, z + s * 0.035, w, 0.16, 0.01, 0x7a4ad0); Bx(mb, cx, 1.42 + 0.6, z + s * 0.035, w, 0.06, 0.01, 0x7a4ad0); gs.box(cx, 0.85, z, w - 0.1, 1.15, 0.02, C(0x24364a)); for (let x = a + 1.4; x < b - 0.5; x += 1.6) Bx(mb, x, 0.85, z, 0.12, 1.15, 0.07, 0xc0c6cc); }
+      const z = s * (W / 2 - 0.03); const doorsAt = this.DOFF; const xs = [-L / 2, ...doorsAt.flatMap(x => [x - 0.75, x + 0.75]), L / 2];
+      for (let i = 0; i < xs.length; i += 2) { const a = xs[i], b = xs[i + 1], cx = (a + b) / 2, w = b - a; Bx(mb, cx, 0, z, w, 0.85, 0.06, 0xd8dce2); Bx(mb, cx, 2.0, z, w, 0.5, 0.06, 0xd8dce2); Bx(mb, cx, 0.07, z + s * 0.035, w, 0.16, 0.01, LC); Bx(mb, cx, 2.02, z + s * 0.035, w, 0.06, 0.01, LC); gs.box(cx, 0.85, z, w - 0.1, 1.15, 0.02, C(0x24364a)); for (let x = a + 1.4; x < b - 0.5; x += 1.6) Bx(mb, x, 0.85, z, 0.12, 1.15, 0.07, 0xc0c6cc); }
       for (const dx of doorsAt) { Bx(dm, dx - 0.37, 0, z + s * 0.01, 0.72, 2.05, 0.04, 0xb0b6be); Bx(dm, dx + 0.37, 0, z + s * 0.01, 0.72, 2.05, 0.04, 0xb0b6be); Bx(dm, dx - 0.37, 0.95, z + s * 0.035, 0.5, 0.8, 0.01, 0x2a3a4a); Bx(dm, dx + 0.37, 0.95, z + s * 0.035, 0.5, 0.8, 0.01, 0x2a3a4a); Bx(lit, dx, 2.05, z, 1.5, 0.45, 0.07, 0xd8dce2); Bx(mb, dx, 2.06, z - s * 0.06, 0.5, 0.12, 0.02, 0x101418); }
-      // 긴 의자 (문 사이)
       for (let i = 0; i < doorsAt.length - 1; i++) { const a = doorsAt[i] + 0.9, b = doorsAt[i + 1] - 0.9; Bx(mb, (a + b) / 2, 0, s * (W / 2 - 0.4), b - a, 0.45, 0.55, 0x3a6ad0); Bx(mb, (a + b) / 2, 0.45, s * (W / 2 - 0.12), b - a, 0.5, 0.1, 0x3a6ad0); }
       for (const [a, b] of [[-L / 2 + 0.3, doorsAt[0] - 0.9], [doorsAt[3] + 0.9, L / 2 - 0.3]]) { Bx(mb, (a + b) / 2, 0, s * (W / 2 - 0.4), b - a, 0.45, 0.55, 0xc86a3a); Bx(mb, (a + b) / 2, 0.45, s * (W / 2 - 0.12), b - a, 0.5, 0.1, 0xc86a3a); } // 노약자석
       Bx(mb, 0, 2.08, s * 0.72, L - 1, 0.04, 0.04, 0xb8bcc2); for (let x = -7; x <= 7; x += 1.4) Bx(mb, x, 1.82, s * 0.72, 0.03, 0.26, 0.03, 0x888888); // 손잡이
@@ -21017,188 +21108,233 @@ const METRO = {
     Bx(mb, 0, 2.5, 0, L, 0.16, W, 0xd8dce2); Bx(mb, 0, 2.44, 0, L - 0.2, 0.04, W - 0.2, 0xeef0f2); Bx(mb, 0, 2.66, 0, L - 1, 0.18, W - 0.7, 0x8a8e94);
     for (const e of [-1, 1]) { Bx(mb, e * (L / 2 - 0.04), 0, 0, 0.08, 2.5, W, 0xd0d4d8); Bx(mb, e * (L / 2 - 0.09), 0.2, 0, 0.02, 1.9, 1.0, 0x2a3038); Bx(mb, e * (L / 2 + 0.25), -0.2, 0, 0.5, 2.6, 1.3, 0x2a2c30); }
     Bx(lit, 0, 2.4, 0, L - 1.5, 0.03, 0.4, 0xfff8e8);
-    const bodyM = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), glassM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }), doorM = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    const gB = mb.geo(), gG = gs.geo(), gD = dm.geo(), gL = lit.geo();
-    // 운전실 앞머리 (+x 쪽): 비스듬한 앞유리 · 전조등 · 행선 표시 · 보라 띠
-    const nb = new MB(); { const x0 = L / 2 + 0.4, x1 = L / 2 + 1.35, hw = W / 2 - 0.05, c = C(0xd8dce2), dk = C(0x14181e), ln = C(0x7a4ad0); const P = (x, y, z) => [x, y, z];
+    // 운전실 앞머리 (+x 쪽): 비스듬한 앞유리 · 전조등 · 행선 표시 · 노선 띠
+    const nb = new MB(); { const x0 = L / 2 + 0.4, x1 = L / 2 + 1.35, hw = W / 2 - 0.05, c = C(0xd8dce2), dk = C(0x14181e), ln = C(LC); const P = (x, y, z) => [x, y, z];
       nb.box(L / 2 + 0.85, -1.1, 0, 1.0, 0.95, W - 0.2, C(0x2a2c30)); nb.box(L / 2 + 0.85, -0.15, 0, 1.0, 0.9, W, c); nb.box(L / 2 + 0.85, 0.07, 0, 1.02, 0.16, W + 0.02, ln);
       nb.quad(P(x1, 0.75, -hw), P(x1, 0.75, hw), P(x0 + 0.1, 2.5, hw), P(x0 + 0.1, 2.5, -hw), dk); nb.quad(P(x0 - 0.45, 2.5, -hw), P(x0 + 0.1, 2.5, -hw), P(x0 + 0.1, 2.5, hw), P(x0 - 0.45, 2.5, hw), c);
       for (const s of [-1, 1]) nb.quad(P(x0 - 0.45, 0.75, s * hw), P(x1, 0.75, s * hw), P(x0 + 0.1, 2.5, s * hw), P(x0 - 0.45, 2.5, s * hw), c);
       nb.box(x0 - 0.2, 0.75, 0, 0.5, 0.02, W, c); }
     const nl = new MB(); for (const s of [-1, 1]) nl.box(L / 2 + 1.36, 0.25, s * 1.0, 0.02, 0.18, 0.4, C(0xfff6d0)); nl.box(L / 2 + 1.0, 2.05, 0, 0.02, 0.25, 1.4, C(0xff9a2a));
-    const gN = nb.geo(), gNL = nl.geo(); const noseM = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    for (let k = 0; k < this.NT; k++) { const cars = []; for (let c = 0; c < 5; c++) { const g = new THREE.Group(); g.userData.metro = true; const d = new THREE.Mesh(gD, doorM); g.add(new THREE.Mesh(gB, bodyM), new THREE.Mesh(gG, glassM), d, new THREE.Mesh(gL, MAT.glow)); if (c === 0 || c === 4) g.add(new THREE.Mesh(gN, noseM), new THREE.Mesh(gNL, MAT.glow)); g.visible = false; scene.add(g); cars.push({ g, d, x: 0, z: 0, tx: 1, tz: 0 }); } this.trains.push({ k, cars, s_: {} }); }
+    return { gB: mb.geo(), gG: gs.geo(), gD: dm.geo(), gL: lit.geo(), gN: nb.geo(), gNL: nl.geo() };
   },
-  carT(k, c, s, out = {}) { const T = this.trains[k], st = T.s_; if (!st.path) return null; const dirOff = this.CARS[c]; this.at(st.path, st.s + dirOff, out); out.y = LAND + this.B2; return out; },
+  buildTrains() {
+    const bodyM = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), glassM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }), doorM = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    for (const L of this.LINES) {
+      const G4 = this.trainGeo(L.col);
+      for (let k = 0; k < L.NT; k++) { const cars = []; for (let c = 0; c < 5; c++) { const g = new THREE.Group(); g.userData.metro = true; const d = new THREE.Mesh(G4.gD, doorM); g.add(new THREE.Mesh(G4.gB, bodyM), new THREE.Mesh(G4.gG, glassM), d, new THREE.Mesh(G4.gL, MAT.glow)); if (c === 0 || c === 4) g.add(new THREE.Mesh(G4.gN, bodyM), new THREE.Mesh(G4.gNL, MAT.glow)); g.visible = false; scene.add(g); cars.push({ g, d, x: 0, z: 0, tx: 1, tz: 0 }); } L.trains.push({ k, L, cars, s_: {} }); }
+    }
+  },
+  carT(L, k, c, s, out = {}) { const T = L.trains[k], st = T.s_; if (!st.path) return null; this.at(st.path, st.s + this.CARS[c], out); out.y = LAND + (L.id === 1 ? this.B2 : this.B3); return out; },
   // ---------- 지하인가? 바닥 높이 ----------
-  inHole(s, x, z) { const h = s.hole; return x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1; },
-  inBox(s, x, z) { const lx = x - s.O.x, lz = z - s.O.z; return lx > -this.TX - 2 && lx < this.TX + 2 && lz > -17 && lz < 29.4; },
+  inHole(s, x, z) { for (const e of s.exits) { const h = e.hole; if (x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1) return true; } return false; },
+  inBox(s, x, z) { const lx = x - s.O.x, lz = z - s.O.z; return lx > -this.TX - 2 && lx < this.TX + 2 && lz > this.ZC - 12.5 && lz < this.CZ1 + 17; },
   stAt(x, z, y) { for (const s of this.S) { if (!s.b) continue; if (this.inHole(s, x, z) || (y < LAND - 1.0 && this.inBox(s, x, z))) return s; } return null; },
   floor(s, x, z, y) {
     const b = s.b; let best = -1e9;
     for (const p of b.plats) { if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue; let h; if (p.ramp) { const t = p.ax === 'x' ? (x - p.x0) / (p.x1 - p.x0) : (z - p.z0) / (p.z1 - p.z0); h = lerp(p.y0, p.y1, clamp(t, 0, 1)); } else h = p.y; if (h <= y + 0.7 && h > best) best = h; }
-    for (const sd of ['N', 'S']) { const V = b.T[sd]; if (V && V.ph === 'dwell' && Math.abs(z - (s.O.z + (sd === 'N' ? this.TN : this.TS))) < 2.35 && Math.abs(x - s.O.x) < 45) { const h = s.O.y + this.B2; if (h <= y + 0.7 && h > best) best = h; } }
-    return best > -1e9 ? best : s.O.y + this.B2 - 1.3;
+    const lx = x - s.O.x, lz = z - s.O.z;
+    for (const lv of s.lv) for (const sd of ['N', 'S']) { const V = lv.T[sd]; if (V && V.ph === 'dwell' && Math.abs(lz - this.laneZ(sd)) < 2.35 && Math.abs(lx) < 45) { const h = s.O.y + lv.PY; if (h <= y + 0.7 && h > best) best = h; } }
+    return best > -1e9 ? best : s.O.y + Math.min(...s.lv.map(q => q.PY)) - 1.3;
   },
   under() { if (this.ride) return true; const s = this.stAt(ME.x, ME.z, ME.y); return !!s && (ME.y < LAND - 1.2 || this.inHole(s, ME.x, ME.z)); },
+  lvAt(s, y) { let best = null, bd = 1e9; for (const lv of s.lv) { const d = Math.abs(y - (s.O.y + lv.PY)); if (d < bd) { bd = d; best = lv; } } return bd < 2.5 ? best : null; },
   // ---------- 역 짓기 (가까이 오면) ----------
   build(s) {
-    const st = s.st, O = s.O, idx = s.i; const nextS = this.S[idx + 1], prevS = this.S[idx - 1];
-    const sideTo = (sd) => sd === s.fwd ? (nextS ? nextS.st : null) : (prevS ? prevS.st : null), sideNo = (sd) => sd === s.fwd ? 1 : 2;
-    const mb = new MB(), gl = new MB(), gs = new MB(); const cols = [], plats = [], items = [], group = new THREE.Group(); group.userData.metro = true; const { B1, B2, PZ0, PZ1, TS, TN, PX, TX } = this;
+    const O = s.O; const { B1, CX, CZ0, CZ1, HW, TO, PX, TX, ZC } = this;
+    const mb = new MB(), gl = new MB(), gs = new MB(); const cols = [], plats = [], items = [], group = new THREE.Group(); group.userData.metro = true;
     const addC = (x0, z0, x1, z1, y1, y0) => { const c = addCollider(x0, z0, x1, z1, y1, 'int', null, y0); c.metro = true; return c; };
     const B = (x, y, z, w, h, d, c, solid, bo) => { mb.box(O.x + x, O.y + y, O.z + z, w, h, d, C(c), null, bo ? { bottom: true } : undefined); if (solid) cols.push(addC(O.x + x - w / 2, O.z + z - d / 2, O.x + x + w / 2, O.z + z + d / 2, O.y + y + h, O.y + y - 0.3)); };
-    const L = (x, y, z, w, h, d, c) => gl.box(O.x + x, O.y + y, O.z + z, w, h, d, C(c));
+    const Lt = (x, y, z, w, h, d, c) => gl.box(O.x + x, O.y + y, O.z + z, w, h, d, C(c));
     const GLS = (x, y, z, w, h, d, c = 0xbfe4f4) => gs.box(O.x + x, O.y + y, O.z + z, w, h, d, C(c));
     const CY = (x, y, z, r, h, c, seg = 12) => mb.cyl(O.x + x, O.y + y, O.z + z, r, h, C(c), seg, r);
-    const col = (x0, z0, x1, z1, y0, y1) => cols.push(addC(O.x + x0, O.z + z0, O.x + x1, O.z + z1, O.y + y1, O.y + y0));
+    const col = (x0, z0, x1, z1, y0, y1) => cols.push(addC(O.x + Math.min(x0, x1), O.z + Math.min(z0, z1), O.x + Math.max(x0, x1), O.z + Math.max(z0, z1), O.y + y1, O.y + y0));
     const plat = (x0, x1, z0, z1, y) => plats.push({ x0: O.x + x0, x1: O.x + x1, z0: O.z + z0, z1: O.z + z1, y: O.y + y });
     const ramp = (x0, x1, z0, z1, ya, yb, ax) => plats.push({ ramp: true, ax, x0: O.x + x0, x1: O.x + x1, z0: O.z + z0, z1: O.z + z1, y0: O.y + ya, y1: O.y + yb });
     const item = (x, y, z, label, fn, r = 1.6) => items.push({ x: O.x + x, y: O.y + y, z: O.z + z, label, fn, r });
-    const sign = (lines, w, h, x, y, z, ry, bg = '#1c2a3a', fg = '#ffffff', acc) => { const W = 512, H = Math.round(512 * h / w); const t = canvasTex(W, H, (c) => { c.fillStyle = bg; c.fillRect(0, 0, W, H); if (acc) { c.fillStyle = acc; c.fillRect(0, 0, 14, H); } c.fillStyle = fg; c.textBaseline = 'middle'; const n = lines.length; lines.forEach((ln, i) => { const big = i === 0; c.font = `${big ? 900 : 700} ${Math.round(H / (n + 0.6) * (big ? 0.62 : 0.48))}px "Noto Sans KR",sans-serif`; c.textAlign = 'center'; c.fillText(ln, W / 2, H * (i + 0.8) / (n + 0.6)); }); }, { repeat: false }); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); m.position.set(O.x + x, O.y + y, O.z + z); m.rotation.y = ry || 0; group.add(m); return m; };
-    const TILE = 0xcfd2d7, TILE2 = 0xb3b8c0, WALL = 0xeef0f3, PANEL = 0xdfe3e8, CEIL = 0xd6dae0, LINE = 0x7a4ad0, YEL = 0xf2c23a, STEEL = 0xb9bec6, TUN = 0x2e3138;
-    // ===== 입구 계단 (지상 → 지하 1층): 왼쪽 계단 · 오른쪽 내려가는 에스컬레이터 =====
-    plat(-3.5, 3.5, 13, 16, B1); ramp(-3.5, 3.5, 16, 29.3, B1, 0.15, 'z');
-    B(0, B1 - 0.4, 14.5, 7.3, 0.4, 3, TILE);
-    for (let i = 0; i < 26; i++) { const z = 16 + i * 0.5 + 0.25, h = (i + 1) * 0.25; B(-1.8, B1 - 0.4, z, 3.3, h + 0.4, 0.51, i % 2 ? 0xb8b2a6 : 0xc4beb2); B(-1.8, B1 + h - 0.01, z - 0.22, 3.3, 0.012, 0.05, YEL); B(1.85, B1 - 0.4, z, 3.3, h + 0.4, 0.51, i % 2 ? 0x4a4e56 : 0x555a62); }
-    for (const sx of [-1, 1]) { B(sx * 3.65, B1, 17, 0.3, -B1 - 0.05, 8, WALL, true); B(sx * 3.65, B1, 25.1, 0.3, -B1 + 1.1, 8.4, WALL, true); for (let z = 14; z < 29; z += 2) B(sx * 3.49, B1, z, 0.02, (z < 21 ? -B1 - 0.1 : -B1 + 1.05), 0.05, PANEL); } // 통로 벽 (위쪽은 땅 위로 1.1m = 난간)
-    B(0, -1.0, 20.55, 7.6, 2.1, 0.3, WALL, true); // 머리 위 벽 (땅 밑 → 난간)
-    for (let z = 13; z < 21; z += 1) { const fy = z < 16 ? B1 : B1 + (z - 16) * 0.5; const top = Math.min(fy + 3.3, -1.0); B(0, top, z + 0.5, 7.3, 0.25, 1.02, CEIL, false, true); L(0, top - 0.03, z + 0.5, 0.25, 0.03, 0.8, 0xfff6e0); }
-    for (let i = 0; i < 13; i++) { const z0 = 16 + i, z1 = z0 + 1, yl = B1 + i * 0.5; col(-0.08, z0, 0.08, z1, yl - 0.3, yl + 1.2); B(0, yl, z0 + 0.5, 0.12, 1.0, 1.0, STEEL); }
-    for (const x of [-3.3, 0, 3.3]) for (let i = 0; i < 13; i++) B(x, B1 + i * 0.5 + 0.95, 16.5 + i, 0.07, 0.07, 1.02, x === 0 ? 0x1a1a1a : 0x9aa0a8);
-    sign([`${st.n}`, '대합실 · 타는 곳 ↓'], 3, 0.9, 0, B1 + 3.0, 14.2, 0, '#1c2a3a', '#ffffff', '#7a4ad0');
-    sign(['출구 1 ↑ 지상', `${st.n} 지상 출입구`], 3.2, 0.8, 0, -1.6, 20.38, 0, '#18884a', '#ffffff');
+    const sign = (lines, w, h, x, y, z, ry, bg = '#1c2a3a', fg = '#ffffff', acc) => { const W = 512, H = Math.round(512 * h / w); const t = canvasTex(W, H, (c) => { c.fillStyle = bg; c.fillRect(0, 0, W, H); if (acc) { c.fillStyle = acc; c.fillRect(0, 0, 14, H); } c.fillStyle = fg; c.textBaseline = 'middle'; const n = lines.length; lines.forEach((ln, i) => { const big = i === 0; c.font = `${big ? 900 : 700} ${Math.round(H / (n + 0.6) * (big ? 0.62 : 0.48))}px "Noto Sans KR",sans-serif`; c.textAlign = 'center'; c.fillText(ln, W / 2, H * (i + 0.8) / (n + 0.6)); }); }, { repeat: false }); const pg = new THREE.PlaneGeometry(w, h), mt = new THREE.MeshBasicMaterial({ map: t }); const m = new THREE.Mesh(pg, mt); m.position.set(O.x + x, O.y + y, O.z + z); m.rotation.y = ry || 0; group.add(m); const bk = new THREE.Mesh(pg, mt); bk.position.set(O.x + x - Math.sin(ry || 0) * 0.012, O.y + y, O.z + z - Math.cos(ry || 0) * 0.012); bk.rotation.y = (ry || 0) + Math.PI; group.add(bk); return m; }; // 앞뒤 두 장 (어느 쪽에서 봐도 글씨가 바로 보인다)
+    const TILE = 0xcfd2d7, TILE2 = 0xb3b8c0, WALL = 0xeef0f3, PANEL = 0xdfe3e8, CEIL = 0xd6dae0, YEL = 0xf2c23a, STEEL = 0xb9bec6, TUN = 0x2e3138, DARK = 0x2f3644;
+    const L0 = s.lv[0].L, LINE = L0.col, LGLOW = L0.lit, CH = 5.0; // 대합실 천장 높이
+    const escs = [], stairs = [];
+    // ===== 계단 (위층 → 아래층, x 방향으로 내려간다) : 걷는 계단(z 작은 쪽) + 올라가는 에스컬레이터(z 큰 쪽) =====
+    const stairWell = (lv, sd) => {
+      const yu = lv.from === 'B1' ? B1 : lv.from.PY, yl = lv.PY, n = lv.ns, rise = (yu - yl) / n, xt = sd * lv.xt, xb = sd * lv.xb, x0 = Math.min(xt, xb), x1 = Math.max(xt, xb), z0 = ZC - 2.2, z1 = ZC + 2.2;
+      ramp(x0, x1, z0, z1, sd < 0 ? yl : yu, sd < 0 ? yu : yl, 'x');
+      for (let i = 0; i < n; i++) { const x = xb - sd * (i * 0.5 + 0.25), h = (i + 1) * rise; B(x, yl, ZC - 1.1, 0.51, h, 2.1, i % 2 ? 0xb8b2a6 : 0xc4beb2); B(x - sd * 0.22, yl + h - 0.01, ZC - 1.1, 0.05, 0.012, 2.1, YEL); B(x, yl, ZC + 1.1, 0.51, h, 2.1, i % 2 ? 0x4a4e56 : 0x555a62); }
+      for (let i = 0; i < n; i += 2) { const xs = xb - sd * i * 0.5, xe = xs - sd, lo = yl + i * rise; col(xs, ZC - 0.08, xe, ZC + 0.08, lo - 0.3, lo + 1.15); B((xs + xe) / 2, lo, ZC, 1.02, 1.0, 0.12, STEEL); B((xs + xe) / 2, lo + 0.95, z0 + 0.05, 1.02, 0.07, 0.07, 0x9aa0a8); B((xs + xe) / 2, lo + 0.95, z1 - 0.05, 1.02, 0.07, 0.07, 0x1a1a1a); }
+      // 위층: 유리 난간 (끝 쪽은 막힘)
+      for (const z of [z0 - 0.05, z1 + 0.05]) { B((x0 + x1) / 2, yu, z, x1 - x0, 1.1, 0.06, STEEL); GLS((x0 + x1) / 2, yu + 0.1, z, x1 - x0 - 0.1, 0.9, 0.03); col(x0, z - 0.06, x1, z + 0.06, yu - 0.3, yu + 1.2); }
+      B(xb, yu, ZC, 0.06, 1.1, 4.5, STEEL); col(xb - 0.06, z0, xb + 0.06, z1, yu - 0.3, yu + 1.2);
+      // 아래층: 계단 옆벽 · 머리 위 벽
+      for (const z of [z0 - 0.12, z1 + 0.12]) { B((x0 + x1) / 2, yl, z, x1 - x0, yu - yl, 0.12, 0xdcd8d0); col(x0, z - 0.08, x1, z + 0.08, yl - 0.3, yu); }
+      B(xt + sd * 0.06, yl, ZC, 0.12, yu - yl, 4.6, 0xdcd8d0); col(xt, z0 - 0.2, xt + sd * 0.2, z1 + 0.2, yl - 0.3, yu);
+      escs.push({ x0, x1, z0: ZC + 0.05, z1: z1 - 0.15, dx: -sd, dz: 0, ax: 'x' });
+      stairs.push({ lv, sd, x0, x1, yu, yl });
+      return { x0, x1, z0: z0 - 0.15, z1: z1 + 0.15 }; // 위쪽 끝은 바닥과 딱 붙게 (틈으로 떨어지지 않게)
+    };
     // ===== 지하 1층 대합실 =====
-    const holes = [{ x0: -22, x1: -9, z0: -9, z1: -5 }, { x0: 9, x1: 22, z0: -9, z1: -5 }];
-    for (const r of rectMinus({ x0: -26, x1: 26, z0: -13, z1: 13 }, holes)) { const w = r.x1 - r.x0, d = r.z1 - r.z0; B((r.x0 + r.x1) / 2, B1 - 0.4, (r.z0 + r.z1) / 2, w, 0.4, d, TILE); plat(r.x0, r.x1, r.z0, r.z1, B1); }
-    for (const r of rectMinus({ x0: -48, x1: 48, z0: -16, z1: 4.6 }, holes)) B((r.x0 + r.x1) / 2, B1 - 0.55, (r.z0 + r.z1) / 2, r.x1 - r.x0, 0.12, r.z1 - r.z0, 0x8a8c90, false, true);
-    for (let x = -25.5; x < 26; x += 1.5) for (const r of rectMinus({ x0: x - 0.015, x1: x + 0.015, z0: -13, z1: 13 }, holes)) B(x, B1 + 0.002, (r.z0 + r.z1) / 2, 0.03, 0.006, r.z1 - r.z0, TILE2);
-    for (let z = -12.5; z < 13; z += 1.5) for (const r of rectMinus({ x0: -26, x1: 26, z0: z - 0.015, z1: z + 0.015 }, holes)) B((r.x0 + r.x1) / 2, B1 + 0.002, z, r.x1 - r.x0, 0.006, 0.03, TILE2);
-    for (let z = 12.5; z > 0.8; z -= 0.6) B(-1.8, B1 + 0.004, z, 0.3, 0.01, 0.3, YEL); for (let x = -1.8; x > -12; x -= 0.6) B(x, B1 + 0.004, 0.9, 0.3, 0.01, 0.3, YEL);
-    B(0, B1, -13.15, 52.6, 4.6, 0.3, WALL, true); B(-26.15, B1, 0, 0.3, 4.6, 26, WALL, true); B(26.15, B1, 0, 0.3, 4.6, 26, WALL, true);
-    B(-14.9, B1, 13.15, 22.8, 4.6, 0.3, WALL, true); B(14.9, B1, 13.15, 22.8, 4.6, 0.3, WALL, true); B(0, B1 + 3.6, 13.15, 7.2, 1.0, 0.3, WALL);
-    for (const [x, z, w, d] of [[0, -12.98, 52, 0.04], [0, 12.98, 52, 0.04], [-25.98, 0, 0.04, 26], [25.98, 0, 0.04, 26]]) { B(x, B1, z, w, 1.2, d, 0x2f3644); B(x, B1 + 1.2, z, w, 0.06, d, 0x9aa0aa); B(x, B1 + 2.3, z, w, 0.22, d, LINE); L(x, B1 + 2.27, z, w, 0.03, d + 0.01, 0xc8b0ff); }
-    for (let x = -24; x <= 24; x += 3) { B(x, B1 + 1.15, -12.97, 0.05, 3.4, 0.05, PANEL); B(x, B1 + 1.15, 12.97, 0.05, 3.4, 0.05, PANEL); }
-    B(0, B1 + 4.5, 0, 52.6, 0.3, 26.6, CEIL, false, true);
-    for (let z = -12; z <= 12; z += 2) L(0, B1 + 4.44, z, 50, 0.04, 0.12, 0xf4f8ff); for (let x = -24; x <= 24; x += 8) L(x, B1 + 4.43, 0, 0.12, 0.04, 25, 0xdfe8ff);
-    for (let x = -24; x <= 24; x += 4) for (const z of [-7, 6]) B(x, B1 + 4.42, z, 0.6, 0.06, 0.6, 0xf4f4f4);
-    for (const [x, z] of [[-12, 6.5], [12, 6.5], [-20, 6.5], [20, 6.5], [-12, -11.3], [12, -11.3], [-3, -11.3], [3, -11.3]]) { B(x, B1, z, 0.9, 4.5, 0.9, 0xc3c8cf, true); B(x, B1, z, 1.0, 0.3, 1.0, 0x2f3644); B(x, B1 + 2.3, z, 0.94, 0.22, 0.94, LINE); L(x, B1 + 2.52, z, 0.95, 0.04, 0.95, 0xc8b0ff); L(x, B1 + 4.2, z, 0.96, 0.06, 0.96, 0xf4f8ff); }
-    // 개찰구
-    B(-16, B1, 0, 20, 1.15, 0.12, STEEL); GLS(-16, B1 + 0.15, 0, 19.8, 0.95, 0.05); col(-26, -0.1, -6, 0.1, B1 - 0.3, B1 + 1.5);
-    B(16, B1, 0, 20, 1.15, 0.12, STEEL); GLS(16, B1 + 0.15, 0, 19.8, 0.95, 0.05); col(6, -0.1, 26, 0.1, B1 - 0.3, B1 + 1.5);
+    const holesB1 = []; for (const lv of s.lv) if (lv.from === 'B1') for (const sd of [-1, 1]) holesB1.push(stairWell(lv, sd));
+    for (const r of rectMinus({ x0: -CX, x1: CX, z0: CZ0, z1: CZ1 }, holesB1)) { B((r.x0 + r.x1) / 2, B1 - 0.4, (r.z0 + r.z1) / 2, r.x1 - r.x0, 0.4, r.z1 - r.z0, TILE); plat(r.x0, r.x1, r.z0, r.z1, B1); }
+    for (const r of rectMinus({ x0: -CX, x1: CX, z0: CZ0, z1: CZ1 }, holesB1)) B((r.x0 + r.x1) / 2, B1 - 0.55, (r.z0 + r.z1) / 2, r.x1 - r.x0, 0.12, r.z1 - r.z0, 0x8a8c90, false, true);
+    for (let x = -CX + 1.5; x < CX; x += 1.5) for (const r of rectMinus({ x0: x - 0.015, x1: x + 0.015, z0: CZ0, z1: CZ1 }, holesB1)) B(x, B1 + 0.002, (r.z0 + r.z1) / 2, 0.03, 0.006, r.z1 - r.z0, TILE2);
+    for (let z = CZ0 + 1.5; z < CZ1; z += 1.5) for (const r of rectMinus({ x0: -CX, x1: CX, z0: z - 0.015, z1: z + 0.015 }, holesB1)) B((r.x0 + r.x1) / 2, B1 + 0.002, z, r.x1 - r.x0, 0.006, 0.03, TILE2);
+    // 벽 (출구 자리는 뚫는다)
+    const exS = s.exits.filter(e => e.uz > 0), exE = s.exits.filter(e => e.ux > 0), exW = s.exits.filter(e => e.ux < 0);
+    const wallX = (z, cuts) => { for (const r of rectMinus({ x0: -CX - 0.15, x1: CX + 0.15, z0: z - 0.15, z1: z + 0.15 }, cuts.map(e => ({ x0: e.ox - 3.65, x1: e.ox + 3.65, z0: z - 1, z1: z + 1 })))) { B((r.x0 + r.x1) / 2, B1, z, r.x1 - r.x0, CH + 0.1, 0.3, WALL, true); } for (const e of cuts) B(e.ox, B1 + 3.3, z, 7.3, CH - 3.2, 0.3, WALL); };
+    const wallZ = (x, cuts) => { for (const r of rectMinus({ x0: x - 0.15, x1: x + 0.15, z0: CZ0, z1: CZ1 }, cuts.map(e => ({ x0: x - 1, x1: x + 1, z0: e.oz - 3.65, z1: e.oz + 3.65 })))) { B(x, B1, (r.z0 + r.z1) / 2, 0.3, CH + 0.1, r.z1 - r.z0, WALL, true); } for (const e of cuts) B(x, B1 + 3.3, e.oz, 0.3, CH - 3.2, 7.3, WALL); };
+    wallX(CZ0 - 0.15, []); wallX(CZ1 + 0.15, exS); wallZ(-CX - 0.15, exW); wallZ(CX + 0.15, exE);
+    // 벽 아래쪽 어두운 띠 · 노선색 띠 · 세로 패널
+    const band = (x, z, w, d) => { B(x, B1, z, w, 1.2, d, DARK); B(x, B1 + 1.2, z, w, 0.06, d, 0x9aa0aa); B(x, B1 + 2.6, z, w, 0.22, d, LINE); Lt(x, B1 + 2.57, z, w, 0.03, d + 0.01, LGLOW); };
+    for (const r of rectMinus({ x0: -CX, x1: CX, z0: CZ1 - 0.04, z1: CZ1 + 0.02 }, exS.map(e => ({ x0: e.ox - 3.65, x1: e.ox + 3.65, z0: CZ1 - 1, z1: CZ1 + 1 })))) band((r.x0 + r.x1) / 2, CZ1 - 0.02, r.x1 - r.x0, 0.04);
+    band(0, CZ0 + 0.02, CX * 2, 0.04);
+    for (const [x, cuts] of [[-CX + 0.02, exW], [CX - 0.02, exE]]) for (const r of rectMinus({ x0: x - 0.02, x1: x + 0.02, z0: CZ0, z1: CZ1 }, cuts.map(e => ({ x0: x - 1, x1: x + 1, z0: e.oz - 3.65, z1: e.oz + 3.65 })))) band(x, (r.z0 + r.z1) / 2, 0.04, r.z1 - r.z0);
+    for (let x = -CX + 3; x < CX; x += 3) { if (!exS.some(e => Math.abs(e.ox - x) < 4)) B(x, B1 + 1.25, CZ1 - 0.03, 0.05, CH - 1.3, 0.05, PANEL); B(x, B1 + 1.25, CZ0 + 0.03, 0.05, CH - 1.3, 0.05, PANEL); }
+    // 천장 · 조명
+    B(0, B1 + CH, (CZ0 + CZ1) / 2, CX * 2 + 0.6, 0.3, CZ1 - CZ0 + 0.6, CEIL, false, true);
+    for (let z = CZ0 + 1; z <= CZ1 - 1; z += 2) Lt(0, B1 + CH - 0.06, z, CX * 2 - 2, 0.04, 0.12, 0xf4f8ff); for (let x = -CX + 4; x <= CX - 4; x += 10) Lt(x, B1 + CH - 0.07, (CZ0 + CZ1) / 2, 0.12, 0.04, CZ1 - CZ0 - 1, 0xdfe8ff);
+    for (let x = -CX + 4; x <= CX - 4; x += 5) for (const z of [-13, 7]) B(x, B1 + CH - 0.08, z, 0.6, 0.06, 0.6, 0xf4f4f4);
+    // 기둥 (통로 · 계단 피해서)
+    const colAt = (x, z) => { B(x, B1, z, 0.9, CH, 0.9, 0xc3c8cf, true); B(x, B1, z, 1.0, 0.3, 1.0, DARK); B(x, B1 + 2.6, z, 0.94, 0.22, 0.94, LINE); Lt(x, B1 + 2.82, z, 0.95, 0.04, 0.95, LGLOW); Lt(x, B1 + CH - 0.3, z, 0.96, 0.06, 0.96, 0xf4f8ff); };
+    for (const [x, z] of [[-8, 11], [8, 11], [-26, 3], [26, 3], [-4, -13.5], [4, -13.5], [-28, -13.5], [28, -13.5], [-16, -13.5], [16, -13.5]]) if (!holesB1.some(h => x > h.x0 - 1 && x < h.x1 + 1 && z > h.z0 - 1 && z < h.z1 + 1)) colAt(x, z);
+    // 개찰구 (z = 0 줄: 북쪽이 타는 곳)
+    B(-(CX + 6) / 2, B1, 0, CX - 6, 1.15, 0.12, STEEL); GLS(-(CX + 6) / 2, B1 + 0.15, 0, CX - 6.2, 0.95, 0.05); col(-CX, -0.1, -6, 0.1, B1 - 0.3, B1 + 1.5);
+    B((CX + 6) / 2, B1, 0, CX - 6, 1.15, 0.12, STEEL); GLS((CX + 6) / 2, B1 + 0.15, 0, CX - 6.2, 0.95, 0.05); col(6, -0.1, CX, 0.1, B1 - 0.3, B1 + 1.5);
     const gates = [];
-    for (let i = 0; i < 6; i++) { const x = -5 + i * 2; B(x, B1, 0, 0.32, 1.02, 1.6, 0xc8ccd2, true); B(x, B1 + 1.02, 0, 0.36, 0.05, 1.64, 0x3a3e46); L(x, B1 + 1.075, 0.55, 0.22, 0.01, 0.2, 0x2ad870); L(x, B1 + 1.075, -0.55, 0.22, 0.01, 0.2, 0x2a9ad8); L(x + (i < 5 ? 0.17 : -0.17), B1 + 0.75, 0, 0.01, 0.12, 0.5, 0x2ad870); }
+    for (let i = 0; i < 6; i++) { const x = -5 + i * 2; B(x, B1, 0, 0.32, 1.02, 1.6, 0xc8ccd2, true); B(x, B1 + 1.02, 0, 0.36, 0.05, 1.64, 0x3a3e46); Lt(x, B1 + 1.075, 0.55, 0.22, 0.01, 0.2, 0x2ad870); Lt(x, B1 + 1.075, -0.55, 0.22, 0.01, 0.2, 0x2a9ad8); Lt(x + (i < 5 ? 0.17 : -0.17), B1 + 0.75, 0, 0.01, 0.12, 0.5, 0x2ad870); }
     for (let i = 0; i < 5; i++) { const x = -4 + i * 2; const fm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.75, 0.04), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.7 })); fm.position.set(O.x + x, O.y + B1 + 0.45, O.z); group.add(fm); gates.push({ x, open: 0, t: 0, fm, col: addC(O.x + x - 0.85, O.z - 0.06, O.x + x + 0.85, O.z + 0.06, O.y + B1 + 1.4, O.y + B1 - 0.3) }); }
-    sign(['개찰구', 'GATES · 교통카드를 찍으세요'], 4, 0.8, 0, B1 + 3.3, 0.05, 0, '#1c2a3a', '#ffffff', '#7a4ad0');
-    const board = sign(['', ''], 4.4, 0.7, 0, B1 + 3.95, 0.05, 0, '#0a0d12', '#ff9a2a');
-    for (let i = 0; i < 4; i++) { const x = -14 + i * 2; B(x, B1, 12.45, 1.4, 1.95, 0.7, 0x2a5ad0, true); B(x, B1 + 1.95, 12.45, 1.45, 0.08, 0.72, 0x1a3a90); L(x, B1 + 1.2, 12.09, 0.9, 0.6, 0.02, 0x6ad8ff); B(x + 0.45, B1 + 0.85, 12.09, 0.25, 0.06, 0.02, 0x111111); B(x - 0.3, B1 + 0.6, 12.08, 0.5, 0.12, 0.03, 0x222222); }
-    sign(['승차권 발매 · 교통카드 충전', 'TICKETS'], 6.4, 0.7, -11, B1 + 2.9, 12.9, Math.PI, '#2a5ad0', '#ffffff');
-    item(-11, B1, 11.2, '발매기 (교통카드 · 노선 요금)', () => this.ticketMenu(), 2.6);
-    B(19, B1, 6.0, 10, 1.1, 0.4, 0xe8e2d4, true); B(19, B1 + 1.1, 6.0, 10.1, 0.06, 0.6, 0x8a6a4a); GLS(19, B1 + 1.16, 6.0, 10, 1.6, 0.04, 0xcfeaf6); B(19, B1 + 2.76, 6.0, 10.2, 1.84, 0.3, PANEL); B(14.05, B1, 9.4, 0.3, 4.6, 6.8, PANEL, true);
-    B(19, B1, 9.5, 8, 0.75, 0.8, 0xa8845a, true); B(18, B1 + 0.75, 9.3, 0.6, 0.42, 0.05, 0x111418); B(21, B1 + 0.75, 9.3, 0.6, 0.42, 0.05, 0x111418); for (let i = 0; i < 4; i++) B(15 + i * 2.6, B1 + 1.5, 12.9, 1.8, 1.2, 0.05, 0x6a7a8a);
-    sign(['고객안내센터', 'INFORMATION'], 4.6, 0.75, 19, B1 + 3.2, 5.8, 0, '#18884a', '#ffffff');
-    item(19, B1, 4.6, '고객안내센터 (노선 안내 · 역무원)', () => this.infoMenu(s), 2.4);
-    B(-17.0, B1, 7.5, 0.3, 4.6, 11, PANEL, true); B(-21.5, B1, 2.0, 9, 3.0, 0.3, PANEL); B(-21.5, B1 + 3.0, 2.0, 9, 1.6, 0.3, 0x1a8a4a);
-    for (let i = 0; i < 3; i++) { const x = -24.5 + i * 2.6; B(x, B1, 8.5, 0.6, 1.8, 6, 0xd8d8d8, true); for (let k = 0; k < 4; k++) for (let j = 0; j < 10; j++) B(x, B1 + 0.35 + k * 0.4, 5.9 + j * 0.55, 0.62, 0.28, 0.4, [0xe84a3a, 0x3a8ae8, 0xf2c23a, 0x4ac86a, 0xffffff][(i + k + j) % 5]); }
-    B(-19, B1, 4.0, 2.8, 1.05, 0.8, 0xe8e8e8, true); B(-25.4, B1, 11.5, 1.0, 2.0, 2.2, 0xdde8f0, true); L(-24.89, B1 + 0.3, 11.5, 0.02, 1.5, 2.0, 0x9fd8ff);
-    sign(['편의점 24', 'CONVENIENCE'], 4.0, 0.9, -21.5, B1 + 3.55, 2.16, 0, '#1a8a4a', '#ffffff');
-    item(-19, B1, 3.0, '역 편의점 (먹을거리 · 음료)', () => (INTERIOR.martMenu ? INTERIOR.martMenu() : null), 2.2);
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) { B(25.7, B1 + 0.1 + r * 0.55, 1.6 + c * 0.6, 0.5, 0.5, 0.56, (r + c) % 3 ? 0x8a9aaa : 0x7a8a9a); B(25.43, B1 + 0.33 + r * 0.55, 1.6 + c * 0.6 + 0.18, 0.02, 0.06, 0.03, 0x222222); }
-    col(25.4, 1.2, 26, 5.1, B1 - 0.3, B1 + 2.4); sign(['물품보관함'], 2.4, 0.45, 25.95, B1 + 2.65, 3.1, -Math.PI / 2, '#3a4a5a');
-    B(13, B1, 12.5, 0.8, 1.7, 0.6, 0x2a4a6a, true); L(13, B1 + 1.0, 12.19, 0.45, 0.4, 0.02, 0x6ad8ff); item(13, B1, 11.3, 'ATM (카드 입출금)', () => CARD.menu('ATM'), 1.5);
-    for (const [x, z] of [[-8, 8.5], [8, 8.5], [-8, -12.3], [8, -12.3]]) { B(x, B1, z, 2.4, 0.45, 0.6, 0x3a6ad0); B(x, B1 + 0.45, z + (z > 0 ? 0.25 : -0.25), 2.4, 0.45, 0.08, 0x3a6ad0); for (const sx of [-1, 1]) B(x + sx * 1.1, B1, z, 0.06, 0.45, 0.55, STEEL); }
-    for (const [x, z] of [[-3.8, 12.3], [3.8, 12.3], [-25.3, -12.3], [25.3, -12.3]]) { CY(x, B1, z, 0.3, 0.45, 0x8a5a3a, 10); B(x, B1 + 0.45, z, 0.7, 0.9, 0.7, 0x3a8a3a); }
-    for (const [x, z] of [[-5.6, 12.4], [5.6, 12.4], [-7, -0.8], [7, -0.8]]) CY(x, B1, z, 0.22, 0.8, 0x6a7078, 10);
-    { const subs = this.S.map(q => q.st), n = subs.length; const t = canvasTex(1024, 360, (c) => { c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, 1024, 360); c.fillStyle = '#1c2a3a'; c.font = '900 46px "Noto Sans KR",sans-serif'; c.fillText('서불리 도시철도 노선도', 40, 70); c.strokeStyle = '#7a4ad0'; c.lineWidth = 16; c.beginPath(); c.moveTo(90, 210); c.lineTo(940, 210); c.stroke(); subs.forEach((q, i) => { const x = 90 + i * 850 / Math.max(1, n - 1); c.fillStyle = '#fff'; c.strokeStyle = '#7a4ad0'; c.lineWidth = 8; c.beginPath(); c.arc(x, 210, q === st ? 26 : 18, 0, 6.29); c.fill(); c.stroke(); c.fillStyle = q === st ? '#d0202a' : '#1c2a3a'; c.font = `${q === st ? 900 : 700} 34px "Noto Sans KR",sans-serif`; c.textAlign = 'center'; c.fillText(q.n + (q === st ? ' (현재)' : ''), x, 280); c.textAlign = 'left'; }); }, { repeat: false });
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.97), new THREE.MeshBasicMaterial({ map: t })); m.position.set(O.x + 8.5, O.y + B1 + 2.1, O.z + 12.96); m.rotation.y = Math.PI; group.add(m); B(8.5, B1 + 1.0, 12.99, 5.8, 2.2, 0.02, 0x2a2e36); }
-    for (const [x, z, ry] of [[-25.9, -4, Math.PI / 2], [25.9, -6, -Math.PI / 2]]) B(x + (ry > 0 ? 0.04 : -0.04), B1 + 0.8, z, 0.08, 0.95, 0.75, 0xc8201a);
-    for (const [x, z] of [[-25.5, 12.5], [25.5, -12.5], [0, 12.5]]) { B(x, B1 + 4.2, z, 0.12, 0.3, 0.12, 0xdddddd); CY(x, B1 + 4.05, z, 0.08, 0.12, 0x222428, 8); }
-    const dirTxt = `${(sideTo(s.fwd) || st).n} · ${(sideTo(s.bwd) || st).n} 방면`;
-    sign(['↓ 타는 곳 1 · 2', dirTxt], 3.6, 0.8, -15.5, B1 + 3.3, -4.2, 0, '#7a4ad0', '#ffffff'); sign(['↓ 타는 곳 1 · 2', dirTxt], 3.6, 0.8, 15.5, B1 + 3.3, -4.2, 0, '#7a4ad0', '#ffffff');
-    sign(['출구 1 ↑', '지상 · 버스 정류장'], 3.0, 0.7, 0, B1 + 3.4, 10.5, Math.PI, '#18884a', '#ffffff');
-    // 승강장 계단 · 에스컬레이터
-    const escs = [];
-    for (const sd of [-1, 1]) {
-      const xa = sd < 0 ? -22 : 22, xb = sd < 0 ? -9 : 9, x0 = Math.min(xa, xb), x1 = Math.max(xa, xb);
-      ramp(x0, x1, -9, -5, sd < 0 ? B2 : B1, sd < 0 ? B1 : B2, 'x');
-      for (let i = 0; i < 26; i++) { const x = xa - sd * (i * 0.5 + 0.25), h = (i + 1) * 0.25; B(x, B2, -8.05, 0.51, h, 1.9, i % 2 ? 0xb8b2a6 : 0xc4beb2); B(x - sd * 0.22, B2 + h - 0.01, -8.05, 0.05, 0.012, 1.9, YEL); B(x, B2, -5.95, 0.51, h, 1.9, i % 2 ? 0x4a4e56 : 0x555a62); }
-      for (let i = 0; i < 13; i++) { const xs = xa - sd * i, xe = xs - sd, lo = B2 + i * 0.5; col(Math.min(xs, xe), -9.05, Math.max(xs, xe), -4.95, B2 - 0.3, lo); col(Math.min(xs, xe), -7.08, Math.max(xs, xe), -6.92, lo - 0.3, lo + 1.15); B((xs + xe) / 2, lo, -7.0, 1.02, 1.0, 0.12, STEEL); B((xs + xe) / 2, lo + 0.95, -9.0, 1.02, 0.07, 0.07, 0x9aa0a8); B((xs + xe) / 2, lo + 0.95, -5.0, 1.02, 0.07, 0.07, 0x1a1a1a); }
-      for (const z of [-9.05, -4.95]) { B((x0 + x1) / 2, B1, z, 13, 1.1, 0.06, STEEL); GLS((x0 + x1) / 2, B1 + 0.1, z, 12.9, 0.9, 0.03); col(x0, z - 0.06, x1, z + 0.06, B1 - 0.3, B1 + 1.2); }
-      B(xa, B1, -7, 0.06, 1.1, 4.1, STEEL); col(xa - 0.06, -9.05, xa + 0.06, -4.95, B1 - 0.3, B1 + 1.2);
-      B((x0 + x1) / 2, B2, -9.12, 13, 6.4, 0.12, 0xdcd8d0); B((x0 + x1) / 2, B2, -4.88, 13, 6.4, 0.12, 0xdcd8d0); B(xb + sd * 0.06, B2, -7, 0.12, 6.4, 4.36, 0xdcd8d0); col(Math.min(xb, xb + sd * 0.2), -9.2, Math.max(xb, xb + sd * 0.2), -4.8, B2 - 0.3, B1);
-      escs.push({ x0, x1, z0: -6.95, z1: -5.05, dx: -sd, dz: 0, ax: 'x' });
-      sign(['↑ 대합실 · 나가는 곳'], 3, 0.5, xa - sd * 0.8, B2 + 2.7, -7, sd < 0 ? -Math.PI / 2 : Math.PI / 2, '#18884a');
+    sign(['개찰구', 'GATES · 교통카드를 찍으세요'], 4, 0.8, 0, B1 + 3.3, 0.05, 0, '#1c2a3a', '#ffffff', L0.css);
+    const board = sign(['', '', ''], 5.2, 1.0, 0, B1 + 4.25, 0.05, 0, '#0a0d12', '#ff9a2a');
+    // 발매기 · 노선도 · 고객안내센터 · 편의점 · 물품보관함 · ATM · 의자 · 화분
+    for (let i = 0; i < 4; i++) { const x = -6 + i * 2; B(x, B1, CZ1 - 0.55, 1.4, 1.95, 0.7, 0x2a5ad0, true); B(x, B1 + 1.95, CZ1 - 0.55, 1.45, 0.08, 0.72, 0x1a3a90); Lt(x, B1 + 1.2, CZ1 - 0.91, 0.9, 0.6, 0.02, 0x6ad8ff); B(x + 0.45, B1 + 0.85, CZ1 - 0.91, 0.25, 0.06, 0.02, 0x111111); B(x - 0.3, B1 + 0.6, CZ1 - 0.92, 0.5, 0.12, 0.03, 0x222222); }
+    sign(['승차권 발매 · 교통카드 충전', 'TICKETS'], 6.4, 0.7, -3, B1 + 2.9, CZ1 - 0.1, Math.PI, '#2a5ad0', '#ffffff');
+    item(-3, B1, CZ1 - 1.8, '발매기 (교통카드 · 노선 요금)', () => this.ticketMenu(), 2.6);
+    { const t = canvasTex(1024, 420, (c) => { c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, 1024, 420); c.fillStyle = '#1c2a3a'; c.font = '900 42px "Noto Sans KR",sans-serif'; c.textAlign = 'left'; c.fillText('서불리 도시철도 노선도', 36, 58);
+        this.LINES.forEach((L, li) => { const y = 160 + li * 150, n = L.S.length; c.strokeStyle = L.css; c.lineWidth = 16; c.beginPath(); c.moveTo(90, y); c.lineTo(940, y); c.stroke(); c.fillStyle = L.css; c.font = '900 26px "Noto Sans KR",sans-serif'; c.fillText(L.n, 20, y - 26);
+          L.S.forEach((q, i) => { const x = 90 + i * 850 / Math.max(1, n - 1), me = q === s, xf = q.lv.length > 1; c.fillStyle = '#fff'; c.strokeStyle = xf ? '#1c2a3a' : L.css; c.lineWidth = 8; c.beginPath(); c.arc(x, y, me ? 24 : 17, 0, 6.29); c.fill(); c.stroke(); c.fillStyle = me ? '#d0202a' : '#1c2a3a'; c.font = `${me ? 900 : 700} 28px "Noto Sans KR",sans-serif`; c.textAlign = 'center'; c.fillText(q.n + (me ? ' (현재)' : '') + (xf ? ' 환승' : ''), x, y + 54); c.textAlign = 'left'; }); });
+      }, { repeat: false });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 2.2), new THREE.MeshBasicMaterial({ map: t })); m.position.set(O.x + 5.6, O.y + B1 + 2.1, O.z + CZ1 - 0.04); m.rotation.y = Math.PI; group.add(m); B(5.6, B1 + 0.95, CZ1 - 0.02, 5.6, 2.4, 0.02, 0x2a2e36); }
+    B(25.5, B1, 13.25, 11, 1.1, 0.4, 0xe8e2d4, true); B(25.5, B1 + 1.1, 13.25, 11.1, 0.06, 0.6, 0x8a6a4a); GLS(25.5, B1 + 1.16, 13.25, 11, 1.6, 0.04, 0xcfeaf6); B(25.5, B1 + 2.76, 13.25, 11.2, CH - 2.76, 0.3, PANEL); B(20.05, B1, 14.1, 0.3, CH, 1.8, PANEL, true); B(30.95, B1, 14.1, 0.3, CH, 1.8, PANEL, true);
+    sign(['고객안내센터', 'INFORMATION'], 4.6, 0.75, 25.5, B1 + 3.3, 13.05, 0, '#18884a', '#ffffff');
+    item(25.5, B1, 12.0, '고객안내센터 (노선 안내 · 역무원)', () => this.infoMenu(s), 2.4);
+    B(-20.2, B1, 12.75, 0.3, CH, 4.5, PANEL, true); B(-30.8, B1, 12.75, 0.3, CH, 4.5, PANEL, true); B(-25.5, B1 + 3.1, 10.55, 10.9, CH - 3.1, 0.3, PANEL); B(-25.5, B1 + 3.1, 10.53, 10.9, 0.5, 0.06, 0x1a8a4a);
+    for (let i = 0; i < 3; i++) { const x = -28.5 + i * 3; B(x, B1, 13.3, 2.2, 1.8, 0.6, 0xd8d8d8, true); for (let k = 0; k < 4; k++) for (let j = 0; j < 7; j++) B(x - 0.95 + j * 0.32, B1 + 0.35 + k * 0.4, 13.0, 0.26, 0.28, 0.06, [0xe84a3a, 0x3a8ae8, 0xf2c23a, 0x4ac86a, 0xffffff][(i + k + j) % 5]); }
+    B(-23, B1, 11.4, 2.8, 1.05, 0.8, 0xe8e8e8, true); Lt(-29.9, B1 + 0.3, 11.4, 0.02, 1.5, 1.4, 0x9fd8ff);
+    sign(['편의점 24', 'CONVENIENCE'], 4.0, 0.9, -25.5, B1 + 3.95, 10.38, 0, '#1a8a4a', '#ffffff');
+    item(-23, B1, 10.2, '역 편의점 (먹을거리 · 음료)', () => (INTERIOR.martMenu ? INTERIOR.martMenu() : null), 2.2);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) { B(-CX + 0.3, B1 + 0.1 + r * 0.55, 0.9 + c * 0.55, 0.5, 0.5, 0.5, (r + c) % 3 ? 0x8a9aaa : 0x7a8a9a); B(-CX + 0.57, B1 + 0.33 + r * 0.55, 0.9 + c * 0.55 + 0.16, 0.02, 0.06, 0.03, 0x222222); }
+    col(-CX, 0.6, -CX + 0.6, 4.1, B1 - 0.3, B1 + 2.4); sign(['물품보관함'], 2.4, 0.45, -CX + 0.05, B1 + 2.65, 2.3, Math.PI / 2, '#3a4a5a');
+    B(CX - 0.4, B1, 2.2, 0.6, 1.7, 0.8, 0x2a4a6a, true); Lt(CX - 0.71, B1 + 1.0, 2.2, 0.02, 0.4, 0.45, 0x6ad8ff); item(CX - 1.3, B1, 2.2, 'ATM (카드 입출금)', () => CARD.menu('ATM'), 1.5);
+    for (const [x, z] of [[-16, 3], [16, 3], [-12, -15.5], [12, -15.5]]) { B(x, B1, z, 2.4, 0.45, 0.6, 0x3a6ad0); B(x, B1 + 0.45, z + (z > 0 ? 0.25 : -0.25), 2.4, 0.45, 0.08, 0x3a6ad0); for (const sx of [-1, 1]) B(x + sx * 1.1, B1, z, 0.06, 0.45, 0.55, STEEL); }
+    for (const [x, z] of [[-1.5, 13.6], [-31.5, -15.8], [31.5, -15.8], [18.5, 13.6]]) { CY(x, B1, z, 0.3, 0.45, 0x8a5a3a, 10); B(x, B1 + 0.45, z, 0.7, 0.9, 0.7, 0x3a8a3a); }
+    for (const [x, z] of [[-7, -0.8], [7, -0.8], [-9.5, 13.9], [9.5, 13.9]]) CY(x, B1, z, 0.22, 0.8, 0x6a7078, 10);
+    for (const [x, z, ry] of [[-CX + 0.06, -6, Math.PI / 2], [CX - 0.06, -10, -Math.PI / 2]]) B(x + (ry > 0 ? 0.04 : -0.04), B1 + 0.8, z, 0.08, 0.95, 0.75, 0xc8201a);
+    // 타는 곳 안내 (노선별)
+    for (const lv of s.lv) { const nx = lv.L.S[lv.li + 1], pv = lv.L.S[lv.li - 1]; const dirTxt = `${(nx || pv).n}${nx && pv ? ' · ' + pv.n : ''} 방면`;
+      if (lv.from === 'B1') { for (const sd of [-1, 1]) sign([`↓ ${lv.L.n} 타는 곳`, dirTxt], 3.8, 0.85, sd * (lv.xt + 3), B1 + 3.4, ZC + 2.9, 0, lv.L.css, '#ffffff'); }
+      else for (const sd of [-1, 1]) sign([`↓ ${lv.L.n} 갈아타는 곳`, `지하 2층 승강장 계단으로 · ${dirTxt}`], 4.2, 0.85, sd * (lv.from.xt + 3), B1 + 3.95, ZC - 2.9, 0, lv.L.css, '#ffffff'); }
+    // ===== 출구 통로 · 계단 (지하 1층 → 지상) =====
+    for (const e of s.exits) {
+      const EB = (a, b, y, la, lb, h, c, solid, bo) => { const p = this.EX(e, a, b), w = Math.abs(e.ux) * la + Math.abs(e.uz) * lb, d = Math.abs(e.uz) * la + Math.abs(e.ux) * lb; B(p.x, y, p.z, w, h, d, c, solid, bo); };
+      const EL = (a, b, y, la, lb, h, c) => { const p = this.EX(e, a, b), w = Math.abs(e.ux) * la + Math.abs(e.uz) * lb, d = Math.abs(e.uz) * la + Math.abs(e.ux) * lb; Lt(p.x, y, p.z, w, h, d, c); };
+      const R = (a0, a1, b0, b1) => this.ERect(e, a0, a1, b0, b1);
+      { const r = R(-0.2, 2, -3.5, 3.5); plat(r.x0, r.x1, r.z0, r.z1, B1); EB(0.9, 0, B1 - 0.4, 2.2, 7.0, 0.4, TILE); }
+      { const r = R(2, 15.3, -3.5, 3.5); const pos = e.ux + e.uz > 0; ramp(r.x0, r.x1, r.z0, r.z1, pos ? B1 : 0.15, pos ? 0.15 : B1, e.ux ? 'x' : 'z'); }
+      for (let i = 0; i < 26; i++) { const a = 2 + i * 0.5 + 0.25, h = (i + 1) * 0.25; EB(a, -1.8, B1 - 0.4, 0.51, 3.3, h + 0.4, i % 2 ? 0xb8b2a6 : 0xc4beb2); EB(a - 0.22, -1.8, B1 + h - 0.01, 0.05, 3.3, 0.012, YEL); EB(a, 1.85, B1 - 0.4, 0.51, 3.3, h + 0.4, i % 2 ? 0x4a4e56 : 0x555a62); }
+      for (const sb of [-1, 1]) { EB(2.0, sb * 3.65, B1, 4.4, 0.3, -B1 - 0.05, WALL, true); EB(10.65, sb * 3.65, B1, 9.3, 0.3, -B1 + 1.1, WALL, true); for (let a = 0.5; a < 15; a += 2) EB(a, sb * 3.49, B1, 0.05, 0.02, (a < 6.5 ? -B1 - 0.1 : -B1 + 1.05), PANEL); }
+      EB(6.55, 0, -1.0, 0.3, 7.6, 2.1, WALL, true); // 머리 위 벽 (땅 밑 → 난간)
+      for (let a = -0.5; a < 6.5; a += 1) { const fy = a < 2 ? B1 : B1 + (a - 2) * 0.5; const top = Math.min(fy + 3.3, -1.0); EB(a + 0.5, 0, top, 1.02, 7.3, 0.25, CEIL, false, true); EL(a + 0.5, 0, top - 0.03, 0.8, 0.25, 0.03, 0xfff6e0); }
+      for (let i = 0; i < 13; i++) { const a0 = 2 + i, yl = B1 + i * 0.5; const r = R(a0, a0 + 1, -0.08, 0.08); col(r.x0, r.z0, r.x1, r.z1, yl - 0.3, yl + 1.2); EB(a0 + 0.5, 0, yl, 1.0, 0.12, 1.0, STEEL); }
+      for (const b of [-3.3, 0, 3.3]) for (let i = 0; i < 13; i++) EB(2.5 + i, b, B1 + i * 0.5 + 0.95, 1.02, 0.07, 0.07, b === 0 ? 0x1a1a1a : 0x9aa0a8);
+      { const r = R(2, 15, 0.15, 3.5); escs.push({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1, dx: -e.ux, dz: -e.uz, ax: e.ux ? 'x' : 'z' }); }
+      const p = this.EX(e, -0.08, 0), ry = Math.atan2(-e.ux, -e.uz); sign([`${e.no}번 출구 ↑`, '지상 · 버스 정류장'], 3.0, 0.7, p.x, B1 + 4.1, p.z, ry, '#18884a', '#ffffff');
+      const q = this.EX(e, 6.38, 0); sign([`${s.n} ${e.no}번 출입구`, '대합실 · 타는 곳 ↓'], 3.2, 0.8, q.x, -1.6, q.z, Math.atan2(e.ux, e.uz), '#18884a', '#ffffff');
+          }
+    // ===== 승강장 층 (노선마다) =====
+    const DX = this.doorsX(); const lvB = {};
+    for (const lv of s.lv) {
+      const Y = lv.PY, LC = lv.L.col, LG = lv.L.lit, LCSS = lv.L.css; const PZ0 = ZC - HW, PZ1 = ZC + HW, TS = this.laneZ('S'), TN = this.laneZ('N');
+      // 이 층에서 아래로 내려가는 계단 (환승)
+      const holes = []; for (const ch of s.lv) if (ch.from === lv) for (const sd of [-1, 1]) holes.push(stairWell(ch, sd));
+      const bands = []; for (const q of [lv, ...s.lv.filter(c => c.from === lv)]) bands.push({ x0: q.xt - 1.2, x1: q.xb + 1.2 });
+      const inBand = (x) => bands.some(b => Math.abs(x) > b.x0 && Math.abs(x) < b.x1);
+      for (const r of rectMinus({ x0: -PX, x1: PX, z0: PZ0, z1: PZ1 }, holes)) { B((r.x0 + r.x1) / 2, Y - 0.5, (r.z0 + r.z1) / 2, r.x1 - r.x0, 0.5, r.z1 - r.z0, TILE); plat(r.x0, r.x1, r.z0, r.z1, Y); }
+      plat(-TX - 2, TX + 2, TS - 2.35, PZ0, Y - 1.3); plat(-TX - 2, TX + 2, PZ1, TN + 2.35, Y - 1.3);
+      for (let x = -PX + 1.5; x < PX; x += 1.5) for (const r of rectMinus({ x0: x - 0.015, x1: x + 0.015, z0: PZ0, z1: PZ1 }, holes)) B(x, Y + 0.002, (r.z0 + r.z1) / 2, 0.03, 0.006, r.z1 - r.z0, TILE2);
+      for (let x = -PX + 0.3; x < PX; x += 0.6) { B(x, Y + 0.004, PZ0 + 0.55, 0.3, 0.01, 0.3, YEL); B(x, Y + 0.004, PZ1 - 0.55, 0.3, 0.01, 0.3, YEL); }
+      for (const z of [TS - 2.5, TN + 2.5]) B(0, Y - 1.6, z, TX * 2, 7.8, 0.3, TUN, true);
+      for (const sx of [-1, 1]) { B(sx * (PX + 0.15), Y, ZC, 0.3, 6.2, PZ1 - PZ0, WALL, true); B(sx * (PX - 0.02), Y, ZC, 0.05, 2.1, 1.0, 0x6a6e76); sign(['관계자 외 출입금지'], 1.6, 0.35, sx * (PX - 0.06), Y + 2.5, ZC, sx < 0 ? Math.PI / 2 : -Math.PI / 2, '#c8201a'); }
+      B(0, Y + 5.75, ZC, TX * 2, 0.2, 2 * (TO + 2.65), 0x2a2c30, false, true);
+      for (const z of [TS, TN]) {
+        B(0, Y - 1.6, z, TX * 2, 0.3, 4.5, 0x56524c); for (let x = -TX + 0.4; x < TX; x += 0.7) B(x, Y - 1.3, z, 0.22, 0.12, 2.6, 0x6a5a48);
+        for (const o of [-0.72, 0.72]) B(0, Y - 1.18, z + o, TX * 2, 0.15, 0.07, 0x9aa0a8); B(0, Y + 5.3, z, TX * 2, 0.04, 0.04, 0x2a2a2a); for (let x = -TX + 5; x < TX; x += 10) B(x, Y + 5.3, z, 0.06, 0.6, 0.06, 0x3a3a3a);
+        for (let x = -TX + 10; x < TX; x += 20) Lt(x, Y + 2.6, z < ZC ? TS - 2.33 : TN + 2.33, 3, 0.06, 0.03, 0xffe2a0);
+      }
+      for (const [z, ry] of [[TS - 2.33, 0], [TN + 2.33, Math.PI]]) for (const x of [-34, -10, 14, 38]) { Lt(x, Y + 0.4, z, 5.6, 2.6, 0.03, [0xf4d8a8, 0xa8d4f4, 0xd4f4a8, 0xf4a8c8][((x + 34) / 24) | 0]); B(x, Y + 0.3, z + (ry ? -0.02 : 0.02), 5.9, 2.8, 0.02, 0x2a2e36); }
+      for (const [z, ry, sd] of [[TS - 2.3, 0, 'S'], [TN + 2.3, Math.PI, 'N']]) { const to = sd === lv.fwd ? lv.L.S[lv.li + 1] : lv.L.S[lv.li - 1]; for (const x of [-22, 2, 26]) sign([s.n, to ? `→ ${to.n}` : '종착역'], 3.8, 0.9, x, Y + 3.4, z, ry, '#ffffff', '#1c2a3a', LCSS); }
+      // 기둥 · 의자 · 휴지통 · 소화기 · 시계
+      for (const x of [-44, -36, -28, -4, 4, 28, 36, 44]) { if (inBand(x)) continue; B(x, Y, ZC, 0.8, 5.75, 0.8, 0xc3c8cf, true); B(x, Y, ZC, 0.9, 0.3, 0.9, DARK); B(x, Y + 2.4, ZC, 0.84, 0.22, 0.84, LC); Lt(x, Y + 2.62, ZC, 0.85, 0.04, 0.85, LG); }
+      for (const x of [-32, 32, -12, 12]) if (!inBand(x)) { B(x, Y, ZC, 2.4, 0.45, 0.6, 0x3a6ad0); B(x, Y + 0.45, ZC - 0.25, 2.4, 0.45, 0.08, 0x3a6ad0); B(x, Y + 0.45, ZC + 0.25, 2.4, 0.45, 0.08, 0x3a6ad0); }
+      for (const x of [-24, 24]) if (!inBand(x)) CY(x, Y, ZC, 0.22, 0.8, 0x6a7078, 10);
+      for (const x of [-46, 46]) B(x, Y + 0.8, PZ1 - 0.6, 0.75, 0.95, 0.08, 0xc8201a);
+      for (const x of [-2, 2]) { B(x * 10, Y + 2.9, ZC, 0.1, 2.8, 0.1, 0x555a62); CY(x * 10, Y + 2.5, ZC, 0.3, 0.4, 0xf4f4f4, 16); }
+      for (const r of rectMinus({ x0: -PX, x1: PX, z0: ZC - 0.25, z1: ZC + 0.25 }, bands.flatMap(b => [{ x0: b.x0, x1: b.x1, z0: ZC - 3, z1: ZC + 3 }, { x0: -b.x1, x1: -b.x0, z0: ZC - 3, z1: ZC + 3 }]))) B((r.x0 + r.x1) / 2, Y + 0.004, ZC, r.x1 - r.x0, 0.008, 0.5, LC);
+      for (const z of [PZ0 + 0.25, PZ1 - 0.25]) B(0, Y + 0.003, z, PX * 2, 0.008, 0.5, 0x8a8e96);
+      // 천장 (계단 위는 뚫림)
+      const ceilHoles = []; for (const q of [lv, ...s.lv.filter(c => c.from === lv)]) for (const sd of [-1, 1]) { const a = sd * q.xt, b = sd * q.xb; ceilHoles.push({ x0: Math.min(a, b) - 0.3, x1: Math.max(a, b) + 0.3, z0: ZC - 2.6, z1: ZC + 2.6 }); }
+      const ceilY = Y + 4.1; for (const r of rectMinus({ x0: -PX, x1: PX, z0: PZ0, z1: PZ1 }, ceilHoles.slice(0, 2))) B((r.x0 + r.x1) / 2, ceilY, (r.z0 + r.z1) / 2, r.x1 - r.x0, 0.12, r.z1 - r.z0, CEIL, false, true);
+      for (const z of [PZ0 + 1.2, PZ0 + 3.4, PZ1 - 3.4, PZ1 - 1.2]) for (const r of rectMinus({ x0: -PX + 1, x1: PX - 1, z0: z - 0.06, z1: z + 0.06 }, ceilHoles.slice(0, 2))) Lt((r.x0 + r.x1) / 2, ceilY - 0.04, z, r.x1 - r.x0, 0.04, 0.12, 0xf4f8ff);
+      // 스크린도어
+      const psd = {};
+      for (const [edge, sd] of [[PZ0, 'S'], [PZ1, 'N']]) {
+        B(0, Y + 2.15, edge, PX * 2, 0.6, 0.25, DARK); Lt(0, Y + 2.22, edge + (sd === 'S' ? 0.13 : -0.13), PX * 2 - 0.4, 0.05, 0.02, LG); Lt(0, Y + 2.68, edge + (sd === 'S' ? 0.13 : -0.13), PX * 2 - 0.4, 0.03, 0.02, 0x2ad870);
+        const xs = [-PX, ...DX.flatMap(x => [x - 0.95, x + 0.95]), PX]; const doors = [];
+        for (let i = 0; i < xs.length; i += 2) { const a = xs[i], b = xs[i + 1]; if (b - a < 0.05) continue; for (let x = a; x < b - 0.01; x += 1.6) { const w = Math.min(1.6, b - x); GLS(x + w / 2, Y, edge, w - 0.08, 2.15, 0.04); B(x + 0.02, Y, edge, 0.08, 2.15, 0.12, 0x8a9098); } col(a, edge - 0.08, b, edge + 0.08, Y - 0.3, Y + 2.8); }
+        for (const x of DX) { B(x - 0.97, Y, edge, 0.08, 2.15, 0.14, 0x6a7078); B(x + 0.97, Y, edge, 0.08, 2.15, 0.14, 0x6a7078); doors.push({ x, col: addC(O.x + x - 0.95, O.z + edge - 0.08, O.x + x + 0.95, O.z + edge + 0.08, O.y + Y + 2.8, O.y + Y - 0.3) }); }
+        const leaf = new THREE.InstancedMesh(new THREE.BoxGeometry(0.92, 2.05, 0.05), new THREE.MeshBasicMaterial({ color: 0x9fd0e8, transparent: true, opacity: 0.55 }), DX.length * 2); leaf.frustumCulled = false; group.add(leaf);
+        psd[sd] = { sd, edge, doors, leaf, open: 0 };
+        const to = sd === lv.fwd ? lv.L.S[lv.li + 1] : lv.L.S[lv.li - 1]; const no = sd === lv.fwd ? 1 : 2;
+        for (const x of [-6, 6]) sign([`${lv.L.n} ${no}`, to ? `${to.n} 방면` : '종착역 · 타지 마세요'], 2.4, 0.75, x, Y + 3.15, edge + (sd === 'S' ? 0.3 : -0.3), sd === 'S' ? Math.PI : 0, LCSS);
+      }
+      const pboards = { S: sign(['', ''], 3.6, 0.6, -28, Y + 3.4, PZ0 + 0.7, Math.PI, '#0a0d12', '#ff9a2a'), N: sign(['', ''], 3.6, 0.6, 28, Y + 3.4, PZ1 - 0.7, 0, '#0a0d12', '#ff9a2a') };
+      // 계단 안내 · 환승 안내
+      if (lv.from === 'B1') for (const sd of [-1, 1]) sign(['↑ 대합실 · 나가는 곳'], 3, 0.5, sd * (lv.xb + 0.6), Y + 2.7, ZC, sd < 0 ? -Math.PI / 2 : Math.PI / 2, '#18884a');
+      else for (const sd of [-1, 1]) sign([`↑ ${lv.from.L.n} 갈아타는 곳 · 나가는 곳`], 3.6, 0.5, sd * (lv.xb + 0.6), Y + 2.7, ZC, sd < 0 ? -Math.PI / 2 : Math.PI / 2, lv.from.L.css);
+      for (const ch of s.lv.filter(c => c.from === lv)) for (const sd of [-1, 1]) sign([`↓ ${ch.L.n} 갈아타는 곳`, `${(ch.L.S[ch.li + 1] || ch.L.S[ch.li - 1]).n} 방면`], 3.4, 0.75, sd * (ch.xt - 0.6), Y + 3.0, ZC, sd < 0 ? Math.PI / 2 : -Math.PI / 2, ch.L.css);
+      lvB[lv.L.id] = { psd, pboards };
     }
-    escs.push({ x0: 0.15, x1: 3.5, z0: 16, z1: 29, dx: 0, dz: -1, ax: 'z' });
-    const slat = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.03, 1), new THREE.MeshBasicMaterial({ color: 0xd8c050 }), 90); slat.frustumCulled = false; group.add(slat);
-    // ===== 지하 2층 승강장 · 선로 (역 양쪽 끝에서 터널로 이어진다) =====
-    plat(-PX, PX, PZ0, PZ1, B2); plat(-TX - 2, TX + 2, -15.6, PZ0, B2 - 1.3); plat(-TX - 2, TX + 2, PZ1, 4.4, B2 - 1.3);
-    B(0, B2 - 0.5, (PZ0 + PZ1) / 2, PX * 2, 0.5, PZ1 - PZ0, TILE);
-    for (let x = -PX + 1.5; x < PX; x += 1.5) B(x, B2 + 0.002, (PZ0 + PZ1) / 2, 0.03, 0.006, PZ1 - PZ0, TILE2);
-    for (let x = -PX + 0.3; x < PX; x += 0.6) { B(x, B2 + 0.004, PZ0 + 0.55, 0.3, 0.01, 0.3, YEL); B(x, B2 + 0.004, PZ1 - 0.55, 0.3, 0.01, 0.3, YEL); }
-    for (const z of [-15.75, 4.35]) B(0, B2 - 1.6, z, TX * 2, 7.8, 0.3, TUN, true);
-    for (const sx of [-1, 1]) { B(sx * (PX + 0.15), B2, (PZ0 + PZ1) / 2, 0.3, 6.2, PZ1 - PZ0, WALL, true); B(sx * (PX - 0.02), B2, -5.75, 0.05, 2.1, 1.0, 0x6a6e76); sign(['관계자 외 출입금지'], 1.6, 0.35, sx * (PX - 0.06), B2 + 2.5, -5.75, sx < 0 ? Math.PI / 2 : -Math.PI / 2, '#c8201a'); }
-    for (const sx of [-1, 1]) { const nb = sx * s.h > 0 ? !!nextS : !!prevS; if (!nb) B(sx * TX, B2 - 1.6, -5.6, 0.3, 7.8, 20, 0x15161a); } // 종착역 쪽 끝은 막힘
-    B(0, B1 - 0.75, -5.6, TX * 2, 0.2, 20.2, 0x2a2c30, false, true);
-    for (const z of [TS, TN]) {
-      B(0, B2 - 1.6, z, TX * 2, 0.3, 4.5, 0x56524c); for (let x = -TX + 0.4; x < TX; x += 0.7) B(x, B2 - 1.3, z, 0.22, 0.12, 2.6, 0x6a5a48);
-      for (const o of [-0.72, 0.72]) B(0, B2 - 1.18, z + o, TX * 2, 0.15, 0.07, 0x9aa0a8); B(0, B1 - 1.2, z, TX * 2, 0.04, 0.04, 0x2a2a2a); for (let x = -TX + 5; x < TX; x += 10) B(x, B1 - 1.2, z, 0.06, 0.6, 0.06, 0x3a3a3a);
-      for (let x = -TX + 10; x < TX; x += 20) L(x, B2 + 2.6, z < 0 ? -15.58 : 4.18, 3, 0.06, 0.03, 0xffe2a0);
-    }
-    for (const [z, ry] of [[-15.58, 0], [4.18, Math.PI]]) for (const x of [-34, -10, 14, 38]) { L(x, B2 + 0.4, z, 5.6, 2.6, 0.03, [0xf4d8a8, 0xa8d4f4, 0xd4f4a8, 0xf4a8c8][((x + 34) / 24) | 0]); B(x, B2 + 0.3, z + (ry ? -0.02 : 0.02), 5.9, 2.8, 0.02, 0x2a2e36); }
-    for (const [z, ry, sd] of [[-15.55, 0, 'S'], [4.15, Math.PI, 'N']]) for (const x of [-22, 2, 26]) sign([st.n, sideTo(sd) ? `→ ${sideTo(sd).n}` : '종착역'], 3.8, 0.9, x, B2 + 3.4, z, ry, '#ffffff', '#1c2a3a', '#7a4ad0');
-    for (const x of [-40, -30, 30, 40]) { B(x, B2, -5.75, 0.8, B1 - 0.55 - B2, 0.8, 0xc3c8cf, true); B(x, B2, -5.75, 0.9, 0.3, 0.9, 0x2f3644); B(x, B2 + 2.4, -5.75, 0.84, 0.22, 0.84, LINE); L(x, B2 + 2.62, -5.75, 0.85, 0.04, 0.85, 0xc8b0ff); }
-    for (const r of rectMinus({ x0: -PX, x1: PX, z0: -6.0, z1: -5.5 }, [{ x0: -23, x1: -8, z0: -9.6, z1: -4.4 }, { x0: 8, x1: 23, z0: -9.6, z1: -4.4 }])) B((r.x0 + r.x1) / 2, B2 + 0.004, (r.z0 + r.z1) / 2, r.x1 - r.x0, 0.008, r.z1 - r.z0, LINE);
-    for (const z of [PZ0 + 0.25, PZ1 - 0.25]) B(0, B2 + 0.003, z, PX * 2, 0.008, 0.5, 0x8a8e96);
-    for (const x of [-35, 35, -3.5, 3.5]) { B(x, B2, -5.75, 2.4, 0.45, 0.6, 0x3a6ad0); B(x, B2 + 0.45, -6.0, 2.4, 0.45, 0.08, 0x3a6ad0); B(x, B2 + 0.45, -5.5, 2.4, 0.45, 0.08, 0x3a6ad0); }
-    for (const x of [-26, 26]) CY(x, B2, -5.75, 0.22, 0.8, 0x6a7078, 10);
-    for (const x of [-44, 44]) B(x, B2 + 0.8, PZ1 - 0.6, 0.75, 0.95, 0.08, 0xc8201a);
-    for (const x of [-20, 20]) { B(x, B2 + 2.9, -5.75, 0.1, B1 - 0.55 - B2 - 2.9, 0.1, 0x555a62); CY(x, B2 + 2.5, -5.75, 0.3, 0.4, 0xf4f4f4, 16); }
-    for (const r of rectMinus({ x0: -PX, x1: PX, z0: PZ0, z1: PZ1 }, [{ x0: -23, x1: -8, z0: -9.6, z1: -4.4 }, { x0: 8, x1: 23, z0: -9.6, z1: -4.4 }])) B((r.x0 + r.x1) / 2, B2 + 4.1, (r.z0 + r.z1) / 2, r.x1 - r.x0, 0.12, r.z1 - r.z0, CEIL, false, true);
-    for (const z of [PZ0 + 1.2, PZ0 + 3.4, PZ1 - 3.4, PZ1 - 1.2]) for (const r of rectMinus({ x0: -PX + 1, x1: PX - 1, z0: z - 0.06, z1: z + 0.06 }, [{ x0: -23, x1: -8, z0: -9.6, z1: -4.4 }, { x0: 8, x1: 23, z0: -9.6, z1: -4.4 }])) L((r.x0 + r.x1) / 2, B2 + 4.06, z, r.x1 - r.x0, 0.04, 0.12, 0xf4f8ff);
-    const DX = this.doorsX(); const psd = {};
-    for (const [edge, sd] of [[PZ0, 'S'], [PZ1, 'N']]) {
-      B(0, B2 + 2.15, edge, PX * 2, 0.6, 0.25, 0x2f3644); L(0, B2 + 2.22, edge + (sd === 'S' ? 0.13 : -0.13), PX * 2 - 0.4, 0.05, 0.02, 0xc8b0ff); L(0, B2 + 2.68, edge + (sd === 'S' ? 0.13 : -0.13), PX * 2 - 0.4, 0.03, 0.02, 0x2ad870);
-      const xs = [-PX, ...DX.flatMap(x => [x - 0.95, x + 0.95]), PX]; const doors = [];
-      for (let i = 0; i < xs.length; i += 2) { const a = xs[i], b = xs[i + 1]; if (b - a < 0.05) continue; for (let x = a; x < b - 0.01; x += 1.6) { const w = Math.min(1.6, b - x); GLS(x + w / 2, B2, edge, w - 0.08, 2.15, 0.04); B(x + 0.02, B2, edge, 0.08, 2.15, 0.12, 0x8a9098); } col(a, edge - 0.08, b, edge + 0.08, B2 - 0.3, B2 + 2.8); }
-      for (const x of DX) { B(x - 0.97, B2, edge, 0.08, 2.15, 0.14, 0x6a7078); B(x + 0.97, B2, edge, 0.08, 2.15, 0.14, 0x6a7078); doors.push({ x, col: addC(O.x + x - 0.95, O.z + edge - 0.08, O.x + x + 0.95, O.z + edge + 0.08, O.y + B2 + 2.8, O.y + B2 - 0.3) }); }
-      const leaf = new THREE.InstancedMesh(new THREE.BoxGeometry(0.92, 2.05, 0.05), new THREE.MeshBasicMaterial({ color: 0x9fd0e8, transparent: true, opacity: 0.55 }), DX.length * 2); leaf.frustumCulled = false; group.add(leaf);
-      psd[sd] = { sd, edge, doors, leaf, open: 0 };
-      const to = sideTo(sd); for (const x of [-6, 6]) sign([String(sideNo(sd)), to ? `${to.n} 방면` : '종착역 · 타지 마세요'], 2.2, 0.75, x, B2 + 3.15, edge + (sd === 'S' ? 0.3 : -0.3), sd === 'S' ? Math.PI : 0, '#7a4ad0');
-    }
-    const pboards = { S: sign(['', ''], 3.6, 0.6, -28, B2 + 3.4, PZ0 + 0.7, Math.PI, '#0a0d12', '#ff9a2a'), N: sign(['', ''], 3.6, 0.6, 28, B2 + 3.4, PZ1 - 0.7, 0, '#0a0d12', '#ff9a2a') };
+    // ===== 계단 위 천장 · 계단 사이 =====
     const g = mb.geo(); const nor = g.attributes.normal, cl = g.attributes.color; for (let i = 0; i < cl.count; i++) { const ny = nor.getY(i), f = ny > 0.5 ? 1.0 : ny < -0.5 ? 0.8 : 0.86 + nor.getX(i) * 0.05 + nor.getZ(i) * 0.03; cl.setXYZ(i, cl.getX(i) * f, cl.getY(i) * f, cl.getZ(i) * f); }
     group.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true })), new THREE.Mesh(gl.geo(), MAT.glow));
     const gm = new THREE.Mesh(gs.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false })); gm.renderOrder = 2; group.add(gm);
-    const staff = new Character(randomOutfit(mulberry32(hashStr('metro' + idx)), 'civ'), { shadow: false }); staff.setName('역무원', '#ffe9a8'); staff.root.position.set(O.x + 19, O.y + B1, O.z + 8.2); group.add(staff.root);
+    const slat = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.03, 1), new THREE.MeshBasicMaterial({ color: 0xd8c050 }), 220); slat.frustumCulled = false; group.add(slat);
+    const staff = new Character(randomOutfit(mulberry32(hashStr('metro' + s.i)), 'civ'), { shadow: false }); staff.setName('역무원', '#ffe9a8'); staff.root.position.set(O.x + 25.5, O.y + B1, O.z + 14.0); staff.root.rotation.y = Math.PI; group.add(staff.root);
     scene.add(group);
-    s.b = { group, cols, plats, items, gates, psd, escs, slat, board, pboards, staff, T: { N: { ph: 'away', t: 30, open: 0, z: TN, ps: -1 }, S: { ph: 'away', t: 30, open: 0, z: TS, ps: 1 } } };
+    s.b = { group, cols, plats, items, gates, escs, stairs, slat, board, staff, lv: lvB };
   },
   dispose(s) {
     const b = s.b; if (!b) return; s.b = null; if (this.cur === s) { for (const v of this.crowd) this.rmNpc(v, true); this.crowd = []; this.cur = null; }
     if (b.staff) { const c = b.staff; if (c.nameTag) { disposeSprite(c.nameTag); c.nameTag = null; } if (c.bubble) { disposeSprite(c.bubble); c.bubble = null; } Character.all.delete(c); }
     scene.remove(b.group); b.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) { if (m === MAT.glow || m === MAT.plain) continue; if (m.map) m.map.dispose(); m.dispose(); } } });
-    for (const c of b.cols) removeCollider(c); for (const g of b.gates) if (g.col) removeCollider(g.col); for (const k in b.psd) for (const d of b.psd[k].doors) if (d.col) removeCollider(d.col);
+    for (const c of b.cols) removeCollider(c); for (const g of b.gates) if (g.col) removeCollider(g.col); for (const k in b.lv) for (const sd in b.lv[k].psd) for (const d of b.lv[k].psd[sd].doors) if (d.col) removeCollider(d.col);
   },
   // ---------- 매 프레임 ----------
   tick(dt) {
     if (!this.ready) { if ((this._iT = (this._iT || 0) - dt) <= 0) { this._iT = 1.5; try { this.init(); } catch (e) { console.warn('metro init', e); this.ready = true; this.S = []; } } return; }
     if (!this.S.length) return;
     const ax = ME.x, az = ME.z;
-    // 열차 상태 · 위치
-    for (let k = 0; k < this.NT; k++) this.state(k, this.trains[k].s_);
+    for (const L of this.LINES) for (let k = 0; k < L.NT; k++) this.state(L, k, L.trains[k].s_);
     // 역: 가까우면 짓고 멀면 치운다 (타고 가는 중이면 다음 역도 미리)
+    let rc = null; if (this.ride) rc = this.carT(this.ride.L, this.ride.k, this.ride.c, 0);
     for (const s of this.S) {
-      const d = Math.hypot(ax - s.O.x, az - (s.O.z + 8)); let want = d < 120 || (s.b && d < 200);
-      if (this.ride) { const c = this.carT(this.ride.k, this.ride.c, 0); if (c && Math.hypot(c.x - s.O.x, c.z - s.O.z) < 320) want = true; }
+      const d = Math.hypot(ax - s.O.x, az - (s.O.z + 2)); let want = d < 130 || (s.b && d < 220);
+      if (rc && Math.hypot(rc.x - s.O.x, rc.z - s.O.z) < 330) want = true;
       if (want && !s.b) { try { this.build(s); } catch (e) { console.warn('metro build', e); } } else if (!want && s.b && !(this.cur === s && this.under())) this.dispose(s);
     }
     // 지금 있는 역
     let cur = null, bd = 1e9; for (const s of this.S) { if (!s.b) continue; const d = Math.hypot(ax - s.O.x, az - s.O.z); if (d < bd) { bd = d; cur = s; } }
     if (cur !== this.cur) { for (const v of this.crowd) this.rmNpc(v, true); this.crowd = []; this.cur = cur; this.spawnT = 0; }
-    // 가까운 입구 땅 뚫기
-    { let near = null, nd = 260; for (const s of this.S) { const d = Math.hypot(ax - s.O.x, az - (s.O.z + 25)); if (d < nd) { nd = d; near = s; } } this.clipTo(near && near.b ? near : null); }
-    const und = this.under(); this.isUnder = und;
+    // 가까운 출구 땅 뚫기
+    { let near = null, nd = 240; for (const s of this.S) if (s.b) for (const e of s.exits) { const d = Math.hypot(ax - (e.hole.x0 + e.hole.x1) / 2, az - (e.hole.z0 + e.hole.z1) / 2); if (d < nd) { nd = d; near = e; } } this.clipTo(near); }
+    const und = this.under(); if (this.isUnder && !und && !this.ride) this.paid = false; this.isUnder = und;
     { const deep = und && (this.ride || ME.y < LAND - 3); try { if (grassMesh) grassMesh.visible = !und; if (terrainMesh) terrainMesh.visible = !deep; } catch (e) { } } // 땅 밑에서는 잔디·지형을 그리지 않는다
     if (this.tunG) this.tunG.visible = und;
     this.trainVis(und);
@@ -21212,22 +21348,22 @@ const METRO = {
   },
   trainVis(und) {
     const cam = camera.position, o = {};
-    for (let k = 0; k < this.NT; k++) { const T = this.trains[k], st = T.s_; const show = und && !st.hide;
-      for (let c = 0; c < 5; c++) { const car = T.cars[c]; if (!show) { car.g.visible = false; continue; } this.carT(k, c, 0, o); car.x = o.x; car.z = o.z; car.tx = o.tx; car.tz = o.tz; const vis = Math.hypot(o.x - cam.x, o.z - cam.z) < 260; car.g.visible = vis; if (!vis) continue; car.g.position.set(o.x, LAND + this.B2, o.z); car.g.rotation.y = Math.atan2(-o.tz, o.tx) + (c === 0 ? Math.PI : 0); car.d.visible = st.open < 0.5; } }
+    for (const L of this.LINES) for (let k = 0; k < L.NT; k++) { const T = L.trains[k], st = T.s_; const show = und && !!st.path; const Y = LAND + (L.id === 1 ? this.B2 : this.B3);
+      for (let c = 0; c < 5; c++) { const car = T.cars[c]; if (!show) { car.g.visible = false; continue; } this.carT(L, k, c, 0, o); car.x = o.x; car.z = o.z; car.tx = o.tx; car.tz = o.tz; const vis = Math.hypot(o.x - cam.x, o.z - cam.z) < 260 && Math.abs(cam.y - Y) < 9; car.g.visible = vis; if (!vis) continue; car.g.position.set(o.x, Y, o.z); car.g.rotation.y = Math.atan2(-o.tz, o.tx) + (c === 0 ? Math.PI : 0); car.d.visible = st.open < 0.5; } }
   },
-  side(s, dir) { return dir > 0 ? s.fwd : s.bwd; },
+  vText(V) { return V.term && V.ph !== 'dwell' ? '이 승강장은 종착역입니다' : V.ph === 'away' ? `${V.to ? V.to.n + '행 · ' : ''}${Math.max(1, Math.ceil(V.t + 9))}초 후 도착` : V.ph === 'in' ? `${V.to ? V.to.n + '행 ' : ''}열차가 들어오고 있습니다` : V.ph === 'dwell' ? (V.term ? '종착역입니다 · 모두 내리세요' : `${V.to.n}행 · 문이 열렸습니다`) : '열차가 출발합니다'; },
   stationTick(s, dt, isCur) {
     const b = s.b, O = s.O;
     // 승강장 두 쪽의 열차 상태 (전광판 · 스크린도어 · 사람들이 쓴다)
-    for (const dir of [1, -1]) { const sd = this.side(s, dir), V = b.T[sd], q = this.board4(s.i, dir); const wasDw = V.ph === 'dwell';
+    for (const lv of s.lv) for (const dir of [1, -1]) { const L = lv.L, sd = this.side(lv, dir), V = lv.T[sd], q = this.board4(L, lv.li, dir); const wasDw = V.ph === 'dwell';
       if (q.dw) { V.ph = 'dwell'; V.t = q.dw.s.left; V.open = q.dw.s.open; V.k = q.dw.k; } else if (q.next.eta < 11) { V.ph = 'in'; V.t = q.next.eta; V.open = 0; } else if (q.out) { V.ph = 'out'; V.t = 9 - q.out.ago; V.open = 0; } else { V.ph = 'away'; V.t = q.next.eta - 9; V.open = 0; }
-      const has = dir > 0 ? !!this.S[s.i + 1] : !!this.S[s.i - 1]; V.to = has ? (dir > 0 ? this.S[this.S.length - 1].st : this.S[0].st) : null; V.term = !has;
-      if (!wasDw && V.ph === 'dwell' && isCur && !V.term) this.alight(s, sd); }
+      const has = dir > 0 ? !!L.S[lv.li + 1] : !!L.S[lv.li - 1]; V.to = has ? (dir > 0 ? L.S[L.S.length - 1].st : L.S[0].st) : null; V.term = !has;
+      if (!wasDw && V.ph === 'dwell' && isCur) this.alight(s, lv, sd, V.term); }
     if (!isCur) return; const und = this.isUnder;
     const lz = ME.z - O.z, lx = ME.x - O.x;
     // 에스컬레이터
-    if (und && !this.ride) for (const e of b.escs) { if (lx > e.x0 && lx < e.x1 && lz > e.z0 && lz < e.z1 && ME.grounded !== false) { const sp = 0.75 * dt; ME.x += e.dx * sp; ME.z += e.dz * sp; ME.y = this.floor(s, ME.x, ME.z, ME.y + 0.3); } }
-    { const m4 = new THREE.Matrix4(); let k = 0; const off = (G.t * 0.75) % 1; for (const e of b.escs) { const len = e.ax === 'x' ? e.x1 - e.x0 : e.z1 - e.z0, w = e.ax === 'x' ? e.z1 - e.z0 : e.x1 - e.x0; for (let i = 0; i < Math.floor(len) && k < 90; i++) { const u = (i + off) / len; const along = e.ax === 'x' ? (e.dx > 0 ? e.x0 + u * len : e.x1 - u * len) : (e.dz > 0 ? e.z0 + u * len : e.z1 - u * len); const x = e.ax === 'x' ? along : (e.x0 + e.x1) / 2, z = e.ax === 'x' ? (e.z0 + e.z1) / 2 : along; const y = this.floor(s, O.x + x, O.z + z, O.y + 5) + 0.02; m4.makeScale(e.ax === 'x' ? 0.05 : w - 0.2, 1, e.ax === 'x' ? w - 0.2 : 0.05); m4.setPosition(O.x + x, y, O.z + z); b.slat.setMatrixAt(k++, m4); } } b.slat.count = k; b.slat.instanceMatrix.needsUpdate = true; }
+    if (und && !this.ride) for (const e of b.escs) { if (ME.x > O.x + e.x0 - (e.ax === 'z' ? 0 : 0) && lx > e.x0 && lx < e.x1 && lz > e.z0 && lz < e.z1 && ME.grounded !== false) { const fy = this.floor(s, ME.x, ME.z, ME.y + 0.3); if (Math.abs(fy - ME.y) > 0.8) continue; const sp = 0.75 * dt; ME.x += e.dx * sp; ME.z += e.dz * sp; ME.y = this.floor(s, ME.x, ME.z, ME.y + 0.3); } }
+    { const m4 = new THREE.Matrix4(); let k = 0; const off = (G.t * 0.75) % 1; const cy = ME.y; for (const e of b.escs) { const len = e.ax === 'x' ? e.x1 - e.x0 : e.z1 - e.z0, w = e.ax === 'x' ? e.z1 - e.z0 : e.x1 - e.x0; for (let i = 0; i < Math.floor(len) && k < 220; i++) { const u = (i + off) / len; const pos = e.ax === 'x' ? e.dx > 0 : e.dz > 0; const along = e.ax === 'x' ? (pos ? e.x0 + u * len : e.x1 - u * len) : (pos ? e.z0 + u * len : e.z1 - u * len); const x = e.ax === 'x' ? along : (e.x0 + e.x1) / 2, z = e.ax === 'x' ? (e.z0 + e.z1) / 2 : along; const y = this.floor(s, O.x + x, O.z + z, O.y + 5) + 0.02; if (Math.abs(y - cy) > 16) continue; m4.makeScale(e.ax === 'x' ? 0.05 : w - 0.2, 1, e.ax === 'x' ? w - 0.2 : 0.05); m4.setPosition(O.x + x, y, O.z + z); b.slat.setMatrixAt(k++, m4); } } b.slat.count = k; b.slat.instanceMatrix.needsUpdate = true; }
     // 개찰구
     for (const g of b.gates) {
       const inLane = (q) => Math.abs(q.x - (O.x + g.x)) < 0.9 && Math.abs(q.z - O.z) < 1.7 && Math.abs(q.y - (O.y + this.B1)) < 1.2;
@@ -21235,115 +21371,127 @@ const METRO = {
       if (want) g.t = 1.2; g.t -= dt; const op = g.t > 0; g.open = clamp(g.open + (op ? dt : -dt) * 4, 0, 1); g.fm.scale.x = 1 - g.open * 0.9; g.fm.visible = g.open < 0.98;
       if (op && g.col) { removeCollider(g.col); g.col = null; } else if (!op && !g.col && !inLane(ME)) { g.col = addCollider(O.x + g.x - 0.85, O.z - 0.06, O.x + g.x + 0.85, O.z + 0.06, O.y + this.B1 + 1.4, 'int', null, O.y + this.B1 - 0.3); g.col.metro = true; }
     }
-    // 스크린도어
-    for (const sd of ['S', 'N']) { const P = b.psd[sd], V = b.T[sd]; P.open = V.ph === 'dwell' && !V.term ? V.open : V.ph === 'dwell' && V.term ? V.open : 0;
-      const m4 = new THREE.Matrix4(); let k = 0; for (const D of P.doors) { for (const sg of [-1, 1]) { m4.makeTranslation(O.x + D.x + sg * (0.47 + P.open * 0.88), O.y + this.B2 + 1.03, O.z + P.edge); P.leaf.setMatrixAt(k++, m4); } const op = P.open > 0.7; if (op && D.col) { removeCollider(D.col); D.col = null; } else if (!op && !D.col) { D.col = addCollider(O.x + D.x - 0.95, O.z + P.edge - 0.08, O.x + D.x + 0.95, O.z + P.edge + 0.08, O.y + this.B2 + 2.8, 'int', null, O.y + this.B2 - 0.3); D.col.metro = true; } } P.leaf.instanceMatrix.needsUpdate = true; }
-    // 열차에 타기: 문 열린 열차 안으로 걸어 들어가면
-    if (!this.ride && und && G.t > this.cool && Math.abs(ME.y - (O.y + this.B2)) < 1) for (const sd of ['S', 'N']) { const V = b.T[sd]; if (V.ph !== 'dwell' || V.open < 0.8) continue; const laneZ = O.z + (sd === 'N' ? this.TN : this.TS); if (Math.abs(ME.z - laneZ) < 1.25 && Math.abs(ME.x - O.x) < 45) { this.boardAt(V.k, s); break; } }
-    if ((this._bT -= dt) <= 0) { this._bT = 0.5; const tx = (V) => V.term && V.ph !== 'dwell' ? '이 승강장은 종착역입니다' : V.ph === 'away' ? `${V.to ? V.to.n + '행 · ' : ''}${Math.max(1, Math.ceil(V.t + 9))}초 후 도착` : V.ph === 'in' ? `${V.to ? V.to.n + '행 ' : ''}열차가 들어오고 있습니다` : V.ph === 'dwell' ? (V.term ? '종착역입니다 · 모두 내리세요' : `${V.to.n}행 · 문이 열렸습니다`) : '열차가 출발합니다';
-      const f = b.T[s.fwd], w = b.T[s.bwd]; this.led(b.board, `1 ${tx(f)}`, `2 ${tx(w)}`); this.led(b.pboards[s.fwd], `1번 · ${tx(f)}`, '스크린도어에 기대지 마세요'); this.led(b.pboards[s.bwd], `2번 · ${tx(w)}`, '타는 곳과 열차 사이가 넓습니다'); }
+    // 스크린도어 · 열차에 타기 (문 열린 열차 안으로 걸어 들어가면)
+    for (const lv of s.lv) { const LB = b.lv[lv.L.id]; if (!LB) continue; const Y = lv.PY;
+      for (const sd of ['S', 'N']) { const P = LB.psd[sd], V = lv.T[sd]; P.open = V.ph === 'dwell' ? V.open : 0;
+        const m4 = new THREE.Matrix4(); let k = 0; for (const D of P.doors) { for (const sg of [-1, 1]) { m4.makeTranslation(O.x + D.x + sg * (0.47 + P.open * 0.88), O.y + Y + 1.03, O.z + P.edge); P.leaf.setMatrixAt(k++, m4); } const op = P.open > 0.7; if (op && D.col) { removeCollider(D.col); D.col = null; } else if (!op && !D.col) { D.col = addCollider(O.x + D.x - 0.95, O.z + P.edge - 0.08, O.x + D.x + 0.95, O.z + P.edge + 0.08, O.y + Y + 2.8, 'int', null, O.y + Y - 0.3); D.col.metro = true; } } P.leaf.instanceMatrix.needsUpdate = true; }
+      if (!this.ride && und && G.t > this.cool && Math.abs(ME.y - (O.y + Y)) < 1) for (const sd of ['S', 'N']) { const V = lv.T[sd]; if (V.ph !== 'dwell' || V.open < 0.8 || V.term) continue; const laneZ = O.z + this.laneZ(sd); if (Math.abs(ME.z - laneZ) < 1.25 && Math.abs(ME.x - O.x) < 45) { this.boardAt(lv, V.k, s); break; } }
+    }
+    if ((this._bT -= dt) <= 0) { this._bT = 0.5;
+      const rows = s.lv.map(lv => `${lv.L.n} ${lv.T[lv.fwd].to ? lv.T[lv.fwd].to.n + ' ' + this.shortT(lv.T[lv.fwd]) : ''}${lv.T[lv.bwd].to ? ' · ' + lv.T[lv.bwd].to.n + ' ' + this.shortT(lv.T[lv.bwd]) : ''}`);
+      this.led(b.board, rows[0] || '', rows[1] || '');
+      for (const lv of s.lv) { const LB = b.lv[lv.L.id]; if (!LB) continue; const f = lv.T[lv.fwd], w = lv.T[lv.bwd]; this.led(LB.pboards[lv.fwd], `1번 · ${this.vText(f)}`, '스크린도어에 기대지 마세요'); this.led(LB.pboards[lv.bwd], `2번 · ${this.vText(w)}`, s.lv.length > 1 ? '환승역입니다 · 계단으로 갈아타세요' : '타는 곳과 열차 사이가 넓습니다'); } }
     b.staff.update && b.staff.update(dt, { speed: 0, grounded: true, state: 'normal', idleLook: 0.3 });
   },
-  led(m, a, b) { const t = m.material.map; const key = a + '|' + b; if (m._k === key) return; m._k = key; const c = t.image.getContext('2d'), W = t.image.width, H = t.image.height; c.fillStyle = '#0a0d12'; c.fillRect(0, 0, W, H); c.fillStyle = '#ff9a2a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 ${Math.round(H * 0.34)}px "Noto Sans KR",sans-serif`; c.fillText(a, W / 2, H * 0.32); c.fillStyle = '#2ad870'; c.font = `700 ${Math.round(H * 0.26)}px "Noto Sans KR",sans-serif`; c.fillText(b, W / 2, H * 0.74); t.needsUpdate = true; },
+  shortT(V) { return V.term ? '' : V.ph === 'dwell' ? '정차 중' : V.ph === 'in' ? '도착' : V.ph === 'out' ? '출발' : `${Math.max(1, Math.ceil(V.t + 9))}초`; },
+  led(m, a, b) { const t = m.material.map; const key = a + '|' + b; if (m._k === key) return; m._k = key; const c = t.image.getContext('2d'), W = t.image.width, H = t.image.height; c.fillStyle = '#0a0d12'; c.fillRect(0, 0, W, H); c.fillStyle = '#ff9a2a'; c.textAlign = 'center'; c.textBaseline = 'middle'; const fit = (txt, wt, base) => { let f = base; c.font = `${wt} ${f}px "Noto Sans KR",sans-serif`; const w = c.measureText(txt).width; if (w > W * 0.94) { f = Math.floor(f * W * 0.94 / w); c.font = `${wt} ${f}px "Noto Sans KR",sans-serif`; } }; fit(a, 900, Math.round(H * 0.34)); c.fillText(a, W / 2, H * 0.32); c.fillStyle = '#2ad870'; fit(b, 700, Math.round(H * 0.3)); c.fillText(b, W / 2, H * 0.74); t.needsUpdate = true; },
   // ---------- 타기 · 객차 안 · 내리기 ----------
-  boardAt(k, s) {
+  boardAt(lv, k, s) {
     if (!this.paid && !ADMIN.on) { if (G.t > (this._payT || 0)) { this._payT = G.t + 4; toast('개찰구에서 교통카드를 찍고 들어와야 탈 수 있다'); } return; }
-    const T = this.trains[k]; if (T.s_.e.k !== 'dwell') return; let bc = 0, bd = 1e9; const o = {}; for (let c = 0; c < 5; c++) { this.carT(k, c, 0, o); const d = Math.hypot(ME.x - o.x, ME.z - o.z); if (d < bd) { bd = d; bc = c; } }
-    this.carT(k, bc, 0, o); const dx = ME.x - o.x, dz = ME.z - o.z; const lx = dx * o.tx + dz * o.tz, lz = dx * -o.tz + dz * o.tx;
-    this.ride = { k, c: bc, lx: clamp(lx, -8.2, 8.2), lz: clamp(lz, -1.1, 1.1), y: LAND + this.B2, from: s.i, last: s.i, pax: [] }; this.paid = false; this.cool = G.t + 1.5;
-    const to = T.s_.to; toast(`${to.n}행 열차에 탔다 — 다음 역에서 문이 열리면 걸어서 내리면 된다`, 2800); sfx('door'); try { LIFE2.ev('transit'); } catch (e) { }
+    const L = lv.L, T = L.trains[k]; if (!T || T.s_.e.k !== 'dwell') return; let bc = 0, bd = 1e9; const o = {}; for (let c = 0; c < 5; c++) { this.carT(L, k, c, 0, o); const d = Math.hypot(ME.x - o.x, ME.z - o.z); if (d < bd) { bd = d; bc = c; } }
+    this.carT(L, k, bc, 0, o); const dx = ME.x - o.x, dz = ME.z - o.z; const lx = dx * o.tx + dz * o.tz, lz = dx * -o.tz + dz * o.tx;
+    this.ride = { L, k, c: bc, lx: clamp(lx, -8.2, 8.2), lz: clamp(lz, -1.1, 1.1), y: o.y, from: lv.li, last: lv.li, pax: [] }; this.cool = G.t + 1.5;
+    toast(`${L.n} ${T.s_.to.n}행 열차에 탔다 — 내릴 역에서 문이 열리면 걸어서 내리면 된다`, 2800); sfx('door'); try { LIFE2.ev('transit'); } catch (e) { }
     this.addPax(bc);
   },
-  addPax(c) { const R = this.ride; if (!R) return; const car = this.trains[R.k].cars[c]; const n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const ch = new Character(randomOutfit(mulberry32((Math.random() * 1e9) | 0), 'civ'), { shadow: false }); if (ch.nameTag) ch.nameTag.visible = false; const sx = [-4.35, -0.1, 4.35][i % 3] + rnd(-0.6, 0.6), sz = (i % 2 ? 1 : -1) * 1.15; ch.root.position.set(sx, 0, sz); ch.root.rotation.y = sz > 0 ? Math.PI : 0; car.g.add(ch.root); R.pax.push({ ch, car }); } },
+  addPax(c) { const R = this.ride; if (!R) return; const car = R.L.trains[R.k].cars[c]; const n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const ch = new Character(randomOutfit(mulberry32((Math.random() * 1e9) | 0), 'civ'), { shadow: false }); if (ch.nameTag) ch.nameTag.visible = false; const sx = [-4.35, -0.1, 4.35][i % 3] + rnd(-0.6, 0.6), sz = (i % 2 ? 1 : -1) * 1.15; ch.root.position.set(sx, 0, sz); ch.root.rotation.y = sz > 0 ? Math.PI : 0; car.g.add(ch.root); R.pax.push({ ch, car }); } },
   clearPax() { const R = this.ride; if (!R) return; for (const p of R.pax) { p.car.g.remove(p.ch.root); if (p.ch.nameTag) { disposeSprite(p.ch.nameTag); p.ch.nameTag = null; } Character.all.delete(p.ch); } R.pax = []; },
+  lvOf(s, L) { return s ? s.lv.find(q => q.L === L) : null; },
   rideTick(dt) {
-    const R = this.ride, T = this.trains[R.k], st = T.s_;
+    const R = this.ride, L = R.L, T = L.trains[R.k], st = T.s_;
     if (ME.dead || ME.jail || ME.vehicle) { this.clearPax(); this.ride = null; return; }
-    if (st.hide || !st.path) { this.forceOff(); return; }
-    const o = {}; this.carT(R.k, R.c, 0, o);
+    if (!st.path || st.turn) { this.forceOff(); return; }
+    const o = {}; this.carT(L, R.k, R.c, 0, o);
     // 이전 프레임 자리에서 플레이어가 걸어 움직인 만큼 객차 안에서 움직인다
     if (R.px !== undefined) { const dx = ME.x - R.px, dz = ME.z - R.pz; R.lx += dx * R.ptx + dz * R.ptz; R.lz += dx * -R.ptz + dz * R.ptx; }
     // 문 앞에서 열린 문 밖으로 나가면 내린다
-    const at = st.e.k === 'dwell' ? this.S[st.st] : null; const doorNear = this.DOFF.some(x => Math.abs(R.lx - x) < 0.7);
-    if (at && st.open > 0.8 && doorNear && at.b) { const sd = this.side(at, st.dir), laneZ = at.O.z + (sd === 'N' ? this.TN : this.TS), platDir = sd === 'N' ? -1 : 1; const wz = o.z + R.lx * o.tz + R.lz * o.tx; if ((wz - laneZ) * platDir > 1.5) { this.offAt(at, wz, o.x + R.lx * o.tx - R.lz * o.tz); return; } }
-    else R.lz = clamp(R.lz, -1.15, 1.15);
+    const at = st.e.k === 'dwell' ? L.S[st.st] : null, lv = this.lvOf(at, L); const doorNear = this.DOFF.some(x => Math.abs(R.lx - x) < 0.7);
+    if (at && lv && st.open > 0.8 && doorNear && at.b) { const sd = this.side(lv, st.dir), laneZ = at.O.z + this.laneZ(sd), platDir = sd === 'N' ? -1 : 1; const wz = o.z + R.lx * o.tz + R.lz * o.tx; if ((wz - laneZ) * platDir > 1.5) { this.offAt(at, lv, wz, o.x + R.lx * o.tx - R.lz * o.tz); return; } }
     R.lx = clamp(R.lx, -8.3, 8.3); if (!(at && st.open > 0.8 && doorNear)) R.lz = clamp(R.lz, -1.15, 1.15); else R.lz = clamp(R.lz, -3.5, 3.5);
     ME.x = o.x + R.lx * o.tx - R.lz * o.tz; ME.z = o.z + R.lx * o.tz + R.lz * o.tx; ME.y = R.y + 0.01; ME.vy = 0; ME.grounded = true; ME.fallTop = null;
     R.px = ME.x; R.pz = ME.z; R.ptx = o.tx; R.ptz = o.tz;
     for (const p of R.pax) p.ch.update(dt, { state: 'sit', speed: 0, grounded: true });
     if (st.e.k === 'run' && Math.random() < dt * 1.5) CAM.shake = Math.max(CAM.shake || 0, 0.05);
     // 안내 방송
-    if (st.e.k === 'run' && st.left < 14 && R.ann !== st.ei) { R.ann = st.ei; const nx = this.S[st.e.to]; const term = st.e.dir > 0 ? !this.S[st.e.to + 1] : !this.S[st.e.to - 1]; toast(`이번 역은 ${nx.st.n}입니다${term ? ' · 이 열차의 종착역입니다' : ''} · 내리실 문은 ${nx.fwd === 'N' ? '오른쪽' : '왼쪽'}입니다`, 3600); sfx('ui'); }
-    if (st.e.k === 'dwell' && R.last !== st.st) { R.last = st.st; const term = st.dir > 0 ? !this.S[st.st + 1] : !this.S[st.st - 1]; toast(`${this.S[st.st].st.n}${term ? ' — 종착역입니다. 모두 내리세요' : ' — 문이 열립니다 · 문 밖으로 걸어 나가면 내린다'}`, 3000); }
-    if (st.e.k === 'dwell' && st.left < 3.2) { const term = st.dir > 0 ? !this.S[st.st + 1] : !this.S[st.st - 1]; if (term) this.forceOff(); }
+    if (st.e.k === 'run' && st.left < 14 && R.ann !== st.ei) { R.ann = st.ei; const nx = L.S[st.e.to], nlv = this.lvOf(nx, L); const term = st.e.dir > 0 ? !L.S[st.e.to + 1] : !L.S[st.e.to - 1]; const xf = nx.lv.filter(q => q.L !== L).map(q => q.L.n);
+      toast(`이번 역은 ${nx.n}입니다${term ? ' · 이 열차의 종착역입니다' : ''}${xf.length ? ` · ${xf.join(', ')}으로 갈아타실 수 있습니다` : ''} · 내리실 문은 ${nlv && this.side(nlv, st.dir) === 'N' ? '오른쪽' : '왼쪽'}입니다`, 4200); sfx('ui'); }
+    if (st.e.k === 'dwell' && R.last !== st.st) { R.last = st.st; const term = st.dir > 0 ? !L.S[st.st + 1] : !L.S[st.st - 1]; toast(`${L.S[st.st].n}${term ? ' — 종착역입니다. 모두 내리세요' : ' — 문이 열립니다 · 문 밖으로 걸어 나가면 내린다'}`, 3000); }
+    if (st.e.k === 'dwell' && st.left < 3.2) { const term = st.dir > 0 ? !L.S[st.st + 1] : !L.S[st.st - 1]; if (term) this.forceOff(); }
   },
-  offAt(s, wz, wx) { this.clearPax(); this.ride = null; this.cool = G.t + 2; this.paid = true; ME.x = wx; ME.z = s.O.z + (wz - s.O.z > this.MID ? this.PZ1 - 0.6 : this.PZ0 + 0.6); ME.y = s.O.y + this.B2 + 0.02; ME.vx = ME.vz = ME.vy = 0; sfx('door'); toast(`${s.st.n}에서 내렸다 — 계단으로 올라가 개찰구를 지나 출구로`, 2600); },
-  forceOff() { const R = this.ride; if (!R) return; const st = this.trains[R.k].s_; const s = this.S[st.st] || this.cur; if (!s || !s.b) { this.clearPax(); this.ride = null; return; } const sd = this.side(s, st.dir || 1); const x = pick(this.doorsX().filter(q => Math.abs(q) < 30)); this.offAt(s, s.O.z + (sd === 'N' ? this.PZ1 + 1 : this.PZ0 - 1), s.O.x + x); },
+  offAt(s, lv, wz, wx) { this.clearPax(); this.ride = null; this.cool = G.t + 2; this.paid = true; ME.x = wx; ME.z = s.O.z + (wz - s.O.z > this.ZC ? this.ZC + this.HW - 0.6 : this.ZC - this.HW + 0.6); ME.y = s.O.y + lv.PY + 0.02; ME.vx = ME.vz = ME.vy = 0; sfx('door'); toast(s.lv.length > 1 ? `${s.n}에서 내렸다 — 환승역: 계단으로 다른 노선 승강장에 갈 수 있다` : `${s.n}에서 내렸다 — 계단으로 올라가 개찰구를 지나 출구로`, 2800); },
+  forceOff() { const R = this.ride; if (!R) return; const L = R.L, st = L.trains[R.k].s_; const s = L.S[st.st] || this.cur; const lv = this.lvOf(s, L); if (!s || !s.b || !lv) { this.clearPax(); this.ride = null; return; } const sd = this.side(lv, st.dir || 1); const x = pick(this.doorsX().filter(q => Math.abs(q) < 30)); this.offAt(s, lv, s.O.z + this.laneZ(sd) + (sd === 'N' ? -2.5 : 2.5), s.O.x + x); },
   hud() {
     let el = document.getElementById('mtBan'); if (!el) { el = document.createElement('div'); el.id = 'mtBan'; el.style.cssText = 'position:fixed;left:50%;top:max(54px,env(safe-area-inset-top));transform:translateX(-50%);z-index:21;padding:6px 14px;border-radius:12px;background:rgba(20,14,40,.88);border:1px solid #7a5aff;color:#fff;font:800 13px "Noto Sans KR",sans-serif;pointer-events:none;display:none;white-space:nowrap'; document.body.appendChild(el); }
     let t = ''; const R = this.ride;
-    if (R) { const st = this.trains[R.k].s_; t = st.e.k === 'run' ? `지하철 ${st.to.n}행 · 다음 역 ${this.S[st.e.to].st.n} · ${Math.ceil(st.left)}초` : st.e.k === 'dwell' ? `${this.S[st.st].st.n} 정차 중 · 문 ${st.open > 0.5 ? '열림 — 문 밖으로 걸어 나가면 내린다' : '닫힘'}` : ''; }
-    else if (this.isUnder && this.cur) t = `지하 ${ME.y < LAND + this.B1 - 2 ? 2 : 1}층 · ${this.cur.st.n}${this.paid ? ' · 교통카드 찍음' : ''}`;
+    if (R) { const st = R.L.trains[R.k].s_; t = st.e.k === 'run' ? `${R.L.n} ${st.to.n}행 · 다음 역 ${R.L.S[st.e.to].n} · ${Math.ceil(st.left)}초` : st.e.k === 'dwell' ? `${R.L.S[st.st].n} 정차 중 · 문 ${st.open > 0.5 ? '열림 — 문 밖으로 걸어 나가면 내린다' : '닫힘'}` : ''; el.style.borderColor = R.L.css; }
+    else if (this.isUnder && this.cur) { const lv = this.lvAt(this.cur, ME.y); t = lv ? `지하 ${lv.PY === this.B2 ? 2 : 3}층 · ${this.cur.n} ${lv.L.n} 승강장${this.paid ? ' · 교통카드 찍음' : ''}` : `지하 1층 · ${this.cur.n} 대합실${this.paid ? ' · 교통카드 찍음' : ''}`; el.style.borderColor = lv ? lv.L.css : '#7a5aff'; }
     el.style.display = t ? 'block' : 'none'; if (el._t !== t) { el._t = t; el.textContent = t; }
   },
   ticketMenu() {
     const items = [{ ic: '', t: MOVE.tcard ? '교통카드 있음 (환승 할인 적용 중)' : '교통카드 사기', p: MOVE.tcard ? '' : 2500, d: '버스·지하철 ₩200 할인 · 5분 안 갈아타기 무료', dis: !!MOVE.tcard, disMsg: '이미 가지고 있다', fn: () => { if (!CARD.pay(2500)) { toast('돈이 모자라다'); sfx('error'); return; } MOVE.tcard = true; toast('교통카드를 샀다'); sfx('cash'); } }];
-    for (const q of this.S) if (q !== this.cur) items.push({ ic: '', t: `${q.st.n}까지`, p: '', d: `${fmtMoney(MOVE.fare(1450))} · 개찰구에서 찍고 타면 된다`, dis: true, disMsg: '개찰구에서 카드를 찍고 타면 된다' });
-    UI.openMenu('승차권 발매기', `지하철 기본요금 ₩1,450${MOVE.tcard ? ' · 교통카드 ₩1,250' : ''}`, items);
+    for (const q of this.S) if (q !== this.cur) items.push({ ic: '', t: `${q.n}까지`, p: '', d: `${q.lv.map(l => l.L.n).join(' · ')} · ${fmtMoney(MOVE.fare(1450))} · 개찰구에서 찍고 타면 된다`, dis: true, disMsg: '개찰구에서 카드를 찍고 타면 된다' });
+    UI.openMenu('승차권 발매기', `지하철 기본요금 ₩1,450${MOVE.tcard ? ' · 교통카드 ₩1,250' : ''} · 갈아타도 요금 그대로`, items);
   },
   infoMenu(s) {
-    const b = s.b, eta = (V) => V.term ? '종착역 (이 쪽은 타지 않는다)' : V.ph === 'dwell' ? '지금 정차 중' : V.ph === 'in' ? '곧 도착' : V.ph === 'out' ? '방금 출발' : `${Math.max(1, Math.ceil(V.t + 9))}초 후`;
-    const nx = this.S[s.i + 1], pv = this.S[s.i - 1];
-    try { b.staff.say('1번은 ' + (nx ? nx.st.n : '종착') + ', 2번은 ' + (pv ? pv.st.n : '종착') + ' 방면이에요', 4); } catch (e) { }
-    UI.openMenu('고객안내센터', `${escHtml(s.st.n)} · 역무원`, [
-      { ic: '', t: `1번 승강장 · ${nx ? nx.st.n + ' 방면' : '종착'}`, p: '', d: eta(b.T[s.fwd]), dis: true, disMsg: eta(b.T[s.fwd]) },
-      { ic: '', t: `2번 승강장 · ${pv ? pv.st.n + ' 방면' : '종착'}`, p: '', d: eta(b.T[s.bwd]), dis: true, disMsg: eta(b.T[s.bwd]) },
-      { ic: '', t: '타는 방법', p: '', d: '개찰구에서 카드 찍기 → 계단·에스컬레이터로 내려가기 → 문 열리면 열차 안으로 걸어 들어가기 → 내릴 역에서 문 밖으로 걸어 나가기', dis: true, disMsg: '개찰구 → 승강장 → 열차' },
-    ]);
+    const eta = (V) => V.term ? '종착역 (이 쪽은 타지 않는다)' : V.ph === 'dwell' ? '지금 정차 중' : V.ph === 'in' ? '곧 도착' : V.ph === 'out' ? '방금 출발' : `${Math.max(1, Math.ceil(V.t + 9))}초 후`;
+    const items = [];
+    for (const lv of s.lv) { const nx = lv.L.S[lv.li + 1], pv = lv.L.S[lv.li - 1]; items.push({ ic: '', t: `${lv.L.n} 1번 · ${nx ? nx.n + ' 방면' : '종착'}`, p: '', d: eta(lv.T[lv.fwd]), dis: true, disMsg: eta(lv.T[lv.fwd]) }, { ic: '', t: `${lv.L.n} 2번 · ${pv ? pv.n + ' 방면' : '종착'}`, p: '', d: eta(lv.T[lv.bwd]), dis: true, disMsg: eta(lv.T[lv.bwd]) }); }
+    items.push({ ic: '', t: '출구 안내', p: '', d: s.exits.map(e => `${e.no}번`).join(' · ') + ' 출구 · 대합실 벽의 초록 표지를 따라가면 된다', dis: true, disMsg: '초록 출구 표지' });
+    if (s.lv.length > 1) items.push({ ic: '', t: '갈아타기', p: '', d: `${s.lv[0].L.n} 승강장 가운데 계단으로 더 내려가면 ${s.lv[1].L.n} 승강장 · 개찰구를 다시 찍지 않는다`, dis: true, disMsg: '승강장 계단으로' });
+    items.push({ ic: '', t: '타는 방법', p: '', d: '개찰구에서 카드 찍기 → 계단·에스컬레이터로 내려가기 → 문 열리면 열차 안으로 걸어 들어가기 → 내릴 역에서 문 밖으로 걸어 나가기', dis: true, disMsg: '개찰구 → 승강장 → 열차' });
+    try { s.b.staff.say(s.lv.length > 1 ? `여기는 ${s.lv.map(l => l.L.n).join('과 ')} 환승역이에요` : `출구는 ${s.exits.length}개 있어요`, 4); } catch (e) { }
+    UI.openMenu('고객안내센터', `${escHtml(s.n)} · 역무원`, items);
   },
   interacts(cand) {
     const s = this.cur; if (!s || !s.b) return; const b = s.b, O = s.O;
-    if (this.ride) { const st = this.trains[this.ride.k].s_; if (st.e.k === 'dwell' && st.open > 0.8 && this.S[st.st].b) cand(0.1, { label: `${this.S[st.st].st.n}에서 내리기`, key: 'E', fn: () => { const at = this.S[st.st], sd = this.side(at, st.dir); const o = this.carT(this.ride.k, this.ride.c, 0, {}); const dx = this.DOFF.reduce((a, x) => Math.abs(x - this.ride.lx) < Math.abs(a - this.ride.lx) ? x : a, this.DOFF[0]); this.offAt(at, at.O.z + (sd === 'N' ? this.PZ1 + 1 : this.PZ0 - 1), o.x + dx * o.tx); } }); return; }
+    if (this.ride) { const R = this.ride, L = R.L, st = L.trains[R.k].s_; const at = st.e.k === 'dwell' ? L.S[st.st] : null, lv = this.lvOf(at, L); if (at && lv && st.open > 0.8 && at.b) cand(0.1, { label: `${at.n}에서 내리기`, key: 'E', fn: () => { const sd = this.side(lv, st.dir); const o = this.carT(L, R.k, R.c, 0, {}); const dx = this.DOFF.reduce((a, x) => Math.abs(x - R.lx) < Math.abs(a - R.lx) ? x : a, this.DOFF[0]); this.offAt(at, lv, at.O.z + this.laneZ(sd) + (sd === 'N' ? -2.5 : 2.5), o.x + dx * o.tx); } }); return; }
     for (const it of b.items) { const d = Math.hypot(ME.x - it.x, ME.z - it.z); if (d < it.r && Math.abs(ME.y - it.y) < 1.6) cand(d * 0.5, { label: it.label, key: 'E', fn: it.fn }); }
     for (const g of b.gates) { const dx = ME.x - (O.x + g.x), dz = ME.z - O.z; if (Math.abs(dx) < 0.9 && dz > 0.2 && dz < 2.2 && Math.abs(ME.y - O.y - this.B1) < 1.2 && !this.paid) { const f = MOVE.fare(1450); cand(0.05, { label: `교통카드 찍기 (${f ? fmtMoney(f) : '환승 무료'})`, key: 'E', fn: () => { if (f > 0 && !CARD.pay(f)) { toast('잔액이 모자라다 (현금+카드)'); sfx('error'); return; } if (MOVE.tcard) MOVE.xfer = f === 0 ? -999 : LIFE2.pt; this.paid = true; g.t = 2; sfx('ui'); toast(`삑 — ${f ? fmtMoney(f) + ' 결제' : '환승입니다'} · 안으로 들어가자`, 1600); } }); } }
   },
-  // 지상 입구 계단 위로 데려다 준다 (E)
-  toEntry(s) { ME.x = s.O.x - 1.8; ME.z = s.O.z + 30.5; ME.y = LAND + 0.05; ME.yaw = Math.PI; CAM.yaw = Math.PI; ME.vx = ME.vz = ME.vy = 0; },
+  // 지상 출구 계단 위로 데려다 준다 (E)
+  toEntry(s, e) { e = e || s.exits[0]; ME.x = e.top.x; ME.z = e.top.z; ME.y = LAND + 0.05; ME.yaw = Math.atan2(-e.ux, -e.uz); CAM.yaw = ME.yaw; ME.vx = ME.vz = ME.vy = 0; },
+  nearExit(s, x, z) { let best = s.exits[0], bd = 1e9; for (const e of s.exits) { const d = Math.hypot(e.top.x - x, e.top.z - z); if (d < bd) { bd = d; best = e; } } return best; },
   // ---------- 역 안 사람들 ----------
-  cap() { return G.quality <= 0 ? 4 : G.quality === 1 ? 7 : 11; },
+  cap() { return G.quality <= 0 ? 5 : G.quality === 1 ? 8 : 13; },
   mkNpc(path, then) { const s = this.cur, O = s.O; const ch = new Character(randomOutfit(mulberry32((Math.random() * 1e9) | 0), 'civ'), { shadow: false }); ch.setWeapon && ch.setWeapon('fist'); ch.setName('NPC' + (100 + Math.floor(Math.random() * 900)), '#cfd8e8'); const p0 = path[0]; const v = { ch, x: O.x + p0.x, z: O.z + p0.z, y: 0, yaw: 0, path: path.slice(1).map(p => ({ x: O.x + p.x, z: O.z + p.z })), then, spd: rnd(1.2, 1.6), wait: null, moving: false }; v.y = this.floor(s, v.x, v.z, O.y + (p0.y ?? 1)); ch.root.position.set(v.x, v.y, v.z); scene.add(ch.root); this.crowd.push(v); return v; },
   rmNpc(v, all) { const c = v.ch; scene.remove(c.root); if (c.nameTag) { disposeSprite(c.nameTag); c.nameTag = null; } if (c.bubble) { disposeSprite(c.bubble); c.bubble = null; } Character.all.delete(c); if (!all) { const i = this.crowd.indexOf(v); if (i >= 0) this.crowd.splice(i, 1); } },
+  // 출구 → 대합실 (지역 좌표)
+  exitIn(e) { const p = [this.EX(e, 16.8, -1.8), this.EX(e, 2.0, -1.8), this.EX(e, -0.6, -1.8)]; p[0].y = 0.5; return p; },
+  // 개찰구 안쪽에서 → 이 승강장 계단 아래 (지역 좌표)
+  down(lv, sd) { const zc = this.ZC - 1.1; const pre = lv.from === 'B1' ? [] : this.down(lv.from, sd); return pre.concat([{ x: sd * (lv.xt - 0.9), z: zc }, { x: sd * (lv.xb + 0.9), z: zc }]); },
   inbound() {
-    const s = this.cur, lane = -4 + 2 * Math.floor(Math.random() * 5), sd = Math.random() < 0.5 ? -1 : 1; const dirs = [1, -1].filter(d => d > 0 ? !!this.S[s.i + 1] : !!this.S[s.i - 1]); if (!dirs.length) return; const dir = pick(dirs), side = this.side(s, dir);
-    const ez = side === 'S' ? -10 : -2, wz = side === 'S' ? this.PZ0 + 0.7 : this.PZ1 - 0.7; const DX = this.doorsX().filter(x => Math.abs(Math.abs(x) - 30) > 1.2 && Math.abs(Math.abs(x) - 40) > 1.2); const dx = pick(DX);
-    const path = [{ x: -1.8, z: 30.5, y: 0.5 }, { x: -1.8, z: 15 }, { x: -1.8, z: 4 }, { x: lane, z: 1.8 }, { x: lane, z: -1.8 }, { x: sd * 8.3, z: -8 }, { x: sd * 22.9, z: -8 }, { x: sd * 22.9, z: ez }, { x: dx, z: ez }, { x: dx + rnd(-0.5, 0.5), z: wz }];
-    const v = this.mkNpc(path, 'wait'); v.side = side; v.dx = dx; if (Math.random() < 0.3) v.ch.say(pick(['지각이다…', '열차 몇 분 남았지?', '사람 많네']), 3);
+    const s = this.cur; const opts = []; for (const lv of s.lv) for (const dir of [1, -1]) if (dir > 0 ? lv.L.S[lv.li + 1] : lv.L.S[lv.li - 1]) opts.push({ lv, dir }); if (!opts.length) return; const { lv, dir } = pick(opts); const side = this.side(lv, dir);
+    const gx = -4 + 2 * Math.floor(Math.random() * 5), sd = Math.random() < 0.5 ? -1 : 1, e = pick(s.exits);
+    const ez = side === 'S' ? this.ZC - this.HW + 2.1 : this.ZC + this.HW - 2.1, wz = side === 'S' ? this.ZC - this.HW + 0.7 : this.ZC + this.HW - 0.7; const DX = this.doorsX(); const dx = pick(DX);
+    const dn = this.down(lv, sd), last = dn[dn.length - 1];
+    const path = [...this.exitIn(e), { x: gx, z: 1.8 }, { x: gx, z: -1.8 }, ...dn, { x: last.x, z: ez }, { x: dx, z: ez }, { x: dx + rnd(-0.5, 0.5), z: wz }];
+    const v = this.mkNpc(path, 'wait'); v.side = side; v.lv = lv; v.dx = dx; if (Math.random() < 0.3) v.ch.say(pick(['지각이다…', '열차 몇 분 남았지?', '사람 많네', s.lv.length > 1 ? '갈아타는 데 오래 걸리네' : '오늘 사람 많다']), 3);
   },
-  alight(s, side) {
-    if (this.cur !== s) return; const n = Math.min(this.cap() - this.crowd.length, 2 + Math.floor(Math.random() * 3)); const laneZ = side === 'N' ? this.TN : this.TS, ps = side === 'N' ? -1 : 1;
-    for (let k = 0; k < n; k++) { const dx = pick(this.doorsX()), sd = dx < 0 ? -1 : 1, lane = -4 + 2 * Math.floor(Math.random() * 5); const ez = side === 'S' ? -10 : -2;
-      const path = [{ x: dx, z: laneZ + ps * 0.6, y: this.B2 + 0.5 }, { x: dx, z: side === 'S' ? this.PZ0 + 0.8 : this.PZ1 - 0.8 }, { x: dx, z: ez }, { x: sd * 22.9, z: ez }, { x: sd * 22.9, z: -8 }, { x: sd * 8.3, z: -8 }, { x: lane, z: -1.8 }, { x: lane, z: 1.8 }, { x: -1.8, z: 4 }, { x: -1.8, z: 15 }, { x: -1.8, z: 31 }];
+  alight(s, lv, side, term) {
+    if (this.cur !== s) return; const n = Math.min(this.cap() - this.crowd.length, (term ? 4 : 2) + Math.floor(Math.random() * 3)); const laneZ = this.laneZ(side), ps = side === 'N' ? -1 : 1;
+    for (let k = 0; k < n; k++) { const dx = pick(this.doorsX()), sd = dx < 0 ? -1 : 1, gx = -4 + 2 * Math.floor(Math.random() * 5); const ez = side === 'S' ? this.ZC - this.HW + 2.1 : this.ZC + this.HW - 2.1;
+      const dn = this.down(lv, sd).slice().reverse(); const e = pick(s.exits); const out = this.exitIn(e).reverse(); out[out.length - 1].y = undefined;
+      const path = [{ x: dx, z: laneZ + ps * 0.6, y: lv.PY + 0.5 }, { x: dx, z: side === 'S' ? this.ZC - this.HW + 0.8 : this.ZC + this.HW - 0.8 }, { x: dx, z: ez }, { x: dn[0].x, z: ez }, ...dn, { x: gx, z: -1.8 }, { x: gx, z: 1.8 }, ...out, { x: out[out.length - 1].x, z: out[out.length - 1].z }];
       const v = this.mkNpc(path, 'out'); v.delay = k * 0.6 + 2.0; }
   },
   crowdTick(dt) {
     const s = this.cur, O = s.O, b = s.b;
-    if ((this.spawnT -= dt) <= 0) { this.spawnT = rnd(5, 11); if (this.crowd.length < this.cap()) this.inbound(); }
+    if ((this.spawnT -= dt) <= 0) { this.spawnT = rnd(4, 9); if (this.crowd.length < this.cap()) this.inbound(); }
     for (const v of this.crowd.slice()) {
       v.moving = false;
       if (v.delay > 0) { v.delay -= dt; v.ch.root.visible = false; continue; } v.ch.root.visible = true;
-      if (v.wait != null) { const V = b.T[v.side]; v.yaw = dampAng(v.yaw, v.side === 'S' ? Math.PI : 0, 4, dt);
-        if (V.ph === 'dwell' && V.open > 0.85 && !V.term) { v.wait = null; const laneZ = v.side === 'N' ? this.TN : this.TS, ps = v.side === 'N' ? -1 : 1; v.path = [{ x: O.x + v.dx, z: O.z + (v.side === 'S' ? this.PZ0 + 0.5 : this.PZ1 - 0.5) }, { x: O.x + v.dx, z: O.z + laneZ + ps * 0.6 }]; v.then = 'gone'; v.boarding = v.side; }
+      if (v.wait != null) { const V = v.lv.T[v.side]; v.yaw = dampAng(v.yaw, v.side === 'S' ? Math.PI : 0, 4, dt);
+        if (V.ph === 'dwell' && V.open > 0.85 && !V.term) { v.wait = null; const laneZ = this.laneZ(v.side), ps = v.side === 'N' ? -1 : 1; v.path = [{ x: O.x + v.dx, z: O.z + (v.side === 'S' ? this.ZC - this.HW + 0.5 : this.ZC + this.HW - 0.5) }, { x: O.x + v.dx, z: O.z + laneZ + ps * 0.6 }]; v.then = 'gone'; v.boarding = v.side; }
         else if ((v.wait += dt) > 150) { this.rmNpc(v); continue; } }
       else {
-        if (v.boarding != null && b.T[v.boarding].ph !== 'dwell') { this.rmNpc(v); continue; }
+        if (v.boarding != null && v.lv.T[v.boarding].ph !== 'dwell') { this.rmNpc(v); continue; }
         const w = v.path[0];
         if (!w) { if (v.then === 'wait') v.wait = 0; else { this.rmNpc(v); continue; } }
         else { const dx = w.x - v.x, dz = w.z - v.z, d = Math.hypot(dx, dz); if (d < 0.3) v.path.shift(); else { v.yaw = dampAng(v.yaw, Math.atan2(dx, dz), 8, dt); const st = Math.min(v.spd * dt, d); v.x += dx / d * st; v.z += dz / d * st; v.moving = true; } }
         v.y = this.floor(s, v.x, v.z, v.y + 0.3);
-        for (const e of b.escs) { const lx = v.x - O.x, lz = v.z - O.z; if (lx > e.x0 && lx < e.x1 && lz > e.z0 && lz < e.z1) { v.x += e.dx * 0.75 * dt; v.z += e.dz * 0.75 * dt; } }
       }
       const d = Math.hypot(ME.x - v.x, ME.z - v.z); if (d < 0.6 && d > 0.01 && Math.abs(ME.y - v.y) < 1.2 && !this.ride) { ME.x += (ME.x - v.x) / d * (0.6 - d) * 0.6; ME.z += (ME.z - v.z) / d * (0.6 - d) * 0.6; }
-      v.ch.root.position.set(v.x, v.y, v.z); v.ch.root.rotation.y = v.yaw; v.ch.setDetail && v.ch.setDetail(d < 20);
+      v.ch.root.position.set(v.x, v.y, v.z); v.ch.root.rotation.y = v.yaw; v.ch.setDetail && v.ch.setDetail(d < 20); v.ch.root.visible = Math.abs(v.y - ME.y) < 12;
       v.ch.update(dt, { speed: v.moving ? v.spd : 0, grounded: true, state: 'normal', idleLook: 0.3 });
     }
   },
@@ -21369,24 +21517,26 @@ const METRO = {
     const c2 = (s, it) => { if (it && /^지하철 /.test(it.label || '')) return; cand(s, it); };
     _mi.call(this, c2);
     if (ME.vehicle || ME.dead || ME.jail || INTERIOR.cur || this.ride) return;
-    for (const s of METRO.S) { const d = Math.hypot(s.O.x - ME.x, s.O.z + 31 - ME.z); if (d < 5) cand(d - 0.3, { label: `${s.st.n} — 계단으로 내려가기`, key: 'E', fn: () => METRO.toEntry(s) }); }
+    for (const s of METRO.S) for (const e of s.exits) { const d = Math.hypot(e.top.x - ME.x, e.top.z - ME.z); if (d < 5) cand(d - 0.3, { label: `${s.n} ${e.no}번 출구 — 계단으로 내려가기`, key: 'E', fn: () => METRO.toEntry(s, e) }); }
   };
-  MOVE.subMenu = function (st) { const s = METRO.S.find(q => q.st === st); if (s) { UI.waypoint = { x: s.O.x, z: s.O.z + 31, label: `${st.n} 입구` }; toast(`${st.n} 입구(보라색 유리 지붕)의 계단으로 걸어 내려가면 지하철을 탈 수 있다`, 3200); } };
+  MOVE.subMenu = function (st) { const s = METRO.S.find(q => q.st === st); if (s) { const a = anchorOf(ME), e = METRO.nearExit(s, a.x, a.z); UI.waypoint = { x: e.top.x, z: e.top.z, label: `${s.n} ${e.no}번 출구` }; toast(`${s.n} ${e.no}번 출구(유리 지붕)의 계단으로 걸어 내려가면 지하철을 탈 수 있다`, 3200); } };
   const _iu = INTERIOR.update; INTERIOR.update = function (dt) { const r = _iu.apply(this, arguments); try { METRO.tick(dt); } catch (e) { if (!METRO._e) { METRO._e = 1; console.warn('metro', e); } } return r; };
   STN2.build = function () { this.done = true; };
   // 땅 밑 시선·총알: 역 안 벽만 (지상 건물 충돌은 땅속까지 박혀 있어서 무시)
   const _rcol = rayColliders; rayColliders = function (ox, oy, oz, dx, dy, dz, maxD) {
     if (!METRO.ready || !(oy < LAND - 1.0 || METRO.ride)) return _rcol.apply(this, arguments); const s = METRO.ride ? null : METRO.stAt(ox, oz, oy); if (!s && !METRO.ride) return _rcol.apply(this, arguments);
-    let best = maxD, hit = null; if (s) { const b = s.b; const L = b.cols.concat(b.gates.map(g => g.col).filter(Boolean), ...Object.values(b.psd).map(P => P.doors.map(d => d.col).filter(Boolean))); for (const c of L) { const t = rayBox(ox, oy, oz, dx, dy, dz, c.x0, c.y0, c.z0, c.x1, c.y1, c.z1); if (t !== null && t >= 0 && t < best) { best = t; hit = c; } } }
+    let best = maxD, hit = null; if (s) { const b = s.b; const L = b.cols.concat(b.gates.map(g => g.col).filter(Boolean)); for (const k in b.lv) for (const sd in b.lv[k].psd) for (const d of b.lv[k].psd[sd].doors) if (d.col) L.push(d.col); for (const c of L) { const t = rayBox(ox, oy, oz, dx, dy, dz, c.x0, c.y0, c.z0, c.x1, c.y1, c.z1); if (t !== null && t >= 0 && t < best) { best = t; hit = c; } } }
     return { t: best, c: hit };
   };
   // 열차 안: 카메라가 객차 밖으로 나가지 않게
   const _uc = updateCamera; updateCamera = function (dt) {
     const r = _uc.apply(this, arguments); const R = METRO.ride; if (!R) return r;
-    try { const o = METRO.carT(R.k, R.c, 0, {}); const p = camera.position, dx = p.x - o.x, dz = p.z - o.z; let lx = dx * o.tx + dz * o.tz, lz = dx * -o.tz + dz * o.tx; const ox = lx, oz = lz; lx = clamp(lx, -8.4, 8.4); lz = clamp(lz, -1.35, 1.35); const y = clamp(p.y, R.y + 0.4, R.y + 2.3);
+    try { const o = METRO.carT(R.L, R.k, R.c, 0, {}); const p = camera.position, dx = p.x - o.x, dz = p.z - o.z; let lx = dx * o.tx + dz * o.tz, lz = dx * -o.tz + dz * o.tx; const ox = lx, oz = lz; lx = clamp(lx, -8.4, 8.4); lz = clamp(lz, -1.35, 1.35); const y = clamp(p.y, R.y + 0.4, R.y + 2.3);
       if (lx !== ox || lz !== oz || y !== p.y) { p.set(o.x + lx * o.tx - lz * o.tz, y, o.z + lx * o.tz + lz * o.tx); if (Math.hypot(p.x - ME.x, p.z - ME.z) > 0.6) camera.lookAt(ME.x + Math.sin(CAM.yaw) * 2, ME.y + 1.5 - Math.sin(CAM.pitch) * 2, ME.z + Math.cos(CAM.yaw) * 2); } } catch (e) { }
     return r;
   };
+  // 큰 지도: 지하철 노선 (노선 색 선)
+  try { const _db3 = JOBS.drawBig; JOBS.drawBig = function (x, P) { try { if (METRO.ready) for (const L of METRO.LINES) { x.save(); x.strokeStyle = L.css; x.globalAlpha = 0.75; x.lineWidth = 4; x.setLineDash([10, 6]); x.beginPath(); for (const K of L.links) K.center.pts.forEach((p, i) => { const q = P(p.x, p.z); if (i === 0) x.moveTo(q[0], q[1]); else x.lineTo(q[0], q[1]); }); x.stroke(); x.restore(); } } catch (e) { } return _db3.apply(this, arguments); }; } catch (e) { }
 }
 if (window.__SBC) Object.assign(window.__SBC, { METRO, MOVE, SUB2 });
 // ================= NPC 하루 일과 2차: 생각하고 움직인다 (버스 타기 · 택시 잡기 · 일하기 · 점심 · 퇴근) =================
@@ -21447,7 +21597,7 @@ const NPCLIFE = {
   pax: [[], [], [], [], []], vis: [],
   busDoor(b, out = 0.9) { const s = Math.sin(b.vy ?? b.yaw ?? 0), c = Math.cos(b.vy ?? b.yaw ?? 0), lx = 1.25 + out, lz = 2.6; return { x: b.x + lx * c + lz * s, z: b.z - lx * s + lz * c }; },
   busBoard(p, k) {
-    const st = p.waitSt; const others = BUS2.L.filter(s => s !== st); const off = pick(others);
+    const st = p.waitSt; const bb = BUS2.buses[k]; const others = (bb && bb.L ? bb.L.S : BUS2.L).filter(s => s !== st); const off = pick(others);
     this.pax[k].push({ outfit: Object.assign({}, p.outfit), off, seed: p.seed, t: G.t }); if (this.pax[k].length > 8) this.pax[k].shift();
     p.state = 'parked'; p.goal = null; p.nextTry = G.t + rnd(6, 14); p.waitSt = null; sfx('door', p.x, p.z, 0.5);
   },
@@ -21576,7 +21726,7 @@ hostUpdatePeds = (orig => function (dt) { const r = orig.apply(this, arguments);
 }
 if (window.__SBC) Object.assign(window.__SBC, { NPCLIFE, BUS2 });
 // 배포 확인용: 로비 오른쪽 아래에 이 파일 버전을 표시한다
-try { const vb = document.createElement('div'); vb.id = 'sbcVer'; vb.textContent = '빌드 2026-10-25c · 지하철 디자인'; vb.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;font:700 11px "Noto Sans KR",sans-serif;color:#9fe0ff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(vb); setInterval(() => { vb.style.display = G.started ? 'none' : 'block'; }, 1000); } catch (e) { }
+try { const vb = document.createElement('div'); vb.id = 'sbcVer'; vb.textContent = 'sbcy.1.0.0'; vb.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;font:700 11px "Noto Sans KR",sans-serif;color:#9fe0ff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(vb); setInterval(() => { vb.style.display = G.started ? 'none' : 'block'; }, 1000); } catch (e) { }
 
 // ================= 조작 버튼 새 디자인: 선 아이콘 + 버튼 안 글씨 · 반투명 유리 =================
 // 위치(배치)는 그대로 두고 모양만 바꾼다. 공격 버튼은 지금 손에 든 것(주먹·무기·폭탄·먹을거리) 아이콘이 뜬다.
@@ -21621,7 +21771,7 @@ body.touch #keyHint{display:none}`;
     document.head.appendChild(st);
   },
   fireIcon() {
-    if (typeof INVM !== 'undefined' && INVM.held) { const k = INVM.held; return [k, INVM.EXPL[k] ? (k === 'mine' || k === 'c4' ? '던지기' : '던지기') : '쓰기']; }
+    if (typeof INVM !== 'undefined' && INVM.held) { const k = INVM.held; return [k, INVM.EXPL[k] ? (k === 'mine' || k === 'c4' ? '설치' : '던지기') : '쓰기']; }
     const w = ME.weapon || 'fist'; return [w, w === 'fist' ? '공격' : WEAPONS[w] && WEAPONS[w].melee ? '휘두르기' : '쏘기'];
   },
   tick() {
@@ -21650,4 +21800,245 @@ body.touch #keyHint{display:none}`;
 };
 setInterval(() => { try { CTRL.tick(); } catch (e) { } }, 200);
 
-if (window.__SBC) Object.assign(window.__SBC, { INVM, CTRL });
+
+// ================= 폭발물 정리 2 : 던지는 키는 하나 · 지뢰는 밟으면 · 시한폭탄 5초 카운트다운 · 연막탄 · 화염병 · 섬광탄 =================
+// · 손 칸에 폭발물을 들고 공격(클릭 · ●) 하나로 쓴다: 수류탄·시한폭탄·연막탄·화염병·섬광탄은 꾹 눌러 조준 → 떼면 던지기, 지뢰·C4는 한 번 누르면 앞에 설치
+// · 지뢰: 작동(3초) 뒤에 사람·차·동물이 밟으면 터진다 (설치한 사람도)
+// · 시한폭탄: 던지면 바로 5 · 4 · 3 · 2 · 1 삑삑 → 폭발
+// · 연막탄: 1.5초 뒤 20초 동안 짙은 연기 · 화염병: 닿는 곳에서 깨지며 9초 동안 불바다 (불 속에 있으면 계속 다친다) · 섬광탄: 1.6초 뒤 번쩍 — 보고 있던 사람은 몇 초 동안 앞이 하얗다
+const BOMB2 = {
+  NEW: { sm: 'smoke', mo: 'molotov', fb: 'flash' },
+  clouds: [], fires: [], _snd: 0,
+  tone(f0, f1, d, v, type = 'sine') { try { const c = AU.ctx; if (!c) return; AU.tone(c.currentTime, d, f0, f1, v, 0, type); } catch (e) { } },
+  noise(d, f, q, v, kind) { try { const c = AU.ctx; if (!c) return; AU.noiseHit(c.currentTime, d, f, q, v, 0, kind); } catch (e) { } },
+  near(x, z, r) { const p = camera.position; return Math.hypot(p.x - x, p.z - z) < r; },
+  // ---------- 연막 ----------
+  smoke(g) {
+    const ms = []; const mat = () => new THREE.MeshBasicMaterial({ color: 0xc8ccd0, transparent: true, opacity: 0, depthWrite: false });
+    for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(BOMB2.sph || (BOMB2.sph = new THREE.SphereGeometry(1, 12, 8)), mat()); const a = i / 9 * TAU, r = i ? rnd(1.6, 3.6) : 0; m.userData.o = [Math.cos(a) * r, rnd(0.6, 2.4), Math.sin(a) * r, rnd(2.0, 3.2)]; m.renderOrder = 3; scene.add(m); ms.push(m); }
+    this.clouds.push({ x: g.x, y: floorAt(g.x, g.z, g.y + 0.5), z: g.z, t: 0, D: 20, ms }); this.noise(1.4, 3000, 0.6, 0.35 * (this.near(g.x, g.z, 40) ? 1 : 0.2), 'highpass');
+  },
+  // ---------- 화염병 ----------
+  molotov(g) {
+    const y = floorAt(g.x, g.z, g.y + 0.5); const L = new THREE.PointLight(0xff7a2a, 0, 16, 2); L.position.set(g.x, y + 1.2, g.z); scene.add(L);
+    this.fires.push({ x: g.x, y, z: g.z, t: 0, D: 9, R: 3.6, by: g.by, L, dT: 0 });
+    for (let i = 0; i < 26; i++) FX.fire(g.x + rnd(-1.5, 1.5), y + 0.1, g.z + rnd(-1.5, 1.5), 1.6);
+    if (this.near(g.x, g.z, 60)) { this.noise(0.25, 4200, 1.2, 0.5, 'highpass'); this.noise(0.9, 600, 0.6, 0.5); }
+    if (g.by === ME.id) BLAST.witness('mo');
+  },
+  // ---------- 섬광 ----------
+  flash(g) {
+    const L = new THREE.PointLight(0xffffff, 120, 40, 1.6); L.position.set(g.x, g.y + 0.6, g.z); scene.add(L); setTimeout(() => { scene.remove(L); }, 160);
+    try { FX.explosion(g.x, g.y, g.z, 0.25); } catch (e) { }
+    if (this.near(g.x, g.z, 120)) { this.noise(0.35, 2500, 0.5, 1.0); this.noise(0.12, 6000, 1, 0.6, 'highpass'); }
+    // 내 눈: 거리 · 바라보는 방향 · 벽에 가렸나
+    if (!ME.dead) { const p = camera.position, dx = g.x - p.x, dy = g.y + 0.4 - p.y, dz = g.z - p.z, d = Math.hypot(dx, dy, dz);
+      if (d < 26 && !BLAST.blocked(g.x, g.y + 0.4, g.z, p.x, p.y, p.z)) { const f = new THREE.Vector3(); camera.getWorldDirection(f); const look = (f.x * dx + f.y * dy + f.z * dz) / (d || 1); const k = clamp((1 - d / 26) * (look > 0.2 ? 1 : 0.45) + (d < 4 ? 0.4 : 0), 0, 1); if (k > 0.08) this.blind(k); } }
+    // 근처 사람들: 눈이 부셔서 멈칫 → 도망
+    if (G.isHost || !G.online) for (const p of PEDS) { if (p.state === 'dead' || p.state === 'parked') continue; const d = Math.hypot(p.x - g.x, p.z - g.z); if (d < 14) { p.state = 'flee'; p.timer = 6; p.fx = g.x; p.fz = g.z; if (p.char && Math.random() < 0.4) p.char.say(pick(['아악 눈이!', '안 보여!', '뭐야!?']), 2.5); } }
+    if (g.by === ME.id) BLAST.witness('fb');
+  },
+  blind(k) {
+    let el = document.getElementById('fbWhite'); if (!el) { el = document.createElement('div'); el.id = 'fbWhite'; el.style.cssText = 'position:fixed;inset:0;z-index:40;pointer-events:none;background:#fff;opacity:0'; document.body.appendChild(el); }
+    const ms = Math.round(1200 + k * 4200); el.style.transition = 'none'; el.style.opacity = String(Math.min(1, 0.55 + k * 0.5)); void el.offsetWidth; el.style.transition = `opacity ${ms}ms cubic-bezier(.6,0,.9,.4)`; el.style.opacity = '0';
+    this.tone(3200, 3000, 2 + k * 3, 0.06 + k * 0.08); CAM.shake = Math.max(CAM.shake || 0, 0.3 * k);
+  },
+  tick(dt) {
+    // 연기
+    for (let i = this.clouds.length - 1; i >= 0; i--) { const c = this.clouds[i]; c.t += dt; const fin = c.t < 2 ? c.t / 2 : c.t > c.D - 4 ? Math.max(0, (c.D - c.t) / 4) : 1;
+      for (const m of c.ms) { const [ox, oy, oz, r] = m.userData.o; const grow = 0.5 + Math.min(1, c.t / 3) * 0.7; m.position.set(c.x + ox * grow + Math.sin(c.t * 0.3 + oy) * 0.4, c.y + oy * grow, c.z + oz * grow); m.scale.setScalar(r * grow); m.material.opacity = 0.62 * fin; }
+      if (this.near(c.x, c.z, 140) && Math.random() < dt * 22 * fin) FX.smoke(c.x + rnd(-2.5, 2.5), c.y + 0.3, c.z + rnd(-2.5, 2.5), 0.78, 2.2);
+      if (c.t > c.D) { for (const m of c.ms) { scene.remove(m); m.material.dispose(); } this.clouds.splice(i, 1); } }
+    // 불바다
+    for (let i = this.fires.length - 1; i >= 0; i--) { const f = this.fires[i]; f.t += dt; const fin = f.t > f.D - 2 ? Math.max(0, (f.D - f.t) / 2) : 1;
+      f.L.intensity = (18 + Math.sin(G.t * 23) * 4 + Math.sin(G.t * 7) * 3) * fin;
+      if (this.near(f.x, f.z, 160)) { const n = Math.min(4, Math.floor(dt * 55 * fin + Math.random())); for (let k = 0; k < n; k++) { const a = rnd(0, TAU), r = Math.sqrt(Math.random()) * f.R; FX.fire(f.x + Math.cos(a) * r, f.y + 0.05, f.z + Math.sin(a) * r, rnd(0.8, 1.5)); } if (Math.random() < dt * 3) FX.smoke(f.x + rnd(-1, 1), f.y + 1.2, f.z + rnd(-1, 1), 0.12, 1.2); }
+      if ((f.dT -= dt) <= 0) { f.dT = 0.5; const hot = (x, y, z) => Math.hypot(x - f.x, z - f.z) < f.R && y > f.y - 1 && y < f.y + 2.2;
+        if (!ME.dead && !ME.vehicle && hot(ME.x, ME.y, ME.z)) { ME.takeDamage(9, f.by === ME.id ? 'n' : f.by, 'fire'); if (Math.random() < 0.3) toast('뜨거워! 불 밖으로 나가자', 1000); }
+        if (G.isHost || !G.online) { for (const p of PEDS) { if (p.state === 'dead' || p.state === 'parked') continue; if (hot(p.x, p.y || f.y, p.z)) { pedDamage(p, 10, f.by, { kind: 'gun' }); if (p.state !== 'dead') { p.state = 'flee'; p.timer = 5; p.fx = f.x; p.fz = f.z; } } } for (const a of ANIMALS) if (a.state !== 'dead' && hot(a.x, a.y ?? f.y, a.z)) animalDamage(a, 10, f.by); }
+        for (const v of vehicles.values()) if (v.ctrl === 'local' && !v.dead && Math.hypot(v.x - f.x, v.z - f.z) < f.R + 1) v.damage(40, f.by); }
+      if (f.t > f.D) { scene.remove(f.L); this.fires.splice(i, 1); } }
+  },
+};
+Object.assign(GRENADE.KIND, { tb: { t: 5, R: 11, D: 240 }, sm: { t: 1.5, R: 0, D: 0 }, mo: { t: 4, R: 3.6, D: 0 }, fb: { t: 1.6, R: 0, D: 0 } });
+Object.assign(BLAST.KEY, { sm: 'smoke', mo: 'molotov', fb: 'flash' }); Object.assign(BLAST.KEY_R, { smoke: 'sm', molotov: 'mo', flash: 'fb' });
+Object.assign(BLAST.NAME, { sm: '연막탄', mo: '화염병', fb: '섬광탄' }); Object.assign(BLAST.INV_CAP, { smoke: 6, molotov: 6, flash: 6 });
+Object.assign(INV_NAME, { smoke: '연막탄', molotov: '화염병', flash: '섬광탄' });
+Object.assign(INVM.EXPL, { smoke: 'sm', molotov: 'mo', flash: 'fb' });
+Object.assign(ITEM_KG, { smoke: 0.5, molotov: 0.8, flash: 0.4 });
+Object.assign(ITEM_ICON, { smoke: 'M8 9h8v11H8zM9 9V6h6v3M12 6V4M5 6c-2 0-2-3 0-3M19 6c2 0 2-3 0-3M4 12c-2 0-2 3 0 3M20 12c2 0 2 3 0 3', molotov: 'M10 3h4v4l2 3v10H8V10l2-3zM8 14h8M12 3c0-2 2-1 1-2', flash: 'M8 8h8v12H8zM10 8V5h4v3M8 12h8M8 16h8M3 4l2 2M21 4l-2 2M12 2v1' });
+try { Object.assign(THROWAIM.COL, { sm: 0xd8dce2, mo: 0xff8a2a, fb: 0xffffff }); } catch (e) { }
+// 관리자: 지뢰는 무한으로 채우지 않는다
+ADM2.NADES = ['grenade', 'tbomb', 'smoke', 'molotov', 'flash'];
+// 모양
+{
+  const mk0 = BLASTM.make.bind(BLASTM);
+  BLASTM.make = function (k) {
+    if (!BOMB2.NEW[k]) return mk0(k); this.init(); const root = new THREE.Group(); const add = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; root.add(o); return o; };
+    const M = (c, r = 0.6, m = 0.2, e) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: e || 0x000000 });
+    const cy = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);
+    if (k === 'sm') { add(cy(0.045, 0.045, 0.16), M(0x7a8a6a, 0.6, 0.3), 0, 0.08, 0); add(cy(0.048, 0.048, 0.03), M(0xd8d8d8, 0.5, 0.5), 0, 0.15, 0); add(this.g.lever, this.m.metal, 0.05, 0.12, 0); }
+    else if (k === 'fb') { add(cy(0.04, 0.04, 0.14), M(0x2a2c30, 0.5, 0.6), 0, 0.07, 0); for (const y of [0.04, 0.1]) add(cy(0.043, 0.043, 0.012), M(0xc8c8c8, 0.4, 0.8), 0, y, 0); add(this.g.lever, this.m.metal, 0.045, 0.12, 0); }
+    else { add(cy(0.06, 0.065, 0.2), new THREE.MeshStandardMaterial({ color: 0x3a8a4a, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.8 }), 0, 0.1, 0); add(cy(0.022, 0.03, 0.08), M(0x3a8a4a, 0.2), 0, 0.24, 0); add(cy(0.02, 0.012, 0.07), M(0xe8e0c8, 0.9), 0, 0.31, 0); const fl = add(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa030 }), 0, 0.36, 0); root.userData.fl = fl; }
+    root.userData.led = null; return root;
+  };
+}
+// 퍼뜨리기 · 검사: 새 종류도 받는다
+{
+  const ALL = ['g', 'tb', 'mine', 'c4', 'sm', 'mo', 'fb'];
+  const sp0 = GRENADE.spawn; GRENADE.spawn = function (o) {
+    if (!BOMB2.NEW[o.k]) { const r = sp0.call(this, o); const g = this.list[this.list.length - 1]; if (g && g.id === o.id && g.k === 'tb' && g._lab) g._ls = -1; return r; }
+    if (o.id && this.list.some(g => g.id === o.id)) return; if (this.list.length > 80) return; const K = this.KIND[o.k];
+    const m = BLASTM.make(o.k); m.position.set(o.x, o.y, o.z); scene.add(m); this.list.push(Object.assign({ t: K.t, m, age: 0, stick: null }, o));
+  };
+  const ho = GRENADE.hostOk; GRENADE.hostOk = function (m, f) { if (m.t === 'nade' && m.o && BOMB2.NEW[m.o.k]) { const rp = G.players.get(f); return !(rp && Math.hypot((+m.o.x || 0) - rp.x, (+m.o.z || 0) - rp.z) > 40); } return ho.apply(this, arguments); };
+  BOMB2.ALL = ALL;
+}
+// 던질 수 있나: 연막탄·섬광탄은 어디서든 · 화염병은 폭발물처럼 금지 구역 · 개수 제한 없음
+{
+  const c0 = GRENADE.can; GRENADE.can = function (k) {
+    if (k === 'sm' || k === 'fb' || k === 'mo') {
+      if (!G.started || ME.dead || ME.jail || INTERIOR.cur || winOpen()) return false;
+      if (ME.vehicle && ME.seat === 'd') { toast('운전 중에는 쓸 수 없다 — 동승자가 던져야 한다'); return false; }
+      if ((ME.inv[BLAST.KEY[k]] | 0) <= 0) { toast(`${BLAST.NAME[k]}이(가) 없다 — 총포사에서 산다`); return false; }
+      if (k === 'mo') { const a = anchorOf(ME), s = BLAST.safeAt(a.x, a.z); if (s && !ADMIN.on) { toast(`${s} 주변에서는 화염병을 쓸 수 없다`); return false; } }
+      return G.t >= this.cool;
+    }
+    return c0.apply(this, arguments);
+  };
+  const w0 = BLAST.witness; BLAST.witness = function (k) { if (k === 'sm') return; if (k === 'fb') { if (ADMIN.on) return; const a = anchorOf(ME); if (PEDS.some(p => p.kind === 'police' && p.state !== 'dead' && Math.hypot(p.x - a.x, p.z - a.z) < 40)) addWanted(1); return; } if (k === 'mo') return w0.call(this, 'c4'); return w0.apply(this, arguments); };
+}
+// 투척 안내 문구
+{
+  const t0 = GRENADE.toss; GRENADE.toss = function (k, pow) { const ot = toast; let said = null; toast = function (m, d) { said = m; }; let r; try { r = t0.apply(this, arguments); } finally { toast = ot; }
+    if (r) toast({ g: '수류탄 투척 — 3초 뒤 폭발', tb: '시한폭탄 투척 — 5초 뒤 폭발!', sm: '연막탄 투척 — 곧 연기가 퍼진다', mo: '화염병 투척 — 깨진 자리에 불이 붙는다', fb: '섬광탄 투척 — 눈 감아!', mine: '지뢰 투척', c4: 'C4 투척 — Y 키(폰: 기폭)로 터뜨린다' }[k] || said || '', 1800); else if (said) toast(said);
+    return r; };
+}
+// 터질 때: 새 종류는 폭발 대신 각자 효과
+{
+  const b0 = GRENADE.boom; GRENADE.boom = function (g) {
+    if (g.k === 'sm') return BOMB2.smoke(g); if (g.k === 'mo') return BOMB2.molotov(g); if (g.k === 'fb') return BOMB2.flash(g);
+    return b0.apply(this, arguments);
+  };
+}
+// 지뢰: 밟아야 터진다 (사람 발 · 차 바퀴 · 동물) — 작동 뒤에는 설치한 사람도
+GRENADE.minePressed = function (g) {
+  if (g.age < BLAST.ARM.mine) return false; const R = 0.75, H = (y) => Math.abs(y - g.y) < 1.0;
+  if (!ME.dead && !ME.vehicle && !ME.swim && Math.hypot(ME.x - g.x, ME.z - g.z) < R && H(ME.y)) return true;
+  for (const p of PEDS) { if (p.state === 'dead' || p.state === 'parked') continue; if (Math.hypot(p.x - g.x, p.z - g.z) < R && H(p.y ?? g.y)) return true; }
+  for (const [id, rp] of G.players) { if (id === ME.id || rp.dead) continue; if (Math.hypot(rp.x - g.x, rp.z - g.z) < R && H(rp.y)) return true; }
+  for (const v of vehicles.values()) { if (v.dead || v.kind === 'heli' || v.kind === 'jet') continue; const dx = g.x - v.x, dz = g.z - v.z, s = Math.sin(v.yaw), c = Math.cos(v.yaw); const lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) < (v.M.W || 1.8) / 2 + 0.15 && Math.abs(lz) < (v.M.L || 4) / 2 + 0.15 && v.y < g.y + 1.2) return true; }
+  for (const a of ANIMALS) { if (a.state === 'dead') continue; if (Math.hypot(a.x - g.x, a.z - g.z) < R + 0.3) return true; }
+  return false;
+};
+// 매 프레임: 시한폭탄 카운트다운 소리 · 화염병은 닿으면 깨진다 · 연막·불
+{
+  const u0 = GRENADE.update; GRENADE.update = function (dt) {
+    for (const g of this.list) {
+      if (g.k === 'tb') { const n = Math.max(1, Math.ceil(g.t)); if (n !== g._cd && g.t > 0) { g._cd = n; const d = Math.hypot(ME.x - g.x, ME.z - g.z); if (d < 45 || g.by === ME.id) { BOMB2.tone(n <= 2 ? 1500 : 1100, n <= 2 ? 1500 : 1100, 0.12, 0.22 * clamp(1 - d / 60, 0.25, 1), 'square'); if (d < 30 || g.by === ME.id) toast(`시한폭탄 ${n}…`, 850); } } }
+      if (g.k === 'mo' && !g._br && g.age > 0.06) { const fl = floorAt(g.x, g.z, g.y + 0.3); const r = resolveCircle(g.x, g.z, 0.12, g.y, 0.2); let hitV = false; for (const v of vehicles.values()) if (!v.dead && Math.hypot(v.x - g.x, v.z - g.z) < (v.M.L || 4) / 2 && g.y < v.y + 2.2) { hitV = true; break; } if (g.y <= fl + 0.16 || r.hit || hitV) { g._br = true; g.t = 0; } }
+      if (g.k === 'mo' && g.m.userData.fl) g.m.userData.fl.scale.setScalar(0.8 + Math.sin(G.t * 40) * 0.3);
+    }
+    u0.call(this, dt); try { BOMB2.tick(dt); } catch (e) { }
+  };
+}
+// 쓰기: 지뢰·C4는 한 번 누르면 설치 (누르고 있어도 한 번만) · 나머지는 조준 → 떼면 던지기
+{
+  const uh = INVM.useHeld; INVM.useHeld = function () {
+    const k = this.held, ex = k && this.EXPL[k];
+    if (ex === 'mine' || ex === 'c4') { if (THROWAIM._lock) return true; THROWAIM._lock = true; if (ME.vehicle) { if (ex === 'c4') THROWAIM.begin(ex); else toast('차 안에서는 지뢰를 설치할 수 없다'); return true; } GRENADE.place(ex); this.sync && this.sync(); this.render && this.render(); return true; }
+    return uh.apply(this, arguments);
+  };
+  const tk = THROWAIM.tick; THROWAIM.tick = function (dt) { if (this._lock && !INP.fire) this._lock = false; return tk.apply(this, arguments); };
+  // 폰 '설치' 버튼 · 폭탄 메뉴 버튼은 없앤다 (공격 버튼 하나로) — C4를 설치했을 때만 '기폭' 버튼
+  THROWAIM.placeBtn = function () { const b = document.getElementById('tPlace'); if (b && b.style.display !== 'none') b.style.display = 'none'; };
+  BOMBUI.init = function () {
+    if (this.b || !IS_TOUCH) return; const T = document.getElementById('touch'); if (!T) return;
+    const b = this.b = document.createElement('button'); b.id = 'tBomb'; b.type = 'button'; b.setAttribute('aria-label', 'C4 기폭'); T.appendChild(b); this.p = document.createElement('div'); this.p.className = 'hidden';
+    const go = e => { e.preventDefault(); e.stopPropagation(); GRENADE.det(); }; b.addEventListener('touchstart', go, { passive: false }); b.addEventListener('click', go);
+  };
+  BOMBUI.tick = function () {
+    this.init(); if (!this.b) return; const has = G.started && GRENADE.list.some(g => g.by === ME.id && g.k === 'c4');
+    this.b.style.display = has ? 'flex' : 'none'; if (!has) return; if (!this.b._ck) { this.b._ck = 1; this.b.innerHTML = (typeof CTRL !== 'undefined' ? CTRL.svg('bomb') : '') + '<small>기폭</small>'; }
+    const f = document.getElementById('tFire'); if (f) { const r = f.getBoundingClientRect(); if (r.width) { this.b.style.left = Math.round(r.left + r.width / 2 - 22) + 'px'; this.b.style.top = Math.round(r.top - 54) + 'px'; } }
+  };
+  // 들었을 때 안내 · 설명
+  const d0 = INVM.desc; INVM.desc = function (id) {
+    const k = id.split(':')[1]; const T = IS_TOUCH ? '공격 버튼' : '클릭';
+    const m = { grenade: `${T} 꾹 → 떼면 던지기 (오래 누를수록 멀리) · 3초 뒤 폭발`, tbomb: `${T} 꾹 → 떼면 던지기 · 닿은 곳에 붙고 5·4·3·2·1 뒤 폭발`, mine: `${T}: 앞에 설치 · 3초 뒤 작동 · 밟으면 터진다`, c4: `${T}: 앞에 설치 (가까운 차에 붙는다) · ${IS_TOUCH ? '기폭 버튼' : 'Y'}으로 터뜨린다`, smoke: `${T} 꾹 → 떼면 던지기 · 20초 동안 짙은 연기`, molotov: `${T} 꾹 → 떼면 던지기 · 깨진 자리에 9초 동안 불`, flash: `${T} 꾹 → 떼면 던지기 · 번쩍! 본 사람은 잠깐 앞이 안 보인다` };
+    return m[k] || d0.apply(this, arguments);
+  };
+  const s0 = INVM.select; INVM.select = function (i, quiet) { const id0 = i >= 0 ? this.slots[i] : null, ex = id0 && this.EXPL[id0.split(':')[1]]; if (!ex) return s0.call(this, i, quiet); const r = s0.call(this, i, true); const id = this.slots[this.sel]; if (!quiet && id) toast(`${this.name(id)} 들기 — ${this.desc(id)}`, 2200); return r; };
+}
+// 총포사: 연막탄 · 화염병 · 섬광탄
+{
+  const o = UI.openGun; UI.openGun = function () {
+    const om = UI.openMenu; UI.openMenu = function (t, d, items) {
+      UI.openMenu = om; const inv = ME.inv, C = BLAST.INV_CAP, lic = BLAST.lic();
+      if (Array.isArray(items)) {
+        for (const it of items) if (typeof it.d === 'string') it.d = it.d.replace(/B 키로 던지기/g, '손 칸에 들고 공격으로 던지기').replace(/N 키로 던지기/g, '손 칸에 들고 공격으로 던지기').replace(/O 키로 설치/g, '손 칸에 들고 공격으로 설치').replace(/C 키\(폰: \) 설치/g, '손 칸에 들고 공격으로 설치').replace(/8초/g, '5초');
+        const add = (key, nm, n, price, d, needLic) => { const it = { ic: '', t: `${nm} ${n}개`, p: price, d: `${d} · 보유 ${inv[key] | 0}개 · 최대 ${C[key]}개`, stay: true, fn: () => { inv[key] = Math.min(C[key], (inv[key] | 0) + n); UI.updateInv && UI.updateInv(); try { INVM.sync(); INVM.render(); } catch (e) { } UI.openGun(); return true; } };
+          if (needLic && !lic) { it.dis = true; it.disMsg = '화약류 취급 면허가 필요하다 (폰 > 일 > 자격증)'; it.d = '면허 필요 · ' + it.d; } else if ((inv[key] | 0) + n > C[key]) { it.dis = true; it.disMsg = `최대 ${C[key]}개까지 가지고 다닐 수 있다`; } items.push(it); };
+        add('smoke', '연막탄', 2, 3000, '20초 동안 짙은 연기 · 몸을 숨길 때', false);
+        add('flash', '섬광탄', 2, 4000, '번쩍! 근처 사람 눈이 잠깐 먼다 · 피해 없음', false);
+        add('molotov', '화염병', 1, 2500, '깨진 자리에 9초 동안 불 · 불 속에 있으면 계속 다친다', true);
+      }
+      return om.call(this, t, d, items);
+    };
+    try { return o.apply(this, arguments); } finally { UI.openMenu = om; }
+  };
+}
+// 체포되면 화염병도 압수
+{ const p = LAW.penalize; LAW.penalize = function (s) { const r = p.apply(this, arguments); if ((ME.inv.molotov | 0) > 0) { toast(`화염병 ${ME.inv.molotov | 0}개 압수`, 3000); ME.inv.molotov = 0; } return r; }; }
+if (window.__SBC) Object.assign(window.__SBC, { BOMB2 });
+
+// ================= 폰 버튼 배치 v3: 작게, 오른쪽 아래 한 덩어리 · 소지품 칸은 맨 아래 가운데 =================
+const LAYOUT3 = {
+  // [id, 오른쪽에서 px, 아래에서 px, 크기]  (왼손 모드는 좌우만 뒤집는다)
+  P: [['tFire', 0, 60, 64], ['tJump', 7, 4, 50], ['tUse', 66, 14, 50], ['tAim', 72, 80, 50], ['tCar', 128, 46, 48], ['tRel', 12, 132, 40], ['tRun', 134, 104, 40], ['tHUp', 8, 132, 48], ['tHDn', 70, 140, 48]],
+  css() {
+    if (this._css) return; this._css = true; const st = document.createElement('style'); st.id = 'layout3';
+    let c = `body.touch{--l3r:max(10px,env(safe-area-inset-right));--l3l:max(10px,env(safe-area-inset-left));--l3b:calc(env(safe-area-inset-bottom) + 0px)}
+@media (orientation:portrait){body.touch{--l3b:calc(env(safe-area-inset-bottom) + 62px)}}
+body.touch #touch .tb small{font-size:8.5px!important}
+body.touch #touch #tPhone,body.touch #touch #tMore{width:40px!important;height:40px!important}
+body.touch #touch #tMore{left:auto}
+`;
+    for (const [id, r, b, z] of this.P) {
+      c += `body.touch:not(.w4lefty) #touch #${id}{left:auto!important;right:calc(var(--l3r) + ${r}px)!important;bottom:calc(var(--l3b) + ${b}px)!important;top:auto!important;width:${z}px!important;height:${z}px!important}\n`;
+      c += `body.touch.w4lefty #touch #${id}{right:auto!important;left:calc(var(--l3l) + ${r}px)!important;bottom:calc(var(--l3b) + ${b}px)!important;top:auto!important;width:${z}px!important;height:${z}px!important}\n`;
+    }
+    c += `body.touch #touch #weapon{position:absolute!important;transform:none!important;top:auto!important;min-height:0!important;padding:3px 10px!important;gap:6px!important;border-radius:999px!important}
+body.touch #touch #weapon #wName{font-size:12px!important}body.touch #touch #weapon #wAmmo{font-size:11px!important}
+@media (orientation:landscape){body.touch #touch #weapon{left:calc(50% + 126px)!important;right:auto!important;bottom:calc(env(safe-area-inset-bottom) + 14px)!important}}
+@media (orientation:portrait){body.touch #touch #weapon{left:var(--l3l)!important;right:auto!important;bottom:calc(env(safe-area-inset-bottom) + 62px)!important}
+ body.touch.w4lefty #touch #weapon{left:auto!important;right:var(--l3r)!important}}
+body.touch #hb .kg{top:-16px;font-size:10px}
+body.touch #touch #prompt{top:auto!important;bottom:calc(env(safe-area-inset-bottom) + 74px)!important}
+@media (orientation:portrait){body.touch #touch #prompt{bottom:calc(env(safe-area-inset-bottom) + 100px)!important}}
+body.touch.driving #hb{display:none!important}
+/* 운전 버튼도 조금 작게 */
+body.touch #driveUI .dl{width:64px!important;height:64px!important;bottom:calc(16px + env(safe-area-inset-bottom))!important}
+body.touch #driveUI .dr{width:64px!important;height:64px!important;left:calc(max(10px,env(safe-area-inset-left)) + 74px)!important;bottom:calc(16px + env(safe-area-inset-bottom))!important}
+body.touch #driveUI .da{width:68px!important;height:104px!important;bottom:calc(16px + env(safe-area-inset-bottom))!important}
+body.touch #driveUI .db{width:68px!important;height:54px!important;bottom:calc(130px + env(safe-area-inset-bottom))!important}
+body.touch #driveUI .dl svg,body.touch #driveUI .dr svg{width:30px!important;height:30px!important}
+body.touch #driveUI .dout,body.touch #driveUI .dhorn{width:68px!important;height:36px!important}
+body.touch #driveUI .dhorn{top:calc(max(8px,env(safe-area-inset-top)) + 96px)!important}
+body.touch #driveUI .dph,body.touch #driveUI .dmap{width:40px!important;height:40px!important}`;
+    st.textContent = c; document.head.appendChild(st);
+  },
+};
+// 소지품 칸(폰): 크기 고정 · 맨 아래 가운데 (버튼 덩어리와 안 겹치는 자리)
+if (typeof INVM !== 'undefined') {
+  const _lay0 = INVM.layout;
+  INVM.layout = function () {
+    if (!IS_TOUCH) return _lay0.apply(this, arguments);
+    LAYOUT3.css(); const hb = this.el; if (!hb) return; const s = 42, bottom = 6;
+    hb.style.left = '50%'; hb.style.setProperty('--s', s + 'px'); hb.style.bottom = `calc(${bottom}px + env(safe-area-inset-bottom))`; hb.style.padding = '5px'; hb.style.gap = '5px'; hb.style.borderRadius = '16px';
+    if (this.nameEl) { this.nameEl.style.left = '50%'; this.nameEl.style.bottom = `calc(${bottom + s + 30}px + env(safe-area-inset-bottom))`; }
+  };
+}
+setInterval(() => { try { if (G.started && IS_TOUCH) LAYOUT3.css(); } catch (e) { } }, 500);
+
+if (window.__SBC) Object.assign(window.__SBC, { INVM, CTRL, LAYOUT3 });
