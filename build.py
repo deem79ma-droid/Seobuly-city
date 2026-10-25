@@ -14,6 +14,10 @@ for f in sorted(glob.glob(src + '/[0-9]*.js')):
     if cur is None or (_ver(f), f) >= (_ver(cur), cur): _pick[b] = f
 _dups = [f for f in glob.glob(src + '/[0-9]*.js') if f not in _pick.values()]
 if _dups: print('중복 파일 무시:', ', '.join(os.path.basename(f) for f in sorted(_dups)))
+# ---- src/game.js 가 있으면 그 파일 하나만 쓴다 (나눠진 00_~99_ 파일은 무시) ----
+_one = os.path.join(src, 'game.js')
+if os.path.exists(_one):
+    _pick = {'game.js': _one}; print('src/game.js 하나로 빌드 (00_~99_ 파일은 쓰지 않음)')
 js = '\n'.join(open(_pick[b], encoding='utf-8').read() for b in sorted(_pick))
 
 # ================= 빌드 검사: 주석에 먹힌 코드 찾기 =================
