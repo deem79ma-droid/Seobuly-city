@@ -21545,3 +21545,5 @@ hostUpdatePeds = (orig => function (dt) { const r = orig.apply(this, arguments);
   };
 }
 if (window.__SBC) Object.assign(window.__SBC, { NPCLIFE, BUS2 });
+// 배포 확인용: 로비 오른쪽 아래에 이 파일 버전을 표시한다
+try { const vb = document.createElement('div'); vb.id = 'sbcVer'; vb.textContent = '빌드 2026-10-25 · 지하철 지하 버전'; vb.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;font:700 11px "Noto Sans KR",sans-serif;color:#9fe0ff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(vb); setInterval(() => { vb.style.display = G.started ? 'none' : 'block'; }, 1000); } catch (e) { }
