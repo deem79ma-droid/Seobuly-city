@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="google-site-verification" content="6bog7EXcQvXpF35GhbPdJgBkD5aAElbaMYkgYsVpZt4" />
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-F8D/ERyRlpLKRXKS4bu0CWj1oDIpPKqU33jnlMLg7MQ=' 'sha256-xcjYCZyOgJ2vcKX+0cAHFybB/D82sxx0jqinFfK1pGw=' 'sha256-NOjokGtHrKtcTHW4GblfDDbW08WJ05S+HG76cu8MsTc=' 'sha256-hpWAmMOFChkVeBEs34mBcdjxhjmGEgi40XGjhLnRP2A=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://cdn.jsdelivr.net https://seobuly-city.seobuly-city1.workers.dev wss://seobuly-city.seobuly-city1.workers.dev; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'self'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-F8D/ERyRlpLKRXKS4bu0CWj1oDIpPKqU33jnlMLg7MQ=' 'sha256-xcjYCZyOgJ2vcKX+0cAHFybB/D82sxx0jqinFfK1pGw=' 'sha256-NOjokGtHrKtcTHW4GblfDDbW08WJ05S+HG76cu8MsTc=' 'sha256-CgvriZ6CwKReCe1IOSZ7SKe1ZeCoMv24SNRn43lBBP0=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://cdn.jsdelivr.net https://seobuly-city.seobuly-city1.workers.dev wss://seobuly-city.seobuly-city1.workers.dev; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#07080c">
@@ -21922,7 +21922,7 @@ hostUpdatePeds = (orig => function (dt) { const r = orig.apply(this, arguments);
 }
 if (window.__SBC) Object.assign(window.__SBC, { NPCLIFE, BUS2 });
 // 배포 확인용: 로비 오른쪽 아래에 이 파일 버전을 표시한다
-try { const vb = document.createElement('div'); vb.id = 'sbcVer'; vb.textContent = '빌드 2026-10-25c · 지하철 디자인'; vb.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;font:700 11px "Noto Sans KR",sans-serif;color:#9fe0ff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(vb); setInterval(() => { vb.style.display = G.started ? 'none' : 'block'; }, 1000); } catch (e) { }
+try { const vb = document.createElement('div'); vb.id = 'sbcVer'; vb.textContent = SBCY_VERSION; vb.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;font:700 11px "Noto Sans KR",sans-serif;color:#9fe0ff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(vb); setInterval(() => { vb.style.display = G.started ? 'none' : 'block'; }, 1000); } catch (e) { }
 
 // ================= 조작 버튼 새 디자인: 선 아이콘 + 버튼 안 글씨 · 반투명 유리 =================
 // 위치(배치)는 그대로 두고 모양만 바꾼다. 공격 버튼은 지금 손에 든 것(주먹·무기·폭탄·먹을거리) 아이콘이 뜬다.
@@ -22337,7 +22337,39 @@ GRENADE.throw=function(k){return this.toss(k||BOMBCTRL.kind(),1);};
   const v=document.createElement('div');v.id='sbcyVersion';v.textContent=SBCY_VERSION;v.style.cssText='position:fixed;left:12px;bottom:4px;font:11px system-ui;color:#a9b4c9;z-index:10;pointer-events:none';document.body.appendChild(v);
   const help=UI.openHelp;UI.openHelp=function(){const r=help.apply(this,arguments);toast(`${SBCY_VERSION} · B: 선택한 투척물 · 광장역 1·2호선 환승`,4500);return r;};
 }
-if(window.__SBC)Object.assign(window.__SBC,{SBCY_VERSION,SBC_TRANSIT,BOMBCTRL,SBC_EFFECTS});
+// Inventory stays out of cinematic sequences, including when it was already open.
+// Suspend its input capture as well, so Escape/Enter can still skip the cinematic.
+const SBC_CINE_INVENTORY={
+  saved:null,
+  sync(){
+    const active=!!CINE.on;
+    document.body.classList.toggle('sbcCineInventory',active);
+    if(active){
+      if(!this.saved)this.saved={open:!!INVM.open,pick:INVM.pick};
+      INVM.open=false;
+      if(INVM.win)INVM.win.classList.add('hidden');
+      INP.fire=false;
+    }else if(this.saved){
+      const prior=this.saved;this.saved=null;
+      if(prior.open&&INVM.win&&G.started&&!ME.dead&&!ME.jail&&!UI.menuOpen&&!UI.mapOpen&&!PHOTO.on){
+        INVM.open=true;INVM.pick=prior.pick;INVM.win.classList.remove('hidden');INVM.renderWin();
+      }
+    }
+  },
+};
+{
+  const style=document.createElement('style');style.id='sbcCineInventoryStyle';
+  style.textContent=`body.cine #invWin,body.cine #hb,body.cine #hbName,
+body.sbcCineInventory #invWin,body.sbcCineInventory #hb,body.sbcCineInventory #hbName{
+display:none!important;visibility:hidden!important;pointer-events:none!important}`;
+  document.head.appendChild(style);
+  const play=CINE.play,stop=CINE.stop,show=INVM.show;
+  CINE.play=function(){try{return play.apply(this,arguments);}finally{SBC_CINE_INVENTORY.sync();}};
+  CINE.stop=function(){try{return stop.apply(this,arguments);}finally{SBC_CINE_INVENTORY.sync();}};
+  INVM.show=function(){if(CINE.on)return false;return show.apply(this,arguments);};
+  SBC_CINE_INVENTORY.sync();
+}
+if(window.__SBC)Object.assign(window.__SBC,{SBCY_VERSION,SBC_TRANSIT,BOMBCTRL,SBC_EFFECTS,SBC_CINE_INVENTORY});
 
 </script>
 
