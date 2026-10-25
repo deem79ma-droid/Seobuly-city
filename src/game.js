@@ -1,4 +1,4 @@
-// @v 2026102514
+// @v 2026102515
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -19429,10 +19429,14 @@ const BUS2 = {
   state(i, out) {
     const b = this.buses[i], L = b.L; const t = this.tau(b); let si = 0; for (let j = 0; j < L.segs.length; j++) { const q = L.segs[j]; if (t >= q.t0 && t < q.t0 + q.d) { si = j; break; } } const s = L.segs[si];
     if (s.k === 'dw') { const nx = L.segs[(si + 1) % L.segs.length], pv = L.segs[(si - 1 + L.segs.length) % L.segs.length]; const p0 = nx.P.pts[0], p1 = nx.P.pts[Math.min(2, nx.P.pts.length - 1)]; const pp = pv.P.pts, e1 = pp[pp.length - 1], e0 = pp[Math.max(0, pp.length - 3)];
-      // 앞 구간 끝 → 다음 구간 시작으로 천천히 옮겨 간다 (종점에서는 돌아 나오는 것처럼)
-      const dl = s.term ? 3 : 0, tr = s.term ? 9 : 1.5; const k0 = clamp((t - s.t0 - dl) / tr, 0, 1), k = k0 * k0 * (3 - 2 * k0); const ya = Math.atan2(e1.x - e0.x, e1.z - e0.z), yb = Math.atan2(p1.x - p0.x, p1.z - p0.z);
-      out.x = lerp(e1.x, p0.x, k); out.z = lerp(e1.z, p0.z, k); out.yaw = ya + angDiff(ya, yb) * k; out.dw = s.st; out.left = s.t0 + s.d - t; out.dir = s.dir; out.next = null; out.term = !!s.term; }
-    else { const u = this.driveS(s.P.len, L.SP, t - s.t0); const p = ROUTE.pointAt(s.P, u), q = ROUTE.pointAt(s.P, Math.min(s.P.len, u + 3)); out.x = p.x; out.z = p.z; if (Math.hypot(q.x - p.x, q.z - p.z) > 0.2) out.yaw = Math.atan2(q.x - p.x, q.z - p.z); out.dw = null; out.next = s.to; out.left = s.t0 + s.d - t; out.dir = s.dir; out.term = false; }
+      // 도착한 자리에 서서 손님을 태우고 → 떠나기 직전에 다음 길 시작점까지 앞으로 곡선을 그리며 빠져나간다 (옆으로 미끄러지거나 제자리에서 돌지 않게)
+      const ya = Math.atan2(e1.x - e0.x, e1.z - e0.z), yb = Math.atan2(p1.x - p0.x, p1.z - p0.z); const gap = Math.hypot(p0.x - e1.x, p0.z - e1.z), turn = Math.abs(angDiff(ya, yb));
+      const mt = gap < 0.5 && turn < 0.3 ? 0 : Math.min(s.d * 0.6, s.term ? 9 : 3 + turn * 1.2); const el = t - s.t0;
+      if (!mt || el < s.d - mt) { out.x = e1.x; out.z = e1.z; out.yaw = ya; if (!mt && el > s.d - 1.5) { const k = (el - (s.d - 1.5)) / 1.5; out.x = lerp(e1.x, p0.x, k); out.z = lerp(e1.z, p0.z, k); out.yaw = ya + angDiff(ya, yb) * k; } }
+      else { const u0 = (el - (s.d - mt)) / mt, u = u0 * u0 * (3 - 2 * u0), c = clamp(gap * 0.7 + 3 + turn * 1.5, 3, 10); const ax = Math.sin(ya), az = Math.cos(ya), bx = Math.sin(yb), bz = Math.cos(yb);
+        const P = [e1.x, e1.z, e1.x + ax * c, e1.z + az * c, p0.x - bx * c, p0.z - bz * c, p0.x, p0.z], v = 1 - u; out.x = v * v * v * P[0] + 3 * v * v * u * P[2] + 3 * v * u * u * P[4] + u * u * u * P[6]; out.z = v * v * v * P[1] + 3 * v * v * u * P[3] + 3 * v * u * u * P[5] + u * u * u * P[7];
+        const dx = 3 * v * v * (P[2] - P[0]) + 6 * v * u * (P[4] - P[2]) + 3 * u * u * (P[6] - P[4]), dz = 3 * v * v * (P[3] - P[1]) + 6 * v * u * (P[5] - P[3]) + 3 * u * u * (P[7] - P[5]); out.yaw = Math.hypot(dx, dz) > 1e-3 ? Math.atan2(dx, dz) : ya; } out.dw = s.st; out.left = s.t0 + s.d - t; out.dir = s.dir; out.next = null; out.term = !!s.term; if (mt && el >= s.d - mt) { out.dw = null; out.next = nx.to; } }
+    else { const u = this.driveS(s.P.len, L.SP, t - s.t0); const p = ROUTE.pointAt(s.P, u), q = ROUTE.pointAt(s.P, Math.min(s.P.len, u + 5)); out.x = p.x; out.z = p.z; if (Math.hypot(q.x - p.x, q.z - p.z) > 0.2) out.yaw = Math.atan2(q.x - p.x, q.z - p.z); out.dw = null; out.next = s.to; out.left = s.t0 + s.d - t; out.dir = s.dir; out.term = false; }
     return out;
   },
   // 이 정류장에 다음 버스가 설 때까지 남은 초 (전체 · 노선별)
@@ -19460,7 +19464,7 @@ const BUS2 = {
       const sy = Math.sin(b.vy), cy = Math.cos(b.vy); ME.x = b.x + cy * 0.4 + sy * 1.5; ME.z = b.z - sy * 0.4 + cy * 1.5; ME.y = (b.y ?? groundHeight(b.x, b.z)) + 0.35; ME.vx = ME.vz = ME.vy = 0; INP.mx = INP.mz = 0;
       if (ME.char) ME.char.root.visible = false;
       if (b.dw && b.dw !== R.from && b.dw !== R.last) { R.last = b.dw; toast(`${b.dw.n} 정류장${b.term ? ' — 종점입니다' : ''} — E: 내리기`, 2600); sfx('ui'); }
-      if (b.dw && b.term && b.left < 3 && b.dw !== R.from) { this.off(b.dw, `${b.L.no}번 종점 ${b.dw.n}에서 내렸다`); return; }
+      if (b.dw && b.term && b.dw !== R.from) { R.termT = (R.termT || 0) + dt; if (R.termT > 5) { this.off(b.dw, `${b.L.no}번 종점 ${b.dw.n}에서 내렸다`); return; } } else R.termT = 0;
       if (!b.dw) R.from = null;
     }
     if ((this._bT -= dt) <= 0) { this._bT = 0.3; this.hud(); }
@@ -20973,7 +20977,8 @@ const METRO = {
   },
   findO(s) {
     const st = s.st; const plots = typeof PLOTS !== 'undefined' ? PLOTS : [];
-    const okPt = (x, z) => { if (roadDistAt(x, z) < 5.5) return false; const h = terrainH(x, z); if (Math.abs(h - LAND) > 0.6 || landF(x, z) < 0.995) return false; if (resolveCircle(x, z, 0.6, LAND + 0.4, 1.5).hit) return false; return true; };
+    const STAT = { bld: 1, roof: 1, prop: 1, rail: 1, plain: 1, glass: 1 }; const hitStatic = (x, z) => { for (const c of collidersNear(x, z, 1)) { if (c.circle || c.metro || !STAT[c.type]) continue; if (x > c.x0 - 0.6 && x < c.x1 + 0.6 && z > c.z0 - 0.6 && z < c.z1 + 0.6 && c.y1 > LAND + 0.3 && c.y0 < LAND + 1.8) return true; } return false; };
+    const okPt = (x, z) => { if (roadDistAt(x, z) < 5.5) return false; const h = terrainH(x, z); if (Math.abs(h - LAND) > 0.6 || landF(x, z) < 0.995) return false; if (hitStatic(x, z)) return false; return true; }; // 나무·실내처럼 사람마다 다를 수 있는 충돌은 안 본다 (역 위치가 모두 같게)
     const exitOk = (ox, oz, e) => {
       const c = this.EX(e, 11, 0); for (const p of plots) if (Math.hypot(p.x - (ox + c.x), p.z - (oz + c.z)) < 24) return false;
       for (const o of this.S) if (o !== s && o.O && Math.hypot(o.O.x - ox, o.O.z - oz) < 160) return false;
@@ -21134,7 +21139,7 @@ const METRO = {
     for (const p of b.plats) { if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue; let h; if (p.ramp) { const t = p.ax === 'x' ? (x - p.x0) / (p.x1 - p.x0) : (z - p.z0) / (p.z1 - p.z0); h = lerp(p.y0, p.y1, clamp(t, 0, 1)); } else h = p.y; if (h <= y + 0.7 && h > best) best = h; }
     const lx = x - s.O.x, lz = z - s.O.z;
     for (const lv of s.lv) for (const sd of ['N', 'S']) { const V = lv.T[sd]; if (V && V.ph === 'dwell' && Math.abs(lz - this.laneZ(sd)) < 2.35 && Math.abs(lx) < 45) { const h = s.O.y + lv.PY; if (h <= y + 0.7 && h > best) best = h; } }
-    return best > -1e9 ? best : s.O.y + Math.min(...s.lv.map(q => q.PY)) - 1.3;
+    if (best > -1e9) return best; if (y > s.O.y - 1.5) return s.O.y; return s.O.y + Math.min(...s.lv.map(q => q.PY)) - 1.3;
   },
   under() { if (this.ride) return true; const s = this.stAt(ME.x, ME.z, ME.y); return !!s && (ME.y < LAND - 1.2 || this.inHole(s, ME.x, ME.z)); },
   lvAt(s, y) { let best = null, bd = 1e9; for (const lv of s.lv) { const d = Math.abs(y - (s.O.y + lv.PY)); if (d < bd) { bd = d; best = lv; } } return bd < 2.5 ? best : null; },
@@ -21485,10 +21490,11 @@ const METRO = {
         else if ((v.wait += dt) > 150) { this.rmNpc(v); continue; } }
       else {
         if (v.boarding != null && v.lv.T[v.boarding].ph !== 'dwell') { this.rmNpc(v); continue; }
+        if (v.pause > 0) { v.pause -= dt; v.y = this.floor(s, v.x, v.z, v.y + 0.3); } else {
         const w = v.path[0];
         if (!w) { if (v.then === 'wait') v.wait = 0; else { this.rmNpc(v); continue; } }
         else { const dx = w.x - v.x, dz = w.z - v.z, d = Math.hypot(dx, dz); if (d < 0.3) v.path.shift(); else { v.yaw = dampAng(v.yaw, Math.atan2(dx, dz), 8, dt); const st = Math.min(v.spd * dt, d); v.x += dx / d * st; v.z += dz / d * st; v.moving = true; } }
-        v.y = this.floor(s, v.x, v.z, v.y + 0.3);
+        v.y = this.floor(s, v.x, v.z, v.y + 0.3); }
       }
       const d = Math.hypot(ME.x - v.x, ME.z - v.z); if (d < 0.6 && d > 0.01 && Math.abs(ME.y - v.y) < 1.2 && !this.ride) { ME.x += (ME.x - v.x) / d * (0.6 - d) * 0.6; ME.z += (ME.z - v.z) / d * (0.6 - d) * 0.6; }
       v.ch.root.position.set(v.x, v.y, v.z); v.ch.root.rotation.y = v.yaw; v.ch.setDetail && v.ch.setDetail(d < 20); v.ch.root.visible = Math.abs(v.y - ME.y) < 12;
@@ -21501,7 +21507,7 @@ const METRO = {
   const _gh = groundHeight; groundHeight = function (x, z, y) {
     if (y !== undefined && METRO.ready) {
       const R = METRO.ride; if (R && Math.abs(x - ME.x) < 4 && Math.abs(z - ME.z) < 4) return R.y;
-      const s = METRO.stAt(x, z, y); if (s) return METRO.floor(s, x, z, y);
+      const s = METRO.stAt(x, z, y); if (s && (y < LAND - 1 || (Math.abs(x - ME.x) < 2.5 && Math.abs(z - ME.z) < 2.5 && !ME.vehicle))) return METRO.floor(s, x, z, y);
     }
     return _gh(x, z, y);
   };
@@ -21537,6 +21543,59 @@ const METRO = {
   };
   // 큰 지도: 지하철 노선 (노선 색 선)
   try { const _db3 = JOBS.drawBig; JOBS.drawBig = function (x, P) { try { if (METRO.ready) for (const L of METRO.LINES) { x.save(); x.strokeStyle = L.css; x.globalAlpha = 0.75; x.lineWidth = 4; x.setLineDash([10, 6]); x.beginPath(); for (const K of L.links) K.center.pts.forEach((p, i) => { const q = P(p.x, p.z); if (i === 0) x.moveTo(q[0], q[1]); else x.lineTo(q[0], q[1]); }); x.stroke(); x.restore(); } } catch (e) { } return _db3.apply(this, arguments); }; } catch (e) { }
+}
+// ---------- 지하철 손보기: 의자에 앉기 · 사람들과 말하기 · 땅 위와 땅 밑 구분 ----------
+{
+  // 역 의자 (대합실 · 승강장) 자리 목록
+  const b0 = METRO.build; METRO.build = function (s) {
+    const r = b0.apply(this, arguments); const b = s.b; if (!b) return r; const O = s.O; b.seats = [];
+    for (const [x, z] of [[-16, 3], [16, 3], [-12, -15.5], [12, -15.5]]) for (const dx of [-0.6, 0.6]) b.seats.push({ x: O.x + x + dx, z: O.z + z, yaw: z > 0 ? Math.PI : 0, y: O.y + this.B1 });
+    for (const lv of s.lv) { const inBand = (x) => [lv, ...s.lv.filter(c => c.from === lv)].some(q => Math.abs(x) > q.xt - 1.2 && Math.abs(x) < q.xb + 1.2); for (const x of [-32, 32, -12, 12]) if (!inBand(x)) for (const dx of [-0.6, 0.6]) for (const sd of [-1, 1]) b.seats.push({ x: O.x + x + dx, z: O.z + this.ZC + sd * 0.12, yaw: sd < 0 ? Math.PI : 0, y: O.y + lv.PY }); }
+    return r;
+  };
+  const SEATX = [-7.9, -5.4, -3.3, -1.0, 1.0, 3.3, 5.4, 7.9];
+  const LINES = { wait: ['열차 기다리는 중이에요', '오늘따라 사람이 많네요', '조금만 더 기다리면 와요'], walk: ['바빠서요, 죄송해요!', '출구 찾으세요? 초록 표지 따라가면 돼요', '안녕하세요', '지각할 것 같아요…'], pax: ['다음 역이 어디였죠?', '(이어폰을 끼고 있다)', '오늘 피곤하네요', '안녕하세요', '자리 있어요, 앉으세요'] };
+  const i0 = METRO.interacts; METRO.interacts = function (cand) {
+    const R = this.ride;
+    if (R) { // 객차 안: 자리에 앉기 · 옆 사람에게 말 걸기 (+ 내리기)
+      i0.call(this, cand);
+      if (!R.seat) cand(0.6, { label: '자리에 앉기', key: 'E', fn: () => { const lx = SEATX.reduce((a, x) => Math.abs(x - R.lx) < Math.abs(a - R.lx) ? x : a, SEATX[0]); R.seat = { lx, lz: R.lz >= 0 ? 0.95 : -0.95, x: ME.x, z: ME.z, yaw: 0, y: R.y }; ME.sitBench = R.seat; ME.dance = -1; toast('자리에 앉았다 — 움직이면 일어난다', 1600); } });
+      let bp = null, bd = 2.2; for (const p of R.pax) { const w = new THREE.Vector3(); p.ch.root.getWorldPosition(w); const d = Math.hypot(w.x - ME.x, w.z - ME.z); if (d < bd) { bd = d; bp = p; } }
+      if (bp) cand(bd + 0.4, { label: '옆 사람에게 말 걸기', key: 'E', fn: () => { bp.ch.say(pick(LINES.pax), 3); sfx('ui'); } });
+      return;
+    }
+    i0.call(this, cand); const s = this.cur; if (!s || !s.b) return;
+    for (const st of s.b.seats || []) { const d = Math.hypot(st.x - ME.x, st.z - ME.z); if (d < 1.3 && Math.abs(ME.y - st.y) < 1.2) cand(d + 0.4, { label: '의자에 앉기', key: 'E', fn: () => { ME.sitBench = st; ME.dance = -1; } }); }
+    for (const v of this.crowd) { if (v.delay > 0) continue; const d = Math.hypot(v.x - ME.x, v.z - ME.z); if (d < 2.2 && Math.abs(v.y - ME.y) < 1.5) cand(d + 0.3, { label: '시민에게 말 걸기', key: 'E', fn: () => {
+      let t; if (v.wait != null && v.lv) { const V = v.lv.T[v.side]; t = V.to ? `${V.to.n}행 기다려요 · ${V.ph === 'dwell' ? '지금 와 있네요!' : V.ph === 'in' ? '곧 들어와요' : Math.max(1, Math.ceil(V.t + 9)) + '초 남았대요'}` : pick(LINES.wait); } else t = pick(LINES.walk);
+      v.ch.say(t, 3.5); v.yaw = Math.atan2(ME.x - v.x, ME.z - v.z); if (v.wait == null) v.pause = 2; sfx('ui'); } }); }
+    if (s.b.staff) { const st = s.b.staff.root.position; const d = Math.hypot(st.x - ME.x, st.z - ME.z); if (d < 2.6) cand(d, { label: '역무원에게 묻기', key: 'E', fn: () => this.infoMenu(s) }); }
+  };
+  // 객차 안에서 앉아 있으면 의자 자리에 고정 (열차와 같이 움직인다)
+  const rt0 = METRO.rideTick; METRO.rideTick = function (dt) {
+    const R = this.ride; if (R && R.seat) { if (ME.sitBench !== R.seat) R.seat = null; else { R.lx = R.seat.lx; R.lz = R.seat.lz; } }
+    const r = rt0.apply(this, arguments);
+    const R2 = this.ride; if (R2 && R2.seat) { const o = this.carT(R2.L, R2.k, R2.c, 0, {}); if (o) { R2.seat.x = o.x + R2.lx * o.tx - R2.lz * o.tz + Math.sin(0) * 0; R2.seat.z = o.z + R2.lx * o.tz + R2.lz * o.tx; const fx = R2.lz > 0 ? o.tz : -o.tz, fz = R2.lz > 0 ? -o.tx : o.tx; R2.seat.yaw = Math.atan2(fx, fz); R2.seat.x += Math.sin(R2.seat.yaw) * 0.05; R2.seat.z += Math.cos(R2.seat.yaw) * 0.05; R2.seat.y = R2.y; } }
+    if (!this.ride && ME.sitBench && R && ME.sitBench === R.seat) ME.sitBench = null;
+    return r;
+  };
+  const off0 = METRO.offAt; METRO.offAt = function () { if (ME.sitBench && this.ride && ME.sitBench === this.ride.seat) ME.sitBench = null; return off0.apply(this, arguments); };
+  // 땅 밑에서는 땅 위 것(나무 · 차 · 건물 문 · 길 사람 · 동물)과 상호작용 · 공격이 안 된다
+  const fi0 = findInteract; findInteract = function () {
+    if (METRO.ready && METRO.isUnder && !ME.jail && !ME.dead && !PHOTO.on && !ME.vehicle) { let best = null, bd = 99; const cand = (d, o) => { if (d < bd) { bd = d; best = o; } }; METRO.interacts(cand);
+      for (const [id, rp] of G.players) { const d = Math.hypot(rp.x - ME.x, rp.z - ME.z); if (d < 2.2 && Math.abs((rp.y || 0) - ME.y) < 2 && !rp.veh) cand(d + 0.2, { label: `${rp.name}`, key: 'E', fn: () => UI.openPlayer(rp) }); } return best; }
+    return fi0.apply(this, arguments);
+  };
+  const tv0 = toggleVehicle; toggleVehicle = function () { if (METRO.ready && METRO.isUnder && !ME.vehicle) return; return tv0.apply(this, arguments); };
+  const ct = chopTree; chopTree = function (t) { if (METRO.ready && (METRO.isUnder || ME.y < LAND - 1.5)) return; return ct.apply(this, arguments); };
+  const mr0 = meleeResolve; meleeResolve = function () {
+    if (!(METRO.ready && METRO.isUnder)) return mr0.apply(this, arguments);
+    // 땅 밑: 다른 플레이어(같은 높이)만 · 역 안 사람은 놀라서 비킨다
+    if (ME.dead) return; const W = WEAPONS[ME.weapon]; const fx = Math.sin(ME.yaw), fz = Math.cos(ME.yaw), R = W.range;
+    for (const [id, rp] of G.players) { if (id === ME.id || rp.dead || rp.veh || Math.abs(rp.y - ME.y) > 2) continue; const dx = rp.x - ME.x, dz = rp.z - ME.z, d = Math.hypot(dx, dz); if (d < R + 0.4 && (dx * fx + dz * fz) / (d || 1) > 0.45) { dealDamage({ kind: 'player', id }, (ME.weapon === 'fist' ? 3 : W.dmg), ME.id, { kind: 'melee', w: ME.weapon }); sfx('punch', rp.x, rp.z); UI.hitMarker && UI.hitMarker(); return; } }
+    for (const v of METRO.crowd) { const dx = v.x - ME.x, dz = v.z - ME.z, d = Math.hypot(dx, dz); if (d < R + 0.5 && Math.abs(v.y - ME.y) < 1.5 && (dx * fx + dz * fz) / (d || 1) > 0.4) { v.ch.say(pick(['아야! 왜 때려요!', '뭐하는 거예요!', '경찰 부를 거예요!']), 3); v.ch.flash = 0.2; sfx('punch', v.x, v.z); v.x += dx / (d || 1) * 0.6; v.z += dz / (d || 1) * 0.6; return; } }
+  };
+  const dd0 = dealDamage; dealDamage = function (tg, amt, from) { if (METRO.ready && METRO.isUnder && from === ME.id && tg && (tg.kind === 'ped' || tg.kind === 'animal')) { const L = tg.kind === 'ped' ? PEDS : ANIMALS; const q = L.find(o => o.id === tg.id); if (q && Math.abs((q.y ?? LAND) - ME.y) > 3) return; } return dd0.apply(this, arguments); };
 }
 if (window.__SBC) Object.assign(window.__SBC, { METRO, MOVE, SUB2 });
 // ================= NPC 하루 일과 2차: 생각하고 움직인다 (버스 타기 · 택시 잡기 · 일하기 · 점심 · 퇴근) =================
@@ -21726,7 +21785,7 @@ hostUpdatePeds = (orig => function (dt) { const r = orig.apply(this, arguments);
 }
 if (window.__SBC) Object.assign(window.__SBC, { NPCLIFE, BUS2 });
 // 배포 확인용: 로비 오른쪽 아래에 이 파일 버전을 표시한다
-try { const vb = document.createElement('div'); vb.id = 'sbcVer'; vb.textContent = 'sbcy.1.0.0'; vb.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;font:700 11px "Noto Sans KR",sans-serif;color:#9fe0ff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(vb); setInterval(() => { vb.style.display = G.started ? 'none' : 'block'; }, 1000); } catch (e) { }
+try { const vb = document.createElement('div'); vb.id = 'sbcVer'; vb.textContent = 'sbcy.1.0.1'; vb.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;font:700 11px "Noto Sans KR",sans-serif;color:#9fe0ff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(vb); setInterval(() => { vb.style.display = G.started ? 'none' : 'block'; }, 1000); } catch (e) { }
 
 // ================= 조작 버튼 새 디자인: 선 아이콘 + 버튼 안 글씨 · 반투명 유리 =================
 // 위치(배치)는 그대로 두고 모양만 바꾼다. 공격 버튼은 지금 손에 든 것(주먹·무기·폭탄·먹을거리) 아이콘이 뜬다.
