@@ -1,4 +1,4 @@
-// @v 2026102515
+// @v 2026102516
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -20329,7 +20329,7 @@ const INVM = {
     for (let i = 0; i < this.N; i++) if (this.slots[i] && !cur.has(this.slots[i])) { this.slots[i] = null; ch = true; }
     const over = [];
     for (const id of all) { if (this.slots.includes(id)) continue; const i = this.free(); if (i >= 0) { this.slots[i] = id; ch = true; } else over.push(id); }
-    if (over.length && G.started && !ME.dead) this.dropIds(over, true);
+    if (over.length && G.started && !ME.dead && !ADMIN.on) this.dropIds(over, true); // 관리자는 무기·폭탄이 계속 채워지므로 넘치는 건 바닥에 내려놓지 않는다 (무한 생성 방지)
     if (ch) this.save();
     if (this.held && !(ME.inv[this.held] > 0)) this.held = null;
     if (!this.held) { const s = this.slots[this.sel]; if (ME.weapon !== 'fist' && s !== 'w:' + ME.weapon) { const j = this.slots.indexOf('w:' + ME.weapon); if (j >= 0 && j < this.H) this.sel = j; else if (j >= this.H) { selectWeapon('fist'); this.sel = -1; } } }
@@ -21785,7 +21785,7 @@ hostUpdatePeds = (orig => function (dt) { const r = orig.apply(this, arguments);
 }
 if (window.__SBC) Object.assign(window.__SBC, { NPCLIFE, BUS2 });
 // 배포 확인용: 로비 오른쪽 아래에 이 파일 버전을 표시한다
-try { const vb = document.createElement('div'); vb.id = 'sbcVer'; vb.textContent = 'sbcy.1.0.1'; vb.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;font:700 11px "Noto Sans KR",sans-serif;color:#9fe0ff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(vb); setInterval(() => { vb.style.display = G.started ? 'none' : 'block'; }, 1000); } catch (e) { }
+try { const vb = document.createElement('div'); vb.id = 'sbcVer'; vb.textContent = 'sbcy.1.0.2'; vb.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;font:700 11px "Noto Sans KR",sans-serif;color:#9fe0ff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(vb); setInterval(() => { vb.style.display = G.started ? 'none' : 'block'; }, 1000); } catch (e) { }
 
 // ================= 조작 버튼 새 디자인: 선 아이콘 + 버튼 안 글씨 · 반투명 유리 =================
 // 위치(배치)는 그대로 두고 모양만 바꾼다. 공격 버튼은 지금 손에 든 것(주먹·무기·폭탄·먹을거리) 아이콘이 뜬다.
