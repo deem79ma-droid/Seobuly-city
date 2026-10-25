@@ -1,4 +1,4 @@
-// @v 2026102516
+// @v 2026102517
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -21785,7 +21785,7 @@ hostUpdatePeds = (orig => function (dt) { const r = orig.apply(this, arguments);
 }
 if (window.__SBC) Object.assign(window.__SBC, { NPCLIFE, BUS2 });
 // 배포 확인용: 로비 오른쪽 아래에 이 파일 버전을 표시한다
-try { const vb = document.createElement('div'); vb.id = 'sbcVer'; vb.textContent = 'sbcy.1.0.2'; vb.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;font:700 11px "Noto Sans KR",sans-serif;color:#9fe0ff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(vb); setInterval(() => { vb.style.display = G.started ? 'none' : 'block'; }, 1000); } catch (e) { }
+try { const vb = document.createElement('div'); vb.id = 'sbcVer'; vb.textContent = 'sbcy.1.0.3'; vb.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;font:700 11px "Noto Sans KR",sans-serif;color:#9fe0ff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(vb); setInterval(() => { vb.style.display = G.started ? 'none' : 'block'; }, 1000); } catch (e) { }
 
 // ================= 조작 버튼 새 디자인: 선 아이콘 + 버튼 안 글씨 · 반투명 유리 =================
 // 위치(배치)는 그대로 두고 모양만 바꾼다. 공격 버튼은 지금 손에 든 것(주먹·무기·폭탄·먹을거리) 아이콘이 뜬다.
@@ -22050,6 +22050,20 @@ GRENADE.minePressed = function (g) {
 // 체포되면 화염병도 압수
 { const p = LAW.penalize; LAW.penalize = function (s) { const r = p.apply(this, arguments); if ((ME.inv.molotov | 0) > 0) { toast(`화염병 ${ME.inv.molotov | 0}개 압수`, 3000); ME.inv.molotov = 0; } return r; }; }
 if (window.__SBC) Object.assign(window.__SBC, { BOMB2 });
+
+// 관리자: 소지품 20칸 (손 4 + 가방 16) · 관리자 모드를 끄면 다시 8칸
+{
+  INVM.resize = function (n) {
+    if (this.N === n) return; const H = this.H; const keep = this.slots.slice(0, Math.max(this.N, this.slots.length)).filter((id, i) => id && i >= H);
+    const hand = this.slots.slice(0, H); while (hand.length < H) hand.push(null); const bag = keep.slice(0, n - H); while (bag.length < n - H) bag.push(null);
+    this.N = n; this.B = n - H; this.slots = hand.concat(bag); this._sig = ''; this.save(); if (this.open) this.renderWin();
+  };
+  const t0 = INVM.tick; INVM.tick = function () { try { this.resize(ADMIN.on ? 20 : 8); } catch (e) { } return t0.apply(this, arguments); };
+  // 관리자는 무게로 느려지지 않는다
+  const m0 = INVM.mul; INVM.mul = function () { return ADMIN.on ? 1 : m0.apply(this, arguments); };
+  // 가방 16칸: 한 줄 8칸 × 2줄로 (가로 화면에서도 설명 칸이 찌그러지지 않게)
+  const rw0 = INVM.renderWin; INVM.renderWin = function () { const r = rw0.apply(this, arguments); try { if (this.N > 8 && this.win) { const rows = this.win.querySelectorAll('.row'); const s = innerHeight < 520 ? 40 : Math.floor(Math.max(36, Math.min(54, (Math.min(640, innerWidth * 0.96) - 90) / 8))); if (rows[1]) { rows[1].style.gridTemplateColumns = 'repeat(8,var(--s))'; rows[1].style.setProperty('--s', s + 'px'); rows[1].style.gap = '6px'; } if (rows[0]) { rows[0].style.setProperty('--s', s + 'px'); rows[0].style.gap = '6px'; } const bx = this.win.querySelector('.box'); if (bx) { bx.style.width = 'min(680px,96vw)'; if (innerHeight < 520) { bx.style.display = 'block'; bx.style.maxHeight = '94vh'; } } } } catch (e) { } return r; };
+}
 
 // ================= 폰 버튼 배치 v3: 작게, 오른쪽 아래 한 덩어리 · 소지품 칸은 맨 아래 가운데 =================
 const LAYOUT3 = {
