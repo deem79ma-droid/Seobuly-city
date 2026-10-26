@@ -1,4 +1,4 @@
-// @v 2026102517
+// @v 2026102519
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -7816,7 +7816,7 @@ const INTERIOR = {
     const staffItem = (lx, lz, label, role, fn, r = 2.4, sz, ly = 0) => { staffAt(lx, lz, role, sz, ly); item(lx, lz, `${role} · ${label}`, () => STAFF.talk(role, fn), r, ly); };
     const facItem = (lx, lz, label, sz) => { if (fac) staffItem(lx, lz, label || `${fac.icon} ${fac.name} 이용하기`, STAFF_ROLE[fac.type] || '직원', () => UI.openFacility(fac), 2.4, sz); };
     const desk = (lx, lz, col = 0x8a6a4a, mon = true) => { box(lx, 0, lz, 1.6, 0.76, 0.8, col, true); if (mon) { box(lx, 0.76, lz - 0.2, 0.6, 0.42, 0.06, 0x111418); box(lx, 0.8, lz - 0.18, 0.54, 0.34, 0.02, 0x3a7ad8); } box(lx, 0, lz + 0.75, 0.5, 0.45, 0.5, 0x2a2a30); box(lx, 0.45, lz + 0.98, 0.5, 0.55, 0.06, 0x2a2a30); };
-    const chair = (lx, lz, col = 0x6a4a2a, face = 1) => { box(lx, 0, lz, 0.45, 0.45, 0.45, col); box(lx, 0.45, lz + face * 0.2, 0.45, 0.5, 0.06, col); };
+    const chair = (lx, lz, col = 0x6a4a2a, face = 1) => { if (furn && inRes(lx, lz, 0.45, 0.45)) return; box(lx, 0, lz, 0.45, 0.45, 0.45, col); box(lx, 0.45, lz + face * 0.2, 0.45, 0.5, 0.06, col); const seat = { x: X(lx), z: Z(lz), yaw: face > 0 ? Math.PI : 0, y: O.y }; items.push({ x: seat.x, z: seat.z, y: O.y, label: '의자에 앉기', r: 0.85, fn: () => { ME.sitBench = seat; ME.dance = -1; } }); };
     const table4 = (lx, lz, col = 0xa07850, round = false) => { if (round) { cyl(lx, 0, lz, 0.08, 0.72, 0x444444, 6); cyl(lx, 0.72, lz, 0.55, 0.05, col, 14); cols.push(addCollider(X(lx) - 0.5, Z(lz) - 0.5, X(lx) + 0.5, Z(lz) + 0.5, O.y + 0.77, 'int', null, O.y - 0.3)); } else box(lx, 0, lz, 1.2, 0.75, 1.2, col, true); chair(lx - 0.95, lz, 0x5a3a22, 0); chair(lx + 0.95, lz, 0x5a3a22, 0); chair(lx, lz - 0.95, 0x5a3a22, -1); chair(lx, lz + 0.95, 0x5a3a22, 1); };
     const shelf = (lx, lz, len, ax = 'x', h = 1.9) => { const w = ax === 'x' ? len : 0.6, d = ax === 'x' ? 0.6 : len; box(lx, 0, lz, w, h, d, 0xd8d8d8, true); for (let k = 0.35; k < h; k += 0.45) { const n = Math.floor(len / 0.4); for (let i = 0; i < n; i++) { const o = -len / 2 + 0.2 + i * 0.4; box(lx + (ax === 'x' ? o : 0), k, lz + (ax === 'x' ? 0 : o), ax === 'x' ? 0.3 : 0.62, 0.32, ax === 'x' ? 0.62 : 0.3, C(RP([0xe84a3a, 0x3a8ae8, 0xf2c23a, 0x4ac86a, 0xf08a2a, 0xffffff, 0x9a5ae8]))); } } };
     const counter = (lx, lz, len, col = 0xb89a7a) => { box(lx, 0, lz, len, 1.05, 0.8, col, true); box(lx, 1.05, lz, len + 0.1, 0.06, 0.9, 0xe8e4dc); };
@@ -21172,7 +21172,7 @@ const METRO = {
       // 아래층: 계단 옆벽 · 머리 위 벽
       for (const z of [z0 - 0.12, z1 + 0.12]) { B((x0 + x1) / 2, yl, z, x1 - x0, yu - yl, 0.12, 0xdcd8d0); col(x0, z - 0.08, x1, z + 0.08, yl - 0.3, yu); }
       B(xt + sd * 0.06, yl, ZC, 0.12, yu - yl, 4.6, 0xdcd8d0); col(xt, z0 - 0.2, xt + sd * 0.2, z1 + 0.2, yl - 0.3, yu);
-      escs.push({ x0, x1, z0: ZC + 0.05, z1: z1 - 0.15, dx: -sd, dz: 0, ax: 'x' });
+      escs.push({ x0, x1, z0: ZC + 0.05, z1: z1 - 0.15, dx: -sd, dz: 0, ax: 'x', y0: yl, y1: yu });
       stairs.push({ lv, sd, x0, x1, yu, yl });
       return { x0, x1, z0: z0 - 0.15, z1: z1 + 0.15 }; // 위쪽 끝은 바닥과 딱 붙게 (틈으로 떨어지지 않게)
     };
@@ -21249,7 +21249,7 @@ const METRO = {
       for (let a = -0.5; a < 6.5; a += 1) { const fy = a < 2 ? B1 : B1 + (a - 2) * 0.5; const top = Math.min(fy + 3.3, -1.0); EB(a + 0.5, 0, top, 1.02, 7.3, 0.25, CEIL, false, true); EL(a + 0.5, 0, top - 0.03, 0.8, 0.25, 0.03, 0xfff6e0); }
       for (let i = 0; i < 13; i++) { const a0 = 2 + i, yl = B1 + i * 0.5; const r = R(a0, a0 + 1, -0.08, 0.08); col(r.x0, r.z0, r.x1, r.z1, yl - 0.3, yl + 1.2); EB(a0 + 0.5, 0, yl, 1.0, 0.12, 1.0, STEEL); }
       for (const b of [-3.3, 0, 3.3]) for (let i = 0; i < 13; i++) EB(2.5 + i, b, B1 + i * 0.5 + 0.95, 1.02, 0.07, 0.07, b === 0 ? 0x1a1a1a : 0x9aa0a8);
-      { const r = R(2, 15, 0.15, 3.5); escs.push({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1, dx: -e.ux, dz: -e.uz, ax: e.ux ? 'x' : 'z' }); }
+      { const r = R(2, 15, 0.15, 3.5); escs.push({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1, dx: -e.ux, dz: -e.uz, ax: e.ux ? 'x' : 'z', y0: B1, y1: 0.2 }); }
       const p = this.EX(e, -0.08, 0), ry = Math.atan2(-e.ux, -e.uz); sign([`${e.no}번 출구 ↑`, '지상 · 버스 정류장'], 3.0, 0.7, p.x, B1 + 4.1, p.z, ry, '#18884a', '#ffffff');
       const q = this.EX(e, 6.38, 0); sign([`${s.n} ${e.no}번 출입구`, '대합실 · 타는 곳 ↓'], 3.2, 0.8, q.x, -1.6, q.z, Math.atan2(e.ux, e.uz), '#18884a', '#ffffff');
           }
@@ -21367,7 +21367,7 @@ const METRO = {
     if (!isCur) return; const und = this.isUnder;
     const lz = ME.z - O.z, lx = ME.x - O.x;
     // 에스컬레이터
-    if (und && !this.ride) for (const e of b.escs) { if (ME.x > O.x + e.x0 - (e.ax === 'z' ? 0 : 0) && lx > e.x0 && lx < e.x1 && lz > e.z0 && lz < e.z1 && ME.grounded !== false) { const fy = this.floor(s, ME.x, ME.z, ME.y + 0.3); if (Math.abs(fy - ME.y) > 0.8) continue; const sp = 0.75 * dt; ME.x += e.dx * sp; ME.z += e.dz * sp; ME.y = this.floor(s, ME.x, ME.z, ME.y + 0.3); } }
+    if (und && !this.ride) for (const e of b.escs) { const ly = ME.y - O.y; if (e.y0 !== undefined && (ly < e.y0 - 0.6 || ly > e.y1 + 0.6)) continue; if (lx > e.x0 && lx < e.x1 && lz > e.z0 && lz < e.z1 && ME.grounded !== false) { const fy = this.floor(s, ME.x, ME.z, ME.y + 0.3); if (Math.abs(fy - ME.y) > 0.8) continue; const sp = 0.75 * dt; ME.x += e.dx * sp; ME.z += e.dz * sp; ME.y = this.floor(s, ME.x, ME.z, ME.y + 0.3); } }
     { const m4 = new THREE.Matrix4(); let k = 0; const off = (G.t * 0.75) % 1; const cy = ME.y; for (const e of b.escs) { const len = e.ax === 'x' ? e.x1 - e.x0 : e.z1 - e.z0, w = e.ax === 'x' ? e.z1 - e.z0 : e.x1 - e.x0; for (let i = 0; i < Math.floor(len) && k < 220; i++) { const u = (i + off) / len; const pos = e.ax === 'x' ? e.dx > 0 : e.dz > 0; const along = e.ax === 'x' ? (pos ? e.x0 + u * len : e.x1 - u * len) : (pos ? e.z0 + u * len : e.z1 - u * len); const x = e.ax === 'x' ? along : (e.x0 + e.x1) / 2, z = e.ax === 'x' ? (e.z0 + e.z1) / 2 : along; const y = this.floor(s, O.x + x, O.z + z, O.y + 5) + 0.02; if (Math.abs(y - cy) > 16) continue; m4.makeScale(e.ax === 'x' ? 0.05 : w - 0.2, 1, e.ax === 'x' ? w - 0.2 : 0.05); m4.setPosition(O.x + x, y, O.z + z); b.slat.setMatrixAt(k++, m4); } } b.slat.count = k; b.slat.instanceMatrix.needsUpdate = true; }
     // 개찰구
     for (const g of b.gates) {
@@ -21597,7 +21597,162 @@ const METRO = {
   };
   const dd0 = dealDamage; dealDamage = function (tg, amt, from) { if (METRO.ready && METRO.isUnder && from === ME.id && tg && (tg.kind === 'ped' || tg.kind === 'animal')) { const L = tg.kind === 'ped' ? PEDS : ANIMALS; const q = L.find(o => o.id === tg.id); if (q && Math.abs((q.y ?? LAND) - ME.y) > 3) return; } return dd0.apply(this, arguments); };
 }
-if (window.__SBC) Object.assign(window.__SBC, { METRO, MOVE, SUB2 });
+// ================= 지하 · 지상 구분 손보기 · 지하 미니맵 =================
+// · 땅 밑에 있으면 미니맵이 지하 지도(터널 · 역 · 승강장 · 출구 · 열차)로 바뀐다
+// · 땅 위 사람과 땅 밑 사람은 서로 안 보이고(같은 층끼리만) · 폭발도 땅을 뚫지 않는다
+// · 땅 밑에서 던진 폭발물 · 총알 · 카메라는 천장을 뚫고 지상으로 나가지 않는다
+// · 에스컬레이터는 그 층에 있을 때만 움직인다 · 출구 옆 난간은 막혀 있다 · 멀리 있는 출구도 계단 구멍이 보인다
+{
+  const UG = (y) => y < LAND - 2.5;
+  // 1) 같은 층끼리만 (보이기 · 맞기 · 상호작용)
+  const ss0 = sameSpace; sameSpace = function (rp) { if (!ss0(rp)) return false; if ((rp.bi ?? -1) >= 0) return true; const ry = rp.y ?? ME.y; const a = UG(ry), b = UG(ME.y); if (a !== b) return false; if (a && Math.abs(ry - ME.y) > 4) return false; return true; };
+  // 2) 폭발: 한쪽만 땅 밑이면 피해 없음
+  const k0 = BLAST.k; BLAST.k = function (x, y, z, tx, ty, tz, R) { if (UG(y) !== UG(ty) || (UG(y) && Math.abs(ty - y) > 5)) return 0; return k0.apply(this, arguments); };
+  // 3) 지형 · 잔디: 승강장(지하 2층 아래)에서만 안 그린다 → 출구 계단에서 올려다봐도 땅이 보인다
+  const tk0 = METRO.tick; METRO.tick = function (dt) {
+    const r = tk0.apply(this, arguments);
+    if (this.ready && this.S.length) { const und = this.isUnder, deep = und && (this.ride || ME.y < LAND + this.B1 - 1.5); try { if (grassMesh) grassMesh.visible = !deep; if (terrainMesh) terrainMesh.visible = !deep; } catch (e) { } }
+    return r;
+  };
+  // 5) 폭발물: 땅 밑에서 던지면 천장에 맞고 튕긴다
+  const gu0 = GRENADE.update; GRENADE.update = function (dt) {
+    for (const g of this.list) { if (g.ug === undefined) g.ug = UG(g.y); if (!g.ug || g.stick) continue; const f = floorAt(g.x, g.z, g.y + 0.3); const ceil = f + (f > LAND + METRO.B1 - 1 ? 4.6 : 3.8); if (g.y > ceil) { g.y = ceil; g.vy = -Math.abs(g.vy || 0) * 0.3; } }
+    return gu0.apply(this, arguments);
+  };
+  // 6) 총알 · 시선: 땅 밑에서 위로 쏘면 천장에서 멈춘다
+  const rc0 = rayColliders; rayColliders = function (ox, oy, oz, dx, dy, dz, maxD) {
+    const r = rc0.apply(this, arguments);
+    try { if (METRO.ready && METRO.isUnder && UG(oy) && dy > 0.02) { const f = floorAt(ox, oz, oy + 0.3); const ceil = f + (f > LAND + METRO.B1 - 1 ? 4.9 : 4.0); const t = (ceil - oy) / dy; if (t >= 0 && t < r.t) return { t, c: { ceiling: true, x0: ox, x1: ox, y0: ceil, y1: ceil, z0: oz, z1: oz } }; } } catch (e) { }
+    return r;
+  };
+  // 7) 카메라: 땅 밑에서는 천장 위로 올라가지 않는다
+  const uc0 = updateCamera; updateCamera = function (dt) {
+    const r = uc0.apply(this, arguments);
+    try { if (METRO.ready && METRO.isUnder && !METRO.ride && UG(ME.y)) { const p = camera.position; const f = floorAt(ME.x, ME.z, ME.y + 0.3); const top = Math.min(ME.y + 2.9, f + (f > LAND + METRO.B1 - 1 ? 4.6 : 3.8)); if (p.y > top) { p.y = top; camera.lookAt(ME.x + Math.sin(CAM.yaw) * 3, ME.y + 1.4, ME.z + Math.cos(CAM.yaw) * 3); } } } catch (e) { }
+    return r;
+  };
+  // 8) 출구: 옆 · 뒤 난간에 부딪힌다 (앞쪽으로만 내려간다) · 땅을 못 뚫은 출구도 계단 구멍이 보이게
+  const be0 = METRO.buildEntrances; METRO.buildEntrances = function () {
+    const r = be0.apply(this, arguments);
+    const tex = canvasTex(64, 256, (c) => { const g = c.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#9a958c'); g.addColorStop(1, '#14161a'); c.fillStyle = g; c.fillRect(0, 0, 64, 256); for (let i = 0; i < 256; i += 14) { c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, i, 64, 3); c.fillStyle = 'rgba(242,194,58,.5)'; c.fillRect(0, i + 3, 30, 1.5); } c.fillStyle = '#2a2e36'; c.fillRect(30, 0, 4, 256); }, { repeat: false });
+    for (const s of this.S) for (const e of s.exits) {
+      const O = s.O; const R = (a0, a1, b0, b1, h) => { const q = this.ERect(e, a0, a1, b0, b1); s._cols.push(addCollider(O.x + q.x0, O.z + q.z0, O.x + q.x1, O.z + q.z1, LAND + h, 'bld', null, LAND - 0.3)); };
+      R(6.3, 15.4, -4.0, -3.7, 1.15); R(6.3, 15.4, 3.7, 4.0, 1.15); R(6.25, 6.55, -3.8, 3.8, 1.15);
+      const c = this.EX(e, 10.9, 0), m = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 8.8), new THREE.MeshBasicMaterial({ map: tex, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.atan2(e.ux, e.uz) + Math.PI; m.position.set(O.x + c.x, LAND + 0.04, O.z + c.z); m.renderOrder = 1; m.userData.metro = true; scene.add(m); e.cap = m;
+    }
+    return r;
+  };
+  const cl0 = METRO.clipTo; METRO.clipTo = function (e) { const r = cl0.apply(this, arguments); for (const s of this.S) for (const x of s.exits) if (x.cap) x.cap.visible = x !== e; return r; };
+  // 9) 지하 미니맵
+  const dm0 = UI.drawMini; UI.drawMini = function () {
+    if (!(METRO.ready && METRO.isUnder)) return dm0.apply(this, arguments);
+    const M = METRO, cv = $('#mini'); const x = cv.getContext('2d'); const S = cv.width, cx = S / 2, sc = S / 150;
+    const px = ME.x, pz = ME.z, cy = Math.cos(CAM.yaw), sy = Math.sin(CAM.yaw); const a = -cy * sc, c = sy * sc, b = -sy * sc, d = -cy * sc;
+    const toS = (wx, wz) => { const dx = wx - px, dz = wz - pz; return [cx + a * dx + c * dz, cx + b * dx + d * dz]; };
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, S, S); x.save(); x.beginPath(); x.arc(cx, cx, cx, 0, TAU); x.clip(); x.fillStyle = '#0c0f16'; x.fillRect(0, 0, S, S);
+    x.setTransform(a, b, c, d, cx - (a * px + c * pz), cx - (b * px + d * pz));
+    const myY = ME.y; const lvNow = M.cur ? M.lvAt(M.cur, myY) : null;
+    // 터널 (노선 색)
+    for (const L of M.LINES) { const Y = LAND + (L.id === 1 ? M.B2 : M.B3); const on = M.ride ? M.ride.L === L : lvNow ? lvNow.L === L : false; x.globalAlpha = on ? 0.9 : 0.35; x.strokeStyle = L.css; x.lineCap = 'round'; x.lineJoin = 'round';
+      const path = (P) => { x.beginPath(); P.pts.forEach((p, i) => i ? x.lineTo(p.x, p.z) : x.moveTo(p.x, p.z)); x.stroke(); };
+      x.lineWidth = 2 * M.TO + 5; for (const K of L.links) path(K.center); for (const ti in L.tail) path(M.mkPath([{ x: L.tail[ti].cx, z: L.tail[ti].cz }, { x: L.tail[ti].cx + L.tail[ti].hT * M.TEND, z: L.tail[ti].cz }]));
+      x.globalAlpha = on ? 0.55 : 0.2; x.strokeStyle = '#0c0f16'; x.lineWidth = 2; for (const K of L.links) { path(K.fwd); path(K.bwd); } }
+    x.globalAlpha = 1;
+    // 역: 대합실 · 승강장 · 계단 · 출구
+    for (const s of M.S) { const O = s.O; const onB1 = M.cur === s && !lvNow;
+      x.fillStyle = onB1 ? '#3a4458' : '#262c3a'; x.fillRect(O.x - M.CX, O.z + M.CZ0, M.CX * 2, M.CZ1 - M.CZ0);
+      for (const lv of s.lv) { const on = lvNow === lv; x.fillStyle = on ? '#5a6478' : '#3a4050'; x.fillRect(O.x - M.PX, O.z + M.ZC - M.HW, M.PX * 2, M.HW * 2); x.fillStyle = lv.L.css; x.globalAlpha = on ? 1 : 0.5; x.fillRect(O.x - M.PX, O.z + M.ZC - 0.4, M.PX * 2, 0.8); x.globalAlpha = 1;
+        x.fillStyle = '#c8b860'; for (const sd of [-1, 1]) { const x0 = Math.min(sd * lv.xt, sd * lv.xb); x.fillRect(O.x + x0, O.z + M.ZC - 2.2, Math.abs(lv.xb - lv.xt), 4.4); } }
+      x.strokeStyle = '#8a92a6'; x.lineWidth = 0.6; x.beginPath(); x.moveTo(O.x - M.CX, O.z); x.lineTo(O.x + M.CX, O.z); x.stroke();
+      for (const e of s.exits) { const q = M.ERect(e, 0, 15.3, -3.6, 3.6); x.fillStyle = '#1f9a52'; x.fillRect(O.x + q.x0, O.z + q.z0, q.x1 - q.x0, q.z1 - q.z0); } }
+    // 열차
+    const o = {}; for (const L of M.LINES) for (let k = 0; k < L.NT; k++) { const T = L.trains[k]; if (!T.s_.path) continue; x.fillStyle = L.css; for (let cc = 0; cc < 5; cc++) { M.carT(L, k, cc, 0, o); x.save(); x.translate(o.x, o.z); x.rotate(Math.atan2(o.tz, o.tx)); x.fillRect(-8.8, -1.6, 17.6, 3.2); x.restore(); } }
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    // 글씨: 역 이름 · 출구 번호
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    for (const s of M.S) { const p = toS(s.O.x, s.O.z + M.ZC); if (Math.hypot(p[0] - cx, p[1] - cx) < cx - 8) { x.font = `900 ${Math.round(S / 13)}px "Noto Sans KR",sans-serif`; x.lineWidth = 4; x.strokeStyle = '#000'; x.strokeText(s.n, p[0], p[1]); x.fillStyle = '#fff'; x.fillText(s.n, p[0], p[1]); }
+      for (const e of s.exits) { const t = M.EX(e, 9, 0), q = toS(s.O.x + t.x, s.O.z + t.z); if (Math.hypot(q[0] - cx, q[1] - cx) > cx - 8) continue; x.font = `900 ${Math.round(S / 15)}px sans-serif`; x.fillStyle = '#fff'; x.fillText(String(e.no), q[0], q[1]); } }
+    // 나 · 방향
+    const ang = -ME.yaw + CAM.yaw; x.save(); x.translate(cx, cx); x.rotate(ang); x.fillStyle = '#ffd34a'; x.strokeStyle = '#000'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -S / 22); x.lineTo(S / 32, S / 30); x.lineTo(0, S / 60); x.lineTo(-S / 32, S / 30); x.closePath(); x.stroke(); x.fill(); x.restore();
+    const R = cx - 10, cs = (p) => { const dx = p[0] - cx, dy = p[1] - cx, l = Math.hypot(dx, dy); return l > R ? [cx + dx / l * R, cx + dy / l * R] : p; }; const n = cs(toS(px, pz - 5000)); x.fillStyle = '#fff'; x.font = `bold ${Math.round(S / 16)}px sans-serif`; x.fillText('북', n[0], n[1]);
+    const lab = M.ride ? `${M.ride.L.n} 열차` : lvNow ? `지하 ${lvNow.PY === M.B2 ? 2 : 3}층` : '지하 1층'; x.font = `900 ${Math.round(S / 14)}px "Noto Sans KR",sans-serif`; x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(cx - S * 0.2, S * 0.8, S * 0.4, S * 0.11); x.fillStyle = '#9fe0ff'; x.fillText(lab, cx, S * 0.855);
+    x.restore();
+  };
+}
+// ================= 의자에서 쉬기 (모든 의자) · 지하철역 내부 지도 =================
+// · 벤치 · 역 의자 · 열차 좌석 · 건물 안 의자에 앉아 있으면 스태미나 · 체력 · 기력(잠)이 천천히 찬다. 역 의자에서도 쪽잠 가능
+// · 땅 밑에서 지도(M · 지도 버튼)를 열면 그 역의 층별 내부 지도가 나온다 (출구 · 개찰구 · 계단 · 승강장 · 가게 · 지금 내 위치). '전체 지도'로 바꿀 수 있다
+const REST = {
+  t: 0, on: false,
+  tick(dt) {
+    const b = ME.sitBench; if (!b || ME.dead) { this.on = false; return; }
+    if (!this.on) { this.on = true; toast('앉아서 쉬는 중 — 스태미나 · 체력 · 기력이 조금씩 찬다 (움직이면 일어난다)', 2400); }
+    ME.stamina = Math.min(100, (ME.stamina || 0) + 30 * dt); if (ME.hp < 100) ME.hp = Math.min(100, ME.hp + 0.6 * dt);
+    if ((this.t += dt) > 1) { this.t = 0; try { if (NEEDS.on_()) NEEDS.add({ s: 0.35 }); } catch (e) { } }
+  },
+};
+updatePlayer = (orig => function (dt) { const r = orig.apply(this, arguments); try { REST.tick(dt); } catch (e) { } return r; })(updatePlayer);
+// 땅 밑 의자에서도 쪽잠
+{ const fi = findInteract; findInteract = function () { const r = fi.apply(this, arguments); if (METRO.ready && METRO.isUnder && ME.sitBench && !METRO.ride && !(JOBS.chan) && !ME.dead) { const nap = { label: '의자에서 쪽잠 (30초 · 기력 +20)', key: 'E', fn: () => NEEDS.nap() }; if (!r || /^의자에 앉기/.test(r.label || '')) return nap; } return r; }; }
+const STNMAP = {
+  el: null, cv: null, s: null, lv: 'B1', _t: 0,
+  build() {
+    if (this.el) return; const el = this.el = document.createElement('div'); el.id = 'stnMap'; el.className = 'hidden';
+    el.innerHTML = `<div class="bx"><div class="hd"><b class="tt"></b><div class="tabs"></div><button type="button" class="wm">전체 지도</button><button type="button" class="x">✕</button></div><canvas></canvas><div class="lg"><i style="background:#1f9a52"></i>출구 <i style="background:#c8b860"></i>계단·에스컬레이터 <i style="background:#ff8a3a"></i>개찰구 <i style="background:#3a6ad0"></i>시설 <i style="background:#ffd34a"></i>나</div></div>`;
+    document.body.appendChild(el); this.cv = el.querySelector('canvas');
+    const st = document.createElement('style'); st.textContent = `#stnMap{position:fixed;inset:0;z-index:96;display:flex;align-items:center;justify-content:center;background:rgba(4,6,12,.7);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);padding:8px;pointer-events:auto}#stnMap.hidden{display:none}
+#stnMap .bx{width:min(980px,98vw);max-height:98vh;display:flex;flex-direction:column;gap:6px;border-radius:18px;padding:10px 12px;background:linear-gradient(180deg,rgba(24,28,42,.98),rgba(12,14,22,.98));border:1px solid rgba(255,255,255,.1);color:#eef1f8;font:700 13px 'Noto Sans KR',sans-serif}
+#stnMap .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#stnMap .tt{font:900 17px 'Noto Sans KR',sans-serif;margin-right:auto}#stnMap .tabs{display:flex;gap:6px;flex-wrap:wrap}
+#stnMap button{min-height:36px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;font:800 13px 'Noto Sans KR',sans-serif}#stnMap button.on{background:#7a4ad0;border-color:#b89aff}#stnMap .x{width:38px;padding:0}
+#stnMap canvas{width:100%;flex:1 1 auto;min-height:0;border-radius:12px;background:#0c0f16;touch-action:none}#stnMap .lg{font-size:11.5px;color:#aab3c6;display:flex;gap:4px 12px;flex-wrap:wrap;align-items:center}#stnMap .lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:3px;vertical-align:-1px}`; document.head.appendChild(st);
+    el.querySelector('.x').onclick = () => UI.closeMap(); el.querySelector('.wm').onclick = () => { this.hide(); UI.mapOpen = false; STNMAP._world = true; UI.openMap(); STNMAP._world = false; };
+    el.addEventListener('click', e => { if (e.target === el) UI.closeMap(); });
+  },
+  open(s) {
+    this.build(); this.s = s; const lv = METRO.lvAt(s, ME.y); this.lv = METRO.ride ? (s.lv.find(q => q.L === METRO.ride.L) || s.lv[0]).L.id : lv ? lv.L.id : 'B1';
+    const tabs = this.el.querySelector('.tabs'); tabs.innerHTML = ''; const mk = (id, t) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.dataset.k = id; b.onclick = () => { this.lv = id; this.draw(); }; tabs.appendChild(b); };
+    mk('B1', '지하 1층 대합실'); for (const q of s.lv) mk(q.L.id, `지하 ${q.PY === METRO.B2 ? 2 : 3}층 ${q.L.n}`);
+    this.el.querySelector('.tt').textContent = `${s.n} 내부 지도`; this.el.classList.remove('hidden'); UI.mapOpen = true; if (document.pointerLockElement) document.exitPointerLock(); this.draw();
+    clearInterval(this._iv); this._iv = setInterval(() => { if (this.el.classList.contains('hidden')) { clearInterval(this._iv); return; } this.draw(); }, 400);
+  },
+  hide() { if (this.el) this.el.classList.add('hidden'); clearInterval(this._iv); },
+  draw() {
+    const s = this.s, M = METRO; if (!s) return; const cv = this.cv; const r = cv.getBoundingClientRect(); const dpr = Math.min(2, devicePixelRatio || 1); const W = Math.max(300, Math.round(r.width * dpr)), H = Math.max(200, Math.round(r.height * dpr)); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    for (const b of this.el.querySelectorAll('.tabs button')) b.classList.toggle('on', String(b.dataset.k) === String(this.lv));
+    const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#0c0f16'; x.fillRect(0, 0, W, H);
+    const B1 = this.lv === 'B1', lv = B1 ? null : s.lv.find(q => String(q.L.id) === String(this.lv)); const X0 = B1 ? -52 : -78, X1 = -X0, Z0 = B1 ? M.CZ0 - 3 : M.ZC - 18, Z1 = B1 ? M.CZ1 + 18 : M.ZC + 18;
+    const k = Math.min(W / (X1 - X0), H / (Z1 - Z0)) * 0.96, ox = (W - (X1 - X0) * k) / 2 - X0 * k, oz = (H - (Z1 - Z0) * k) / 2 - Z0 * k; const P = (lx, lz) => [ox + lx * k, oz + lz * k];
+    const rect = (x0, z0, x1, z1, fill, stroke) => { const a = P(Math.min(x0, x1), Math.min(z0, z1)); const w = Math.abs(x1 - x0) * k, h = Math.abs(z1 - z0) * k; if (fill) { x.fillStyle = fill; x.fillRect(a[0], a[1], w, h); } if (stroke) { x.strokeStyle = stroke; x.lineWidth = Math.max(1, k * 0.25); x.strokeRect(a[0], a[1], w, h); } };
+    const txt = (t, lx, lz, sz = 1.6, col = '#fff', bold = 800) => { const p = P(lx, lz); x.font = `${bold} ${Math.max(10, Math.round(sz * k))}px "Noto Sans KR",sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = Math.max(2, k * 0.35); x.strokeStyle = 'rgba(0,0,0,.75)'; x.strokeText(t, p[0], p[1]); x.fillStyle = col; x.fillText(t, p[0], p[1]); };
+    const stairs = (q, lab) => { for (const sd of [-1, 1]) { rect(sd * q.xt, M.ZC - 2.2, sd * q.xb, M.ZC + 2.2, '#c8b860', '#8a7a30'); x.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i < q.ns; i += 2) { const a = P(sd * (q.xt + i * 0.5), M.ZC - 2.2); x.fillRect(a[0], a[1], Math.max(1, k * 0.12), 4.4 * k); } txt(lab, sd * (q.xt + q.xb) / 2, M.ZC, 1.3, '#1a1a1a', 900); } };
+    if (B1) {
+      rect(-M.CX, M.CZ0, M.CX, M.CZ1, '#232a38', '#8a92a6'); rect(-M.CX, M.CZ0, M.CX, 0, '#2a2f48'); txt('타는 곳 (개찰구 안)', 0, M.CZ0 + 2.2, 1.8, '#b89aff', 900); txt('대합실', -10, 7, 2.0, '#cfd6ea', 900);
+      for (const q of s.lv) if (q.from === 'B1') stairs(q, `↓ ${q.L.n}`); for (const q of s.lv) if (q.from !== 'B1') txt(`↓ ${q.L.n} 갈아타기: ${q.from.L.n} 승강장 계단으로`, 0, M.ZC + 5.2, 1.3, q.L.css, 900);
+      x.strokeStyle = '#ff8a3a'; x.lineWidth = Math.max(2, k * 0.4); x.beginPath(); let a = P(-M.CX, 0); x.moveTo(a[0], a[1]); a = P(M.CX, 0); x.lineTo(a[0], a[1]); x.stroke(); for (let i = 0; i < 6; i++) rect(-5 + i * 2 - 0.2, -0.8, -5 + i * 2 + 0.2, 0.8, '#ff8a3a'); txt('개찰구', 0, 2.0, 1.4, '#ffb070', 900);
+      rect(-31, 10.5, -20, M.CZ1, '#2a5ad0', '#6a9aff'); txt('편의점', -25.5, 12.7, 1.4); rect(20, 11.5, 31, M.CZ1, '#2a5ad0', '#6a9aff'); txt('고객안내센터', 25.5, 13.2, 1.2); rect(-7, M.CZ1 - 1, 1, M.CZ1, '#2a5ad0'); txt('발매기', -3, M.CZ1 - 2.2, 1.1); rect(-M.CX, 0.6, -M.CX + 0.8, 4.1, '#2a5ad0'); txt('보관함', -M.CX + 3.5, 2.3, 1.0); rect(M.CX - 0.8, 1.7, M.CX, 2.7, '#2a5ad0'); txt('ATM', M.CX - 3, 2.2, 1.0);
+      for (const e of s.exits) { const q = M.ERect(e, 0, 15.3, -3.6, 3.6); rect(q.x0, q.z0, q.x1, q.z1, '#1f9a52', '#6ae0a0'); const c = M.EX(e, 9.5, 0); txt(`${e.no}번 출구`, c.x, c.z, 1.5, '#fff', 900); }
+    } else {
+      const PZ0 = M.ZC - M.HW, PZ1 = M.ZC + M.HW, TS = M.laneZ('S'), TN = M.laneZ('N');
+      rect(-M.TX, TS - 2.4, M.TX, PZ0, '#14171e'); rect(-M.TX, PZ1, M.TX, TN + 2.4, '#14171e'); for (const z of [TS, TN]) { x.strokeStyle = '#5a5e66'; x.lineWidth = Math.max(1, k * 0.2); for (const o of [-0.72, 0.72]) { const a = P(-M.TX, z + o), b = P(M.TX, z + o); x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); } }
+      rect(-M.PX, PZ0, M.PX, PZ1, '#3a4050', '#8a92a6'); rect(-M.PX, M.ZC - 0.25, M.PX, M.ZC + 0.25, lv.L.css);
+      stairs(lv, lv.from === 'B1' ? '↑ 대합실 · 출구' : `↑ ${lv.from.L.n}`); for (const ch of s.lv.filter(c => c.from === lv)) stairs(ch, `↓ ${ch.L.n} 갈아타기`);
+      const o = {}; for (let t = 0; t < lv.L.NT; t++) { const T = lv.L.trains[t]; if (!T.s_.path) continue; for (let c = 0; c < 5; c++) { M.carT(lv.L, t, c, 0, o); const lx = o.x - s.O.x, lz = o.z - s.O.z; if (Math.abs(lz - M.ZC) > 14 || Math.abs(lx) > 80) continue; x.save(); const p = P(lx, lz); x.translate(p[0], p[1]); x.rotate(Math.atan2(o.tz, o.tx)); x.fillStyle = lv.L.css; x.globalAlpha = 0.85; x.fillRect(-8.8 * k, -1.55 * k, 17.6 * k, 3.1 * k); x.restore(); } }
+      x.globalAlpha = 1;
+      for (const sd of ['S', 'N']) { const to = sd === lv.fwd ? lv.L.S[lv.li + 1] : lv.L.S[lv.li - 1]; const no = sd === lv.fwd ? 1 : 2; const z = sd === 'S' ? TS : TN; txt(`${lv.L.n} ${no}번 타는 곳 · ${to ? to.n + ' 방면' : '종착 (타지 않음)'}`, 0, z + (sd === 'S' ? -4.2 : 4.2), 1.7, to ? '#ffd34a' : '#8a92a6', 900);
+        const V = lv.T[sd]; const tt = V.term ? '' : V.ph === 'dwell' ? '열차 정차 중' : V.ph === 'in' ? '열차 들어오는 중' : V.ph === 'out' ? '방금 출발' : `${Math.max(1, Math.ceil(V.t + 9))}초 후 도착`; if (tt) txt(tt, 0, z + (sd === 'S' ? -6.4 : 6.4), 1.4, '#9fe0ff'); }
+
+    }
+    // 나
+    const here = METRO.cur === s && (B1 ? !METRO.lvAt(s, ME.y) && !METRO.ride : (METRO.ride ? METRO.ride.L === lv.L : METRO.lvAt(s, ME.y) === lv));
+    if (here) { const p = P(ME.x - s.O.x, ME.z - s.O.z); x.save(); x.translate(p[0], p[1]); x.rotate(Math.atan2(Math.cos(ME.yaw), Math.sin(ME.yaw))); x.fillStyle = '#ffd34a'; x.strokeStyle = '#000'; x.lineWidth = 3; const z = Math.max(9, k * 1.6); x.beginPath(); x.moveTo(z, 0); x.lineTo(-z * 0.7, z * 0.65); x.lineTo(-z * 0.35, 0); x.lineTo(-z * 0.7, -z * 0.65); x.closePath(); x.stroke(); x.fill(); x.restore(); txt('나', ME.x - s.O.x, ME.z - s.O.z - 2.4, 1.3, '#ffd34a', 900); }
+    x.font = `800 ${Math.max(11, Math.round(W / 70))}px "Noto Sans KR",sans-serif`; x.textAlign = 'right'; x.fillStyle = '#8a92a6'; x.fillText('↑ 북', W - 10, 16);
+  },
+};
+{
+  const om = UI.openMap; UI.openMap = function () { if (!STNMAP._world && METRO.ready && METRO.isUnder && METRO.cur && METRO.cur.b) { STNMAP.open(METRO.cur); return; } return om.apply(this, arguments); };
+  const cm = UI.closeMap; UI.closeMap = function () { STNMAP.hide(); return cm.apply(this, arguments); };
+}
+if (window.__SBC) Object.assign(window.__SBC, { METRO, MOVE, SUB2, STNMAP, REST });
 // ================= NPC 하루 일과 2차: 생각하고 움직인다 (버스 타기 · 택시 잡기 · 일하기 · 점심 · 퇴근) =================
 // · 시민마다 직업(회사원 · 학생 · 환경미화원 · 공사 인부 · 자영업 · 은퇴자)과 형편이 있고, 시간대에 맞춰 할 일을 정한다
 // · 출퇴근 시간엔 정류장에 가서 버스를 기다렸다가 실제로 서 있는 버스에 올라탄다 → 버스 안 창가에 앉아 가다가 다른 정류장에서 내린다
@@ -21785,7 +21940,7 @@ hostUpdatePeds = (orig => function (dt) { const r = orig.apply(this, arguments);
 }
 if (window.__SBC) Object.assign(window.__SBC, { NPCLIFE, BUS2 });
 // 배포 확인용: 로비 오른쪽 아래에 이 파일 버전을 표시한다
-try { const vb = document.createElement('div'); vb.id = 'sbcVer'; vb.textContent = 'sbcy.1.0.3'; vb.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;font:700 11px "Noto Sans KR",sans-serif;color:#9fe0ff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(vb); setInterval(() => { vb.style.display = G.started ? 'none' : 'block'; }, 1000); } catch (e) { }
+try { const vb = document.createElement('div'); vb.id = 'sbcVer'; vb.textContent = 'sbcy.1.0.5'; vb.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;font:700 11px "Noto Sans KR",sans-serif;color:#9fe0ff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(vb); setInterval(() => { vb.style.display = G.started ? 'none' : 'block'; }, 1000); } catch (e) { }
 
 // ================= 조작 버튼 새 디자인: 선 아이콘 + 버튼 안 글씨 · 반투명 유리 =================
 // 위치(배치)는 그대로 두고 모양만 바꾼다. 공격 버튼은 지금 손에 든 것(주먹·무기·폭탄·먹을거리) 아이콘이 뜬다.
