@@ -1,4 +1,4 @@
-// @v 2026102519
+// @v 2026102523
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -9338,6 +9338,7 @@ const UI = {
     if (p.kind === 'police' && (ME.wanted || JOBS.criminal())) items.push({ ic: '', t: '자수하기', p: 0, d: '재판을 받고 감옥에서 복역', fn: () => { toast('자수했다'); LAW._surr = true; LAW.arrest(); LAW._surr = false; } });
     if (p.kind === 'police' && ADMIN.on) items.push({ ic: '', t: '수감자 무료 석방 (관리자)', p: 0, fn: () => ADMIN.freeOther() });
     if (p.kind === 'medic') items.push({ ic: '', t: '응급치료', p: 500, fn: () => { ME.hp = 100; } });
+    if (typeof HIRE !== 'undefined') items.push(...HIRE.pedItems(p));
     this.openMenu(p.kind === 'police' ? '경찰' : p.kind.startsWith('gang') ? (p.kind === 'gangA' ? '레드 크루' : '블루 독스') : p.kind === 'medic' ? '의사' : '시민', '', items);
   },
   openAnimal(a) {
@@ -19390,7 +19391,7 @@ const BUS2 = {
     }
     if (!lines.length) { this.ready = false; this._fail = (this._fail || 0) + 1; if (this._fail > 3) this.ready = true; return; }
     this.lines = lines; const all = new Set(); for (const L of lines) for (const s of L.S) all.add(s); this.L = [...all];
-    for (const L of lines) { const g = this.geo(L.col); for (let k = 0; k < L.N; k++) { const m = new THREE.Mesh(g, MAT.plain); m.add(this.glass()); const sg = this.sign(L); m.add(sg.front, sg.side1, sg.side2); m.castShadow = G.quality >= 2; m.receiveShadow = false; m.visible = false; scene.add(m); this.buses.push({ m, L, k, sg, x: 0, z: 0, yaw: 0, dw: null }); } }
+    for (const L of lines) { const g = this.geo(L.col) || undefined; for (let k = 0; k < L.N; k++) { const m = new THREE.Mesh(g, MAT.plain); if (g) m.add(this.glass()); const sg = this.sign(L); m.add(sg.front, sg.side1, sg.side2); m.castShadow = G.quality >= 2; m.receiveShadow = false; m.visible = false; scene.add(m); this.buses.push({ m, L, k, sg, x: 0, z: 0, yaw: 0, dw: null }); } }
     try { if (typeof NPCLIFE !== 'undefined') while (NPCLIFE.pax.length < this.buses.length) NPCLIFE.pax.push([]); } catch (e) { }
   },
   driveT(len, sp) { const a = 1.6; return len >= sp * sp / a ? len / sp + sp / a : 2 * Math.sqrt(len / a); },
@@ -19497,6 +19498,114 @@ const BUS2 = {
     if (el._t !== t) { el._t = t; el.innerHTML = `<i></i>${t}`; } if (!el.classList.contains('on')) el.classList.add('on');
   },
 };
+
+// ================= 버스 손보기: 차와 비슷한 모양 · 바퀴가 구른다 · 노선 번호(최대 4자리) · 정류장 8곳 추가 · 정류장 모양 8가지 =================
+// · 간선(파랑 3자리) · 지선(초록 4자리) · 순환(노랑 2자리) · 광역(빨강 9로 시작 4자리)
+// · 정류장은 지역마다 모양이 다르다: 서불리 유리 · 광장 넓은 지붕 · 지올르 철골 · 캥지베 벽돌 · 디산베이 나무 · 쿠알프스드 바람막이 · 치가커렌 흙벽 · 섬 초가
+Object.assign(BUS2, {
+  DEF: [
+    { no: '271', col: 0x2a6ad0, css: '#2a6ad0', kind: '간선', D: [7, 9, 'pN', 1, 4, 3], N: 3, SP: 11 },
+    { no: '7016', col: 0x239a4a, css: '#239a4a', kind: '지선', D: [11, 12, 10, 1, 5, 6], N: 3, SP: 11 },
+    { no: '6411', col: 0x239a4a, css: '#239a4a', kind: '지선', D: [15, 14, 13, 8, 2], N: 2, SP: 12 },
+    { no: '02', col: 0xe0a81e, css: '#e0a81e', kind: '순환', D: [2, 3, 'sM', 6, 5, 4], N: 2, SP: 11 },
+    { no: '9401', col: 0xc8283a, css: '#c8283a', kind: '광역', D: [19, 17, 1, 20, 21], N: 2, SP: 16 },
+    { no: '9700', col: 0xc8283a, css: '#c8283a', kind: '광역', D: [18, 17, 'pN', 22], N: 2, SP: 16 },
+  ],
+  EXTRA: [{ id: 11 }, { id: 13 }, { id: 18 }, { id: 19 }, { id: 21 }, { id: 22 }, { id: 'pN', n: '광장 북문', x: 0, z: -230 }, { id: 'sM', n: '서불리 중앙시장', x: 930, z: 230 }],
+  addStops() {
+    if (this._stops) return; this._stops = true;
+    for (const X of this.EXTRA) { if (MOVE.stops.some(q => q.id === X.id)) continue; let cx = X.x, cz = X.z, nm = X.n; if (typeof X.id === 'number') { const d = DISTRICTS.find(q => q.id === X.id); if (!d) continue; cx = d.cx + 30; cz = d.cz + 30; nm = d.name; }
+      let n = null; try { n = ROUTE.nearestOnRoad(cx, cz); } catch (e) { } if (!n) continue; const E = EDGES[n.e]; if (!E) continue; const off = E.w / 2 + 1.6; const x = n.x + (E.axis === 'x' ? 0 : off), z = n.z + (E.axis === 'x' ? off : 0); if (!Number.isFinite(groundHeight(x, z))) continue;
+      MOVE.stops.push({ id: X.id, n: nm, x, z }); }
+  },
+  // ---------- 버스 모양 ----------
+  makeBus(L) {
+    const k = 'bus' + L.col; this._G = this._G || {};
+    if (!this._G[k]) {
+      const mb = new MB(), gl = new MB(), lt = new MB(); const Ln = 11.2, W = 2.5, hz = Ln / 2; const B = (m, x, y, z, w, h, d, c) => m.box(x, y, z, w, h, d, C(c)); const col = L.col;
+      B(mb, 0, 0.45, 0, W, 1.15, Ln, col); B(mb, 0, 0.2, 0, W + 0.02, 0.3, Ln + 0.02, 0x1e2024); // 몸체 · 아래 띠
+      for (const s of [-1, 1]) { B(mb, s * (W / 2 + 0.004), 1.18, 0, 0.01, 0.07, Ln - 0.6, 0xffffff); B(mb, s * (W / 2 + 0.004), 1.32, 0, 0.01, 0.04, Ln - 0.6, 0xd8dce0); } // 옆 흰 줄 · 크롬 줄
+      B(mb, 0, 2.72, 0, W, 0.33, Ln, 0xf2f4f6); B(mb, 0, 3.05, 0, W - 0.08, 0.07, Ln - 0.08, 0xe2e5e8); // 윗 띠 · 지붕
+      B(mb, 0, 3.12, -1.6, 1.7, 0.3, 3.4, 0xd4d8dc); for (let z = -3.1; z <= -0.2; z += 0.36) B(mb, 0, 3.43, z, 1.5, 0.012, 0.14, 0x8a9096); B(mb, 0, 3.12, 2.8, 1.1, 0.16, 0.9, 0xd4d8dc); // 냉방기
+      for (let z = -hz + 0.7; z <= hz - 0.9; z += 1.5) for (const s of [-1, 1]) { if (s > 0 && (Math.abs(z - 2.6) < 0.8 || Math.abs(z + 1.4) < 0.8)) continue; B(mb, s * (W / 2 - 0.02), 1.6, z, 0.06, 1.12, 0.12, 0x1a1e24); } // 창틀
+      for (const s of [-1, 1]) gl.box(s * (W / 2 - 0.015), 1.6, 0, 0.02, 1.12, Ln - 0.6, C(0x22303e)); gl.box(0, 0.95, hz - 0.02, W - 0.16, 1.77, 0.03, C(0x1c2836)); gl.box(0, 1.75, -hz + 0.02, W - 0.3, 0.95, 0.03, C(0x1c2836)); // 유리
+      B(mb, 0, 0.45, hz, W, 0.5, 0.06, col); B(mb, 0, 0.42, hz + 0.06, W - 0.05, 0.3, 0.1, 0x26282c); B(mb, 0, 0.5, hz + 0.115, 0.52, 0.13, 0.015, 0xf0f0f0); // 앞 · 범퍼 · 번호판
+      B(mb, 0, 2.72, hz + 0.01, W - 0.1, 0.33, 0.03, 0x0a0d12); for (let x = -0.9; x <= 0.9; x += 0.3) B(mb, x, 0.83, hz + 0.035, 0.18, 0.05, 0.01, 0x30343a); // 행선판 바탕 · 그릴
+      B(mb, 0, 0.45, -hz, W, 1.3, 0.06, col); B(mb, 0, 0.42, -hz - 0.06, W - 0.05, 0.3, 0.1, 0x26282c); B(mb, 0, 0.6, -hz - 0.115, 0.52, 0.13, 0.015, 0xf0f0f0); for (let y = 0.95; y < 1.5; y += 0.1) B(mb, 0, y, -hz - 0.035, 1.6, 0.03, 0.01, 0x30343a); // 뒤
+      for (const z of [2.6, -1.4]) { B(mb, W / 2 + 0.008, 0.45, z, 0.012, 2.25, 1.14, 0x1a1e24); gl.box(W / 2 + 0.016, 0.6, z - 0.28, 0.01, 1.95, 0.5, C(0x2a3a4a)); gl.box(W / 2 + 0.016, 0.6, z + 0.28, 0.01, 1.95, 0.5, C(0x2a3a4a)); } // 출입문
+      for (const z of [3.4, -3.1]) for (const s of [-1, 1]) B(mb, s * (W / 2 + 0.006), 0.2, z, 0.012, 0.88, 1.3, 0x0e0f12); // 바퀴 집
+      for (const s of [-1, 1]) { B(mb, s * (W / 2 + 0.16), 2.35, hz - 0.25, 0.32, 0.05, 0.05, 0x1e2024); B(mb, s * (W / 2 + 0.32), 1.82, hz - 0.2, 0.07, 0.55, 0.24, 0x1e2024); gl.box(s * (W / 2 + 0.36), 1.86, hz - 0.2, 0.01, 0.46, 0.2, C(0x8ab0d0)); } // 사이드미러
+      B(mb, 0, 1.58, 0, W - 0.1, 0.03, Ln - 0.3, 0x6a6e76); B(mb, 0, 2.68, 0, W - 0.1, 0.04, Ln - 0.2, 0xe8ecef); // 바닥 · 실내 천장
+      for (let z = -3.6; z <= 3.6; z += 1.5) for (const sx of [-0.62, 0.62]) { if (sx > 0 && z > 1.8) continue; B(mb, sx, 1.6, z, 0.55, 0.42, 0.48, 0x2a5ad0); B(mb, sx, 2.0, z - 0.21, 0.55, 0.5, 0.07, 0x2a5ad0); } // 좌석
+      for (let z = -3; z <= 3; z += 3) B(mb, 0, 1.6, z, 0.05, 1.08, 0.05, 0xc8ccd2); B(mb, 0, 2.5, 0, 0.05, 0.05, Ln - 1.5, 0xc8ccd2); // 손잡이 봉
+      for (const s of [-1, 1]) { B(lt, s * 0.92, 0.62, hz + 0.075, 0.42, 0.16, 0.03, 0xfff6d8); B(lt, s * 1.17, 0.62, hz + 0.075, 0.1, 0.16, 0.03, 0xffa020); B(lt, s * 0.95, 0.75, -hz - 0.075, 0.34, 0.34, 0.03, 0xd81a1a); B(lt, s * 0.95, 0.55, -hz - 0.075, 0.34, 0.12, 0.03, 0xffa020); B(lt, s * (W / 2 + 0.01), 0.5, hz - 0.6, 0.01, 0.08, 0.2, 0xffa020); }
+      for (let z = -4; z <= 4; z += 2) lt.box(0, 2.64, z, 0.25, 0.03, 1.2, C(0xf6fbff)); // 실내 등
+      const tg = tireGeo(0.5).clone(), rg = rimGeo(0.5).clone(); tg.rotateY(Math.PI / 2); rg.rotateY(Math.PI / 2);
+      this._G[k] = { body: mb.geo(), glass: gl.geo(), lit: lt.geo(), tg, rg };
+    }
+    const G4 = this._G[k];
+    const bodyM = this._bm || (this._bm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.28 }));
+    const glassM = this._gm || (this._gm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.6, transparent: true, opacity: 0.55, depthWrite: false }));
+    const tireM = this._tm || (this._tm = new THREE.MeshStandardMaterial({ color: 0x18191c, roughness: 0.9 })), rimM = this._rm || (this._rm = new THREE.MeshStandardMaterial({ color: 0xb8bcc4, roughness: 0.3, metalness: 0.85 }));
+    const m = new THREE.Mesh(G4.body, bodyM); m.add(new THREE.Mesh(G4.glass, glassM), new THREE.Mesh(G4.lit, MAT.glow)); const wheels = [];
+    for (const z of [3.4, -3.1]) for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.set(s * (1.25 - 0.2), 0.5, z); w.add(new THREE.Mesh(G4.tg, tireM), new THREE.Mesh(G4.rg, rimM)); m.add(w); wheels.push(w); }
+    m.userData.wheels = wheels; return m;
+  },
+  // ---------- 정류장 ----------
+  shelters() {
+    if (this._sh) return; this._sh = true; const mb = new MB(), gl = new MB(), gs = new MB(); const signs = new THREE.Group();
+    const RD = { seoburi: 0, plaza: 1, jiolle: 2, kaengjibe: 3, disanbay: 4, kualp: 5, chiga: 6, simone: 7, agaton: 7 };
+    for (const st of MOVE.stops) {
+      let n = null; try { n = ROUTE.nearestOnRoad(st.x, st.z); } catch (e) { } if (!n) continue; let fx = n.x - st.x, fz = n.z - st.z; if (Math.abs(fx) > Math.abs(fz)) { fx = Math.sign(fx); fz = 0; } else { fz = Math.sign(fz) || 1; fx = 0; }
+      const rx = -fz, rz = fx; const y = groundHeight(st.x, st.z); if (!Number.isFinite(y)) continue; const cx = st.x - fx * 1.3, cz = st.z - fz * 1.3;
+      const P = (a, b) => [cx + rx * a + fx * b, cz + rz * a + fz * b]; // a: 길 따라 · b: 길 쪽(+)
+      const Bx = (m, a, b, yy, la, lb, h, c) => { const p = P(a, b), w = Math.abs(rx) * la + Math.abs(fx) * lb, d = Math.abs(rz) * la + Math.abs(fz) * lb; m.box(p[0], y + yy, p[1], w, h, d, C(c)); };
+      const dsg = RD[regionAt(st.x, st.z)] ?? 0; const lines = this.lines.filter(L => L.S.includes(st));
+      const bench = (a, c) => { Bx(mb, a, -0.25, 0.42, 1.8, 0.45, 0.06, c); Bx(mb, a, -0.48, 0.48, 1.8, 0.06, 0.4, c); for (const s of [-0.8, 0.8]) Bx(mb, a + s, -0.25, 0, 0.06, 0.4, 0.42, 0x5a5e66); const p = P(a, -0.2); BENCHES.push({ x: p[0], z: p[1], yaw: Math.atan2(fx, fz), y }); };
+      if (dsg === 0) { for (const a of [-2, 2]) Bx(mb, a, -0.6, 0, 0.1, 0.1, 2.6, 0x3a3e46); Bx(mb, 0, 0, 2.6, 4.6, 1.7, 0.1, 0x2a2e36); Bx(gl, 0, 0.82, 2.62, 4.4, 0.04, 0.03, 0x6ad8ff); Bx(gs, 0, -0.62, 0.3, 3.9, 0.03, 2.2, 0xbfe4f4); Bx(gs, 2.05, -0.1, 0.3, 0.03, 1.0, 2.2, 0xbfe4f4); bench(-0.4, 0x8a9098); Bx(mb, 1.6, -0.58, 0.4, 0.8, 0.06, 1.8, 0x1a2a3a); Bx(gl, 1.6, -0.55, 0.6, 0.66, 0.02, 1.4, 0xd8f0ff); }
+      else if (dsg === 1) { for (const a of [-3, 3]) for (const b of [-0.7, 0.7]) Bx(mb, a, b, 0, 0.12, 0.12, 2.8, 0x5a3ad0); Bx(mb, 0, 0, 2.8, 6.8, 2.0, 0.12, 0xf2f4f6); Bx(gl, 0, 0, 2.78, 6.4, 1.6, 0.02, 0xfff0c0); bench(-1.5, 0xd8a050); bench(1.5, 0xd8a050); Bx(gs, 0, -0.75, 0.4, 6.4, 0.03, 2.0, 0xd8d0f0); }
+      else if (dsg === 2) { for (const a of [-2.1, 2.1]) { Bx(mb, a, -0.6, 0, 0.16, 0.16, 2.7, 0x8a8c90); Bx(mb, a, 0.5, 0, 0.12, 0.12, 2.5, 0x8a8c90); } Bx(mb, 0, 0, 2.6, 4.6, 1.6, 0.06, 0x6a6e74); for (let a = -2; a <= 2; a += 0.5) Bx(mb, a, 0, 2.66, 0.04, 1.6, 0.06, 0x50545a); Bx(mb, 0, -0.62, 0.2, 4.2, 0.06, 2.2, 0xa8aaa0); Bx(mb, 0, -0.58, 1.9, 4.2, 0.02, 0.12, 0xf2c23a); bench(0, 0x6a6e74); }
+      else if (dsg === 3) { Bx(mb, 0, -0.65, 0, 4.4, 0.3, 2.6, 0x9a4a3a); for (let i = 0; i < 6; i++) Bx(mb, -1.8 + i * 0.7, -0.49, 0.5 + (i % 3) * 0.5, 0.5, 0.02, 0.4, [0xff3a8a, 0x3ad8ff, 0xffd34a, 0x6aff6a][i % 4]); Bx(mb, 2.05, -0.2, 0, 0.3, 1.0, 2.6, 0x9a4a3a); Bx(mb, 0, -0.1, 2.6, 4.7, 1.4, 0.14, 0x3a3a3e); bench(-0.4, 0x5a4a3a); }
+      else if (dsg === 4) { for (const a of [-2, 2]) for (const b of [-0.6, 0.6]) Bx(mb, a, b, 0, 0.18, 0.18, 2.4, 0x7a5a3a); Bx(mb, 0, -0.62, 0, 4.2, 0.1, 2.2, 0x9a7048); for (let yy = 0.3; yy < 2.2; yy += 0.35) Bx(mb, 0, -0.6, yy, 4.2, 0.06, 0.04, 0x6a4a2a); for (const s of [-1, 1]) Bx(mb, 0, s * 0.45, 2.45 + (s < 0 ? 0.25 : 0), 4.6, 1.0, 0.1, 0x6a3a2a); bench(0, 0xa07850); }
+      else if (dsg === 5) { Bx(mb, 0, -0.7, 0, 4.0, 0.12, 2.5, 0xe8eef4); for (const a of [-2, 2]) Bx(mb, a, -0.1, 0, 0.12, 1.3, 2.5, 0xe8eef4); Bx(gs, 0, -0.66, 0.3, 3.8, 0.03, 1.9, 0xd8f0ff); Bx(mb, 0, -0.1, 2.5, 4.4, 1.6, 0.18, 0xffffff); Bx(gl, 0, -0.5, 2.3, 3.6, 0.06, 0.08, 0xffb040); bench(0, 0x8a6a4a); }
+      else if (dsg === 6) { Bx(mb, 0, -0.7, 0, 4.4, 0.4, 2.4, 0xc89a6a); for (const a of [-2.1, 2.1]) Bx(mb, a, -0.2, 0, 0.35, 1.0, 2.4, 0xc89a6a); Bx(mb, 0, -0.1, 2.4, 4.8, 1.3, 0.04, 0xe8483a); for (let a = -2.2; a <= 2.2; a += 0.55) Bx(mb, a, 0.55, 2.3, 0.3, 0.05, 0.12, 0xf2e0a0); bench(0, 0xa8784a); }
+      else { for (const a of [-1.8, 1.8]) for (const b of [-0.5, 0.5]) Bx(mb, a, b, 0, 0.14, 0.14, 2.3, 0x8a6a3a); for (let i = 0; i < 4; i++) Bx(mb, 0, -0.1, 2.3 + i * 0.12, 4.4 - i * 0.6, 1.8 - i * 0.3, 0.12, 0xd8b868); bench(0, 0xb89060); }
+      // 정류장 기둥 · 노선 번호판
+      Bx(mb, 2.6, 0.9, 0, 0.1, 0.1, 2.9, 0x8a929c); Bx(mb, 2.6, 0.9, 2.3, 0.08, 0.72, 0.6, 0x1a4a9a);
+      try { const nos = lines.map(L => L.no); const W = 256, H = 160; const t = canvasTex(W, H, (c) => { c.fillStyle = '#1a4a9a'; c.fillRect(0, 0, W, H); c.fillStyle = '#fff'; c.font = '900 30px "Noto Sans KR",sans-serif'; c.textAlign = 'center'; c.fillText(st.n.slice(0, 9), W / 2, 34); lines.forEach((L, i) => { const x = 12 + (i % 2) * 120, yy = 52 + Math.floor(i / 2) * 50; c.fillStyle = L.css; c.fillRect(x, yy, 112, 42); c.fillStyle = '#fff'; c.font = '900 30px sans-serif'; c.fillText(L.no, x + 56, yy + 32); }); if (!nos.length) { c.font = '700 22px "Noto Sans KR",sans-serif'; c.fillText('버스 정류장', W / 2, 100); } }, { repeat: false });
+        const p = P(2.6, 0.9); for (const sgn of [1, -1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.42), new THREE.MeshBasicMaterial({ map: t })); pl.position.set(p[0] + rx * sgn * 0.045, y + 2.62, p[1] + rz * sgn * 0.045); pl.rotation.y = Math.atan2(rx * sgn, rz * sgn); signs.add(pl); } } catch (e) { }
+      // 뒷벽 충돌
+      { const p0 = P(-2.3, -0.75), p1 = P(2.3, -0.55); addCollider(Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1]), y + 2.4, 'prop', null, y - 0.3); }
+      st.shelter = true;
+    }
+    const g = new THREE.Group(); const m = new THREE.Mesh(mb.geo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.15 })); m.receiveShadow = true; m.castShadow = G.quality >= 2; g.add(m, new THREE.Mesh(gl.geo(), MAT.glow), new THREE.Mesh(gs.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false })), signs); scene.add(g); this.shG = g;
+    try { if (MOVE.mesh) { scene.remove(MOVE.mesh); MOVE.mesh.visible = false; } } catch (e) { }
+  },
+});
+// 노선 만들기 전에 정류장 추가 · 버스는 새 모양으로 · 다 만든 뒤 정류장 짓기
+{
+  const i0 = BUS2.init; BUS2.init = function () {
+    if (this.ready || !MOVE.stops || MOVE.stops.length < 4 || typeof ROUTE === 'undefined') return; try { this.addStops(); } catch (e) { }
+    const g0 = this.geo; this.geo = () => null;
+    const r = i0.apply(this, arguments); this.geo = g0;
+    if (this.buses.length) { for (const b of this.buses) { const nm = this.makeBus(b.L); nm.add(b.sg.front, b.sg.side1, b.sg.side2); nm.castShadow = G.quality >= 2; nm.visible = false; scene.remove(b.m); scene.add(nm); b.m = nm; b.sg.front.position.set(0, 2.885, 5.635); for (const s of [b.sg.side1, b.sg.side2]) s.position.y = 2.885; }
+      try { this.shelters(); } catch (e) { console.warn('shelters', e); } }
+    return r;
+  };
+  // 바퀴 구르기 · 멀리 있는 버스는 0.5초마다만 계산
+  const t0 = BUS2.tick; BUS2.tick = function (dt) {
+    const r = t0.apply(this, arguments);
+    for (const b of this.buses) { if (!b.m.visible) { b._px = b.x; b._pz = b.z; continue; } const d = Math.hypot(b.x - (b._px ?? b.x), b.z - (b._pz ?? b.z)); b._px = b.x; b._pz = b.z; if (d > 0 && d < 5) for (const w of b.m.userData.wheels || []) w.rotation.x += d / 0.5; }
+    return r;
+  };
+}
+// 노선도 안내 (정류장에서 E: 노선 보기)
+{
+  const it0 = BUS2.interact; BUS2.interact = function (cand) {
+    it0.apply(this, arguments); if (this.ride || ME.vehicle || INTERIOR.cur || !this.L) return;
+    for (const s of this.L) { const d = Math.hypot(s.x - ME.x, s.z - ME.z); if (d < 3.2) { cand(d + 1.5, { label: `${s.n} 정류장 · 노선 보기`, key: 'E', fn: () => { const E = this.etas(s).sort((a, b) => a.eta - b.eta); UI.openMenu(`${s.n} 정류장`, '버스 도착 안내', E.length ? E.map(q => ({ ic: '', t: `${q.L.no}번 (${q.L.kind}) ${q.to.n}행`, p: '', d: `${q.eta < 1 ? '정차 중' : Math.ceil(q.eta) + '초 뒤 도착'} · ${q.L.S.map(x => x.n).join(' → ')}`, dis: true, disMsg: q.eta < 1 ? '정차 중' : Math.ceil(q.eta) + '초 뒤' })) : [{ ic: '', t: '이 정류장은 지금 다니는 버스가 없다', p: '', dis: true }]); } }); break; } }
+  };
+}
 
 // ---------- 지하철: 객차 안에 타고 이동 ----------
 const SUB2 = {
@@ -20971,7 +21080,7 @@ const METRO = {
     }
     this.buildTunnels(); this.buildEntrances(); this.buildTrains();
     // 예전 지상 지하철 표지(보라 상자)는 치우고 버스 정류장만 다시 그린다
-    try { if (MOVE.mesh) { scene.remove(MOVE.mesh); MOVE.mesh.geometry.dispose(); const mb = new MB(); for (const st of MOVE.stops || []) { const y = groundHeight(st.x, st.z); if (!Number.isFinite(y)) continue; mb.box(st.x, y, st.z, 0.12, 2.6, 0.12, C(0x8a929c)); mb.box(st.x, y + 2.25, st.z, 0.7, 0.55, 0.08, C(0x1a6ad0)); mb.box(st.x, y + 2.3, st.z + 0.05, 0.5, 0.18, 0.02, C(0xffffff)); } MOVE.mesh = new THREE.Mesh(mb.geo(), MAT.plain); MOVE.mesh.receiveShadow = true; scene.add(MOVE.mesh); } } catch (e) { }
+    try { if (MOVE.mesh) { scene.remove(MOVE.mesh); MOVE.mesh.geometry.dispose(); const mb = new MB(); for (const st of MOVE.stops || []) { if (st.shelter) continue; const y = groundHeight(st.x, st.z); if (!Number.isFinite(y)) continue; mb.box(st.x, y, st.z, 0.12, 2.6, 0.12, C(0x8a929c)); mb.box(st.x, y + 2.25, st.z, 0.7, 0.55, 0.08, C(0x1a6ad0)); mb.box(st.x, y + 2.3, st.z + 0.05, 0.5, 0.18, 0.02, C(0xffffff)); } MOVE.mesh = new THREE.Mesh(mb.geo(), MAT.plain); MOVE.mesh.receiveShadow = true; scene.add(MOVE.mesh); } } catch (e) { }
     this.setupClip();
     try { if (grassMesh && grassMesh.material && this.PL) { const m = grassMesh.material; m.clippingPlanes = this.PL; m.clipIntersection = true; m.needsUpdate = true; } } catch (e) { }
   },
@@ -21752,6 +21861,35 @@ const STNMAP = {
   const om = UI.openMap; UI.openMap = function () { if (!STNMAP._world && METRO.ready && METRO.isUnder && METRO.cur && METRO.cur.b) { STNMAP.open(METRO.cur); return; } return om.apply(this, arguments); };
   const cm = UI.closeMap; UI.closeMap = function () { STNMAP.hide(); return cm.apply(this, arguments); };
 }
+// ---------- 무임승차 막기 ----------
+// · 개찰구가 다른 사람 때문에 열려 있어도 카드를 안 찍었으면 안쪽(타는 곳)으로 못 들어간다
+// · 개찰구를 지나 밖(대합실)으로 나오면 찍은 카드는 끝 → 다시 타려면 또 찍어야 한다
+// · 카드를 안 찍었으면 열린 문 안(열차)으로 들어갈 수 없다
+{
+  const st0 = METRO.stationTick; METRO.stationTick = function (s, dt, isCur) {
+    const r = st0.apply(this, arguments);
+    if (!isCur || !s.b || this.ride || ADMIN.on) return r; const O = s.O, lx = ME.x - O.x, lz = ME.z - O.z, onB1 = Math.abs(ME.y - (O.y + this.B1)) < 1.4 && Math.abs(lx) < this.CX;
+    if (!onB1) this._gs = null; else { const prev = this._gs || (lz < 0 ? 'in' : 'out');
+      if (prev === 'out' && !this.paid && lz < 0.12) { ME.z = O.z + 0.25; ME.vz = Math.max(0, ME.vz || 0); if (G.t > (this._fT || 0)) { this._fT = G.t + 3; toast('교통카드를 찍어야 들어갈 수 있다 (개찰구 앞에서 E)', 2200); sfx('error'); } this._gs = 'out'; }
+      else { const side = lz < -0.4 ? 'in' : lz > 0.4 ? 'out' : prev; if (prev === 'in' && side === 'out' && this.paid) { this.paid = false; toast('개찰구를 나왔다 — 다시 타려면 카드를 또 찍어야 한다', 1800); } this._gs = side; } }
+    if (!this.paid) for (const lv of s.lv) { if (Math.abs(ME.y - (O.y + lv.PY)) > 1) continue; const e0 = this.ZC - this.HW, e1 = this.ZC + this.HW; if (lz < e0 - 0.15 && Math.abs(lx) < 46) { ME.z = O.z + e0 + 0.2; if (G.t > (this._fT || 0)) { this._fT = G.t + 3; toast('교통카드를 찍고 들어와야 탈 수 있다', 2000); } } else if (lz > e1 + 0.15 && Math.abs(lx) < 46) { ME.z = O.z + e1 - 0.2; if (G.t > (this._fT || 0)) { this._fT = G.t + 3; toast('교통카드를 찍고 들어와야 탈 수 있다', 2000); } } }
+    return r;
+  };
+}
+// ---------- 지하철 · 버스 떨림 고치기 ----------
+// · 열차 안: 열차가 움직인 뒤에 내 몸 위치를 바로 맞춘다 (한 프레임 늦게 따라가서 달달 떨렸다)
+// · 멀티(참가자): 방장이 보내는 시각이 0.1초마다 툭툭 바뀌어 열차·버스가 앞뒤로 튀었다 → 부드럽게 따라가는 시계
+const TCLK = {
+  v: null, _f: -1,
+  tick(dt) { if (this._f === G.t) return; this._f = G.t; const tg = (G.time || 0) * 60; if (this.v === null) { this.v = tg; return; } this.v = (this.v + dt * (G.timeScale || 1)) % 1440; let d = tg - this.v; if (d > 720) d -= 1440; if (d < -720) d += 1440; if (Math.abs(d) > 4) this.v = tg; else this.v = (this.v + d * Math.min(1, dt * 1.2) + 1440) % 1440; },
+  get() { return this.v === null ? (G.time || 0) * 60 : this.v; },
+};
+METRO.clock = function () { return TCLK.get(); }; BUS2.clock = function () { return TCLK.get(); };
+{
+  const mt = METRO.tick; METRO.tick = function (dt) { try { TCLK.tick(dt); } catch (e) { } return mt.apply(this, arguments); };
+  const bt = BUS2.tick; BUS2.tick = function (dt) { try { TCLK.tick(dt); } catch (e) { } return bt.apply(this, arguments); };
+  const rt = METRO.rideTick; METRO.rideTick = function (dt) { const r = rt.apply(this, arguments); try { if (this.ride && ME.char) { const c = ME.char.root; c.position.set(ME.x, ME.y, ME.z); if (ME.sitBench) c.position.y = ME.sitBench.y + 0.5 - 0.95; c.rotation.set(0, ME.yaw, 0); } } catch (e) { } return r; };
+}
 if (window.__SBC) Object.assign(window.__SBC, { METRO, MOVE, SUB2, STNMAP, REST });
 // ================= NPC 하루 일과 2차: 생각하고 움직인다 (버스 타기 · 택시 잡기 · 일하기 · 점심 · 퇴근) =================
 // · 시민마다 직업(회사원 · 학생 · 환경미화원 · 공사 인부 · 자영업 · 은퇴자)과 형편이 있고, 시간대에 맞춰 할 일을 정한다
@@ -21940,7 +22078,7 @@ hostUpdatePeds = (orig => function (dt) { const r = orig.apply(this, arguments);
 }
 if (window.__SBC) Object.assign(window.__SBC, { NPCLIFE, BUS2 });
 // 배포 확인용: 로비 오른쪽 아래에 이 파일 버전을 표시한다
-try { const vb = document.createElement('div'); vb.id = 'sbcVer'; vb.textContent = 'sbcy.1.0.5'; vb.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;font:700 11px "Noto Sans KR",sans-serif;color:#9fe0ff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(vb); setInterval(() => { vb.style.display = G.started ? 'none' : 'block'; }, 1000); } catch (e) { }
+try { const vb = document.createElement('div'); vb.id = 'sbcVer'; vb.textContent = 'sbcy.1.2.0'; vb.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;font:700 11px "Noto Sans KR",sans-serif;color:#9fe0ff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(vb); setInterval(() => { vb.style.display = G.started ? 'none' : 'block'; }, 1000); } catch (e) { }
 
 // ================= 조작 버튼 새 디자인: 선 아이콘 + 버튼 안 글씨 · 반투명 유리 =================
 // 위치(배치)는 그대로 두고 모양만 바꾼다. 공격 버튼은 지금 손에 든 것(주먹·무기·폭탄·먹을거리) 아이콘이 뜬다.
@@ -22219,6 +22357,493 @@ if (window.__SBC) Object.assign(window.__SBC, { BOMB2 });
   // 가방 16칸: 한 줄 8칸 × 2줄로 (가로 화면에서도 설명 칸이 찌그러지지 않게)
   const rw0 = INVM.renderWin; INVM.renderWin = function () { const r = rw0.apply(this, arguments); try { if (this.N > 8 && this.win) { const rows = this.win.querySelectorAll('.row'); const s = innerHeight < 520 ? 40 : Math.floor(Math.max(36, Math.min(54, (Math.min(640, innerWidth * 0.96) - 90) / 8))); if (rows[1]) { rows[1].style.gridTemplateColumns = 'repeat(8,var(--s))'; rows[1].style.setProperty('--s', s + 'px'); rows[1].style.gap = '6px'; } if (rows[0]) { rows[0].style.setProperty('--s', s + 'px'); rows[0].style.gap = '6px'; } const bx = this.win.querySelector('.box'); if (bx) { bx.style.width = 'min(680px,96vw)'; if (innerHeight < 520) { bx.style.display = 'block'; bx.style.maxHeight = '94vh'; } } } } catch (e) { } return r; };
 }
+
+// ================= 필요한 것만 그리기 (렉 줄이기) =================
+// · 땅 밑 승강장·열차 안: 190m 앞까지만 그리고 그림자 계산을 끈다 (지상 건물·하늘은 어차피 안 보인다)
+// · 땅 위: 역(지하 건물)은 출구 가까이(25m) 있을 때만 그린다 · 땅 밑에서는 정류장·버스 같은 지상 것도 안 그린다
+const VIEWR = {
+  far0: 0, deep: false,
+  tick() {
+    if (!G.started || typeof camera === 'undefined') return; if (!this.far0) this.far0 = camera.far;
+    const M = typeof METRO !== 'undefined' ? METRO : null; const deep = !!(M && M.ready && M.isUnder && (M.ride || ME.y < LAND + M.B1 - 1.5));
+    if (deep !== this.deep) { this.deep = deep; camera.far = deep ? 190 : this.far0; camera.updateProjectionMatrix(); try { renderer.shadowMap.autoUpdate = !deep; if (!deep) renderer.shadowMap.needsUpdate = true; } catch (e) { } try { if (BUS2.shG) BUS2.shG.visible = !deep; } catch (e) { } }
+    if (M && M.ready) for (const s of M.S) { if (!s.b) continue; let near = M.isUnder && M.cur === s; if (!near) for (const e of s.exits) if (Math.hypot(e.top.x - ME.x, e.top.z - ME.z) < 26) { near = true; break; } if (s.b.group.visible !== near) s.b.group.visible = near; }
+  },
+};
+setInterval(() => { try { VIEWR.tick(); } catch (e) { } }, 200);
+
+
+// ================= 시작 화면: 만화 그림 패널 배경 · 큰 로고 · 버튼 · 언어 =================
+// · 기울어진 그림 패널 4장(노을 도시 · 밤거리 추격 · 경찰 불빛 속 인물 · 지하철)이 몇 초마다 바뀐다
+// · 로고 SEOBULY CITY · 버튼은 검은 바탕 + 색 띠, 누르면 노란색 · 한국어 / English 전환
+const LOBBYART = {
+  rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; },
+  // 패널 하나 그리기 (x0..x1 사각형 안, 이미 clip 된 상태)
+  sunset(c, x, y, w, h, R) {
+    const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#2a0f4a'); g.addColorStop(0.45, '#c8326a'); g.addColorStop(0.7, '#ff8a3a'); g.addColorStop(1, '#ffd36a'); c.fillStyle = g; c.fillRect(x, y, w, h);
+    const sx = x + w * (0.55 + R() * 0.2), sy = y + h * 0.62, sr = Math.min(w, h) * 0.22; const sg = c.createLinearGradient(0, sy - sr, 0, sy + sr); sg.addColorStop(0, '#fff3a0'); sg.addColorStop(1, '#ff6a3a'); c.fillStyle = sg; c.beginPath(); c.arc(sx, sy, sr, 0, 6.29); c.fill();
+    c.fillStyle = 'rgba(200,50,106,.85)'; for (let i = 0; i < 6; i++) c.fillRect(sx - sr, sy + sr * (0.1 + i * 0.15), sr * 2, sr * 0.03 + i * 1.2);
+    const sea = y + h * 0.78; const wg = c.createLinearGradient(0, sea, 0, y + h); wg.addColorStop(0, '#5a1a5a'); wg.addColorStop(1, '#14082a'); c.fillStyle = wg; c.fillRect(x, sea, w, h);
+    c.fillStyle = 'rgba(255,200,120,.55)'; for (let i = 0; i < 26; i++) { const yy = sea + R() * (y + h - sea), ww = (20 + R() * 90) * (1 - (yy - sea) / h); c.fillRect(sx - ww / 2 + (R() - 0.5) * 60, yy, ww, 2); }
+    for (let layer = 0; layer < 2; layer++) { c.fillStyle = layer ? '#1a0a2a' : '#3a1442'; let bx = x - 10; while (bx < x + w) { const bw = 18 + R() * 46, bh = h * (0.12 + R() * (layer ? 0.42 : 0.28)); c.fillRect(bx, sea - bh, bw, bh + 2); if (layer) { c.fillStyle = 'rgba(255,214,120,.75)'; for (let wy = sea - bh + 6; wy < sea - 4; wy += 7) for (let wx = bx + 4; wx < bx + bw - 3; wx += 6) if (R() < 0.35) c.fillRect(wx, wy, 2.4, 3); c.fillStyle = '#1a0a2a'; if (R() < 0.25) c.fillRect(bx + bw / 2 - 1, sea - bh - 18, 2, 18); } bx += bw + (layer ? 2 : 6); } }
+    const palm = (px, py, s) => { c.strokeStyle = '#0a0412'; c.lineWidth = 6 * s; c.lineCap = 'round'; c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo(px + 18 * s, py - 70 * s, px + 6 * s, py - 140 * s); c.stroke(); c.fillStyle = '#0a0412'; const tx = px + 6 * s, ty = py - 140 * s; for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * 0.55; c.beginPath(); c.moveTo(tx, ty); c.quadraticCurveTo(tx + Math.cos(a) * 60 * s, ty + Math.sin(a) * 40 * s - 10 * s, tx + Math.cos(a) * 85 * s, ty + Math.sin(a) * 30 * s + 30 * s); c.quadraticCurveTo(tx + Math.cos(a) * 50 * s, ty + Math.sin(a) * 25 * s, tx, ty); c.fill(); } };
+    palm(x + w * 0.12, y + h + 6, h / 320); palm(x + w * 0.28, y + h + 10, h / 420); palm(x + w * 0.9, y + h + 8, h / 360);
+    const hx = x + w * (0.2 + R() * 0.25), hy = y + h * 0.22; c.fillStyle = '#12061e'; c.beginPath(); c.ellipse(hx, hy, 26, 9, -0.1, 0, 6.29); c.fill(); c.fillRect(hx + 18, hy - 3, 34, 4); c.fillRect(hx - 30, hy - 14, 60, 2); c.fillRect(hx - 10, hy + 8, 22, 2);
+  },
+  night(c, x, y, w, h, R) {
+    c.fillStyle = '#060818'; c.fillRect(x, y, w, h); const vx = x + w * 0.5, vy = y + h * 0.42;
+    for (let i = 0; i < 14; i++) { const col = ['#ff2a8a', '#2ae0ff', '#ffd32a', '#9a4aff'][i % 4]; const nx = x + R() * w, ny = y + R() * h * 0.4, nw = 20 + R() * 70, nh = 8 + R() * 16; c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 18; c.fillRect(nx, ny, nw, nh); } c.shadowBlur = 0;
+    c.fillStyle = '#0c0e1c'; c.beginPath(); c.moveTo(x, y + h); c.lineTo(vx - 10, vy); c.lineTo(vx + 10, vy); c.lineTo(x + w, y + h); c.fill();
+    c.strokeStyle = 'rgba(255,214,90,.8)'; c.lineWidth = 3; for (let i = 0; i < 6; i++) { const t0 = i / 6, t1 = t0 + 0.06; c.beginPath(); c.moveTo(vx + (0) * t0, vy + (y + h - vy) * t0); c.lineTo(vx, vy + (y + h - vy) * t1); c.stroke(); }
+    for (let i = 0; i < 40; i++) { c.strokeStyle = `rgba(${R() < 0.5 ? '255,60,140' : '60,220,255'},${0.2 + R() * 0.5})`; c.lineWidth = 1 + R() * 2; const ly = y + h * (0.45 + R() * 0.5); c.beginPath(); c.moveTo(x + R() * w * 0.3, ly); c.lineTo(x + w * (0.5 + R() * 0.5), ly + (R() - 0.5) * 10); c.stroke(); }
+    const cx = x + w * 0.5, cy = y + h * 0.8, s = h / 260; c.fillStyle = '#ff2a4a'; c.beginPath(); c.moveTo(cx - 90 * s, cy); c.lineTo(cx - 80 * s, cy - 22 * s); c.lineTo(cx - 30 * s, cy - 34 * s); c.lineTo(cx + 20 * s, cy - 34 * s); c.lineTo(cx + 70 * s, cy - 18 * s); c.lineTo(cx + 92 * s, cy - 8 * s); c.lineTo(cx + 92 * s, cy); c.closePath(); c.fill();
+    c.fillStyle = '#1a2040'; c.beginPath(); c.moveTo(cx - 24 * s, cy - 32 * s); c.lineTo(cx + 18 * s, cy - 32 * s); c.lineTo(cx + 46 * s, cy - 20 * s); c.lineTo(cx - 40 * s, cy - 20 * s); c.fill();
+    c.fillStyle = '#05060a'; for (const wx of [-56, 52]) { c.beginPath(); c.arc(cx + wx * s, cy, 15 * s, 0, 6.29); c.fill(); } c.fillStyle = '#c8ccd4'; for (const wx of [-56, 52]) { c.beginPath(); c.arc(cx + wx * s, cy, 7 * s, 0, 6.29); c.fill(); }
+    const hg = c.createLinearGradient(cx + 90 * s, 0, cx + 320 * s, 0); hg.addColorStop(0, 'rgba(255,250,210,.75)'); hg.addColorStop(1, 'rgba(255,250,210,0)'); c.fillStyle = hg; c.beginPath(); c.moveTo(cx + 90 * s, cy - 16 * s); c.lineTo(cx + 330 * s, cy - 60 * s); c.lineTo(cx + 330 * s, cy + 30 * s); c.lineTo(cx + 90 * s, cy - 6 * s); c.closePath(); c.fill();
+  },
+  police(c, x, y, w, h, R) {
+    const g = c.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, '#d0102a'); g.addColorStop(0.5, '#2a0a3a'); g.addColorStop(1, '#1040e0'); c.fillStyle = g; c.fillRect(x, y, w, h);
+    c.fillStyle = 'rgba(0,0,0,.25)'; for (let yy = y; yy < y + h; yy += 7) for (let xx = x + ((yy / 7) % 2) * 3.5; xx < x + w; xx += 7) { c.beginPath(); c.arc(xx, yy, 1.6, 0, 6.29); c.fill(); }
+    const px = x + w * (0.36 + R() * 0.1), py = y + h, s = Math.min(h / 330, w / 330); c.fillStyle = '#05040a';
+    c.beginPath(); c.arc(px, py - 236 * s, 26 * s, 0, 6.29); c.fill(); c.beginPath(); c.moveTo(px - 48 * s, py); c.lineTo(px - 40 * s, py - 150 * s); c.lineTo(px - 52 * s, py - 196 * s); c.lineTo(px + 48 * s, py - 200 * s); c.lineTo(px + 44 * s, py - 150 * s); c.lineTo(px + 52 * s, py); c.fill();
+    c.lineWidth = 18 * s; c.strokeStyle = '#05040a'; c.lineCap = 'round'; c.beginPath(); c.moveTo(px + 40 * s, py - 186 * s); c.lineTo(px + 96 * s, py - 236 * s); c.lineTo(px + 124 * s, py - 272 * s); c.stroke(); c.save(); c.translate(px + 124 * s, py - 272 * s); c.rotate(-0.95); c.fillRect(-4 * s, -8 * s, 44 * s, 14 * s); c.fillRect(0, 2 * s, 12 * s, 20 * s); c.restore(); c.fillStyle = 'rgba(255,240,180,.9)'; c.beginPath(); c.arc(px + 152 * s, py - 312 * s, 6 * s, 0, 6.29); c.fill(); c.fillStyle = '#05040a';
+    c.beginPath(); c.moveTo(px - 42 * s, py - 186 * s); c.lineTo(px - 80 * s, py - 120 * s); c.lineTo(px - 70 * s, py - 70 * s); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.85)'; c.font = `900 ${Math.round(h * 0.09)}px "Black Han Sans",Impact,sans-serif`; c.textAlign = 'left'; c.fillText('WANTED', x + w * 0.3, y + h * 0.18);
+  },
+  subway(c, x, y, w, h, R) {
+    c.fillStyle = '#0a0a12'; c.fillRect(x, y, w, h); const vx = x + w / 2, vy = y + h * 0.46;
+    for (let i = 0; i < 9; i++) { const k = 1 - i / 9, rw = w * 0.9 * k, rh = h * 0.9 * k; c.strokeStyle = `rgba(122,74,208,${0.15 + 0.6 * (1 - k)})`; c.lineWidth = 3; c.strokeRect(vx - rw / 2, vy - rh / 2, rw, rh); c.fillStyle = 'rgba(255,226,160,.8)'; c.fillRect(vx - rw / 2 + 4, vy - 2, 6 * k + 2, 3); c.fillRect(vx + rw / 2 - 10 * k - 4, vy - 2, 6 * k + 2, 3); }
+    const tw = w * 0.42, th = h * 0.5, tx = vx - tw / 2, ty = vy - th * 0.3; c.fillStyle = '#d8dce2'; c.fillRect(tx, ty, tw, th); c.fillStyle = '#14181e'; c.fillRect(tx + tw * 0.1, ty + th * 0.1, tw * 0.8, th * 0.36); c.fillStyle = '#7a4ad0'; c.fillRect(tx, ty + th * 0.62, tw, th * 0.08); c.fillStyle = '#ff9a2a'; c.fillRect(tx + tw * 0.3, ty + th * 0.02, tw * 0.4, th * 0.06);
+    c.fillStyle = '#fff6d0'; c.shadowColor = '#fff6d0'; c.shadowBlur = 20; for (const sx of [0.15, 0.85]) { c.beginPath(); c.arc(tx + tw * sx, ty + th * 0.82, tw * 0.05, 0, 6.29); c.fill(); } c.shadowBlur = 0;
+  },
+  // 전체 그림: 기울어진 패널 4장 + 로고
+  draw(cv, seed = 1, logo = true, maxW = 0) {
+    const c = cv.getContext('2d'), W = cv.width, H = cv.height, R = this.rng(seed); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#05060a'; c.fillRect(0, 0, W, H);
+    const rot = Math.floor(R() * 4), order = [0, 1, 2, 3].map(i => (i + rot + (seed % 4)) % 4), F = [this.sunset, this.night, this.police, this.subway];
+    const sk = W * 0.06, g = Math.max(6, W * 0.008); const P = [[[-sk, -10], [W * 0.58 + sk, -10], [W * 0.5, H + 10], [-sk, H + 10]], [[W * 0.58 + sk + g, -10], [W + 10, -10], [W + 10, H * 0.48], [W * 0.54 + g, H * 0.48]], [[W * 0.54 + g - 2, H * 0.48 + g], [W * 0.78, H * 0.48 + g], [W * 0.74, H + 10], [W * 0.5 + g, H + 10]], [[W * 0.78 + g, H * 0.48 + g], [W + 10, H * 0.48 + g], [W + 10, H + 10], [W * 0.74 + g, H + 10]]];
+    P.forEach((p, i) => { c.save(); c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (let k = 1; k < 4; k++) c.lineTo(p[k][0], p[k][1]); c.closePath(); c.clip(); const xs = p.map(q => q[0]), ys = p.map(q => q[1]); const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); F[order[i]].call(this, c, x0, y0, x1 - x0, y1 - y0, R); c.restore();
+      c.strokeStyle = '#000'; c.lineWidth = g * 1.4; c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (let k = 1; k < 4; k++) c.lineTo(p[k][0], p[k][1]); c.closePath(); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = Math.max(1.5, g * 0.25); c.stroke(); });
+    const vg = c.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)'); c.fillStyle = vg; c.fillRect(0, 0, W, H);
+    if (logo) { let s = Math.min(W * 0.11, H * 0.2); const mw = maxW || W * 0.6; c.font = `900 ${s}px "Black Han Sans",Impact,sans-serif`; const tw = c.measureText('SEOBULY').width * 1.05; if (tw > mw) s *= mw / tw; this.logo(c, Math.max(W * 0.04, s * 0.3), H * 0.05 + s * 0.1, s); }
+  },
+  logo(c, x, y, s) {
+    c.save(); c.translate(x, y); c.rotate(-0.06); c.textAlign = 'left'; c.textBaseline = 'top';
+    const t = (txt, yy, size, fill, sw) => { c.font = `900 ${size}px "Black Han Sans",Impact,sans-serif`; c.lineJoin = 'round'; c.lineWidth = sw; c.strokeStyle = '#000'; c.strokeText(txt, 0, yy); c.fillStyle = fill; c.fillText(txt, 0, yy); };
+    c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = s * 0.2; c.shadowOffsetY = s * 0.06; t('SEOBULY', 0, s, '#ffffff', s * 0.16); c.shadowBlur = 0; c.shadowOffsetY = 0;
+    const g = c.createLinearGradient(0, s * 0.9, 0, s * 1.9); g.addColorStop(0, '#ffe14a'); g.addColorStop(1, '#ff7a2a'); t('CITY', s * 0.92, s * 0.95, g, s * 0.15);
+    c.font = `900 ${Math.round(s * 0.24)}px "Noto Sans KR",sans-serif`; const bw = c.measureText('서불리 시티 3D · ONLINE').width + s * 0.4; c.fillStyle = '#ff2a6a'; c.fillRect(s * 2.05, s * 1.25, bw, s * 0.38); c.fillStyle = '#fff'; c.fillText('서불리 시티 3D · ONLINE', s * 2.25, s * 1.31);
+    c.restore();
+  },
+  // 시작 화면에 붙이기
+  mount() {
+    const L = document.getElementById('lobby'); if (!L || this.cv) return; const cv = this.cv = document.createElement('canvas'); cv.id = 'lobbyArt'; L.prepend(cv);
+    const st = document.createElement('style'); st.textContent = `
+#lobby{background:#05060a!important;justify-content:flex-end!important;align-items:center!important;padding:clamp(10px,2vw,28px)!important}
+#lobbyArt{position:fixed;inset:0;width:100%;height:100%;z-index:0;animation:lzoom 14s ease-in-out infinite alternate;transform-origin:30% 40%}
+@keyframes lzoom{from{transform:scale(1.02)}to{transform:scale(1.09) translate(-1%,-1%)}}
+#lobby .card{position:relative;z-index:1;width:min(560px,100%)!important;grid-template-columns:1fr!important;background:linear-gradient(180deg,rgba(6,7,12,.9),rgba(6,7,12,.84))!important;border:0!important;border-left:5px solid #ffcc33!important;border-radius:6px!important;box-shadow:0 30px 80px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.06)!important;max-height:calc(100vh - 20px);overflow:auto}
+#lobby .card>div:nth-child(2){display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:start}#lobby #preview{max-height:230px;aspect-ratio:3/4;border-radius:6px!important}#lobby .cust{max-height:230px!important;margin-top:0!important}
+#lobby .card>div:nth-child(2) .row{grid-column:1/-1}
+#lobby .logo{font-family:'Black Han Sans',Impact,sans-serif!important;font-size:clamp(28px,4.4vw,40px)!important;background:none!important;-webkit-text-fill-color:#fff!important;color:#fff!important;-webkit-text-stroke:0;letter-spacing:0!important;text-shadow:3px 3px 0 #000,0 0 22px rgba(255,204,51,.25);transform:skewX(-6deg)}
+#lobby .logo small{color:#ffcc33!important;-webkit-text-fill-color:#ffcc33!important;letter-spacing:3px!important}
+#lobby .field label{color:#ffcc33!important;text-transform:uppercase;letter-spacing:.5px}
+#lobby .inp,#lobby select.inp{background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:4px!important}
+#lobby .btn{position:relative;border-radius:3px!important;background:#11131b!important;color:#fff!important;border:1px solid rgba(255,255,255,.14)!important;box-shadow:inset 4px 0 0 #ffcc33,0 6px 18px rgba(0,0,0,.4)!important;font-family:'Black Han Sans','Noto Sans KR',sans-serif!important;font-weight:400!important;letter-spacing:.5px;text-align:left;padding-left:18px!important;transition:background .12s,color .12s,transform .08s!important}
+#lobby .btn:hover,#lobby .btn:active{background:#ffcc33!important;color:#111!important;transform:translateX(3px)}
+#lobby .btn.b2{box-shadow:inset 4px 0 0 #2ae07a,0 6px 18px rgba(0,0,0,.4)!important}#lobby .btn.b2:hover,#lobby .btn.b2:active{background:#2ae07a!important}
+#lobby .btn.b3{box-shadow:inset 4px 0 0 #4fd2ff,0 6px 18px rgba(0,0,0,.4)!important}#lobby .btn.b3:hover,#lobby .btn.b3:active{background:#4fd2ff!important}
+#lobby #quickBtn{font-size:19px!important;padding-top:16px!important;padding-bottom:16px!important;background:linear-gradient(90deg,#1fbf62,#0f7a3e)!important;box-shadow:0 8px 24px rgba(31,191,98,.35)!important}#lobby #soloBtn{font-size:17px!important}
+#lobby .btn small{display:block;font-family:'Noto Sans KR',sans-serif;font-size:11px;opacity:.75}
+#lobby .tip{color:#8a92a6!important}
+#langSw{position:absolute;top:12px;right:52px;display:flex;border:1px solid rgba(255,255,255,.2);border-radius:999px;overflow:hidden;z-index:10}#langSw button{border:0;padding:6px 10px;background:transparent;color:#cfd6ea;font:800 12px 'Noto Sans KR',sans-serif}#langSw button.on{background:#ffcc33;color:#111}
+@media(max-width:760px){#lobby{justify-content:center!important;align-items:flex-start!important}#lobby .card{margin-top:min(34vh,260px)}#lobby .card>div:nth-child(2){grid-template-columns:110px 1fr}}
+@media(max-height:520px) and (orientation:landscape){#lobby .card{margin-top:0;width:min(470px,62vw)!important}}`;
+    document.head.appendChild(st);
+    let seed = (Date.now() / 1000) | 0; const draw = () => { const dpr = Math.min(1.5, devicePixelRatio || 1); const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } const card = L.querySelector('.card'); const cw = card ? card.getBoundingClientRect().width : 560; const side = innerWidth > 760 && !(innerHeight < 520 && innerWidth < 1000 && false); const mw = (side ? innerWidth - cw - 70 : innerWidth * 0.86) * dpr; this.draw(cv, seed, true, Math.max(160 * dpr, mw)); };
+    const go = () => { try { draw(); } catch (e) { } }; go(); addEventListener('resize', go); try { document.fonts && document.fonts.ready.then(go); } catch (e) { }
+    this._iv = setInterval(() => { if (G.started || L.classList.contains('hidden')) { clearInterval(this._iv); return; } seed++; cv.style.transition = 'opacity .5s'; cv.style.opacity = '0'; setTimeout(() => { go(); cv.style.opacity = '1'; }, 520); }, 9000);
+  },
+};
+try { if (document.readyState === 'loading') addEventListener('DOMContentLoaded', () => LOBBYART.mount()); else LOBBYART.mount(); } catch (e) { }
+
+
+// ================= 영어 지원 (English) =================
+// · 시작 화면 오른쪽 위 '한국어 | English' 로 바꾼다 (이 기기에 저장 · 바꾸면 새로고침)
+// · 화면 글자(시작 화면 · 화면 표시 · 메뉴 · 알림 · 버튼)를 사전으로 바꾼다. 3D 간판 · 지도 그림 글씨는 그대로
+const I18N_EN = {
+  // ---- 시작 화면 ----
+  '서불리 시티': 'SEOBULY CITY', '닉네임': 'Nickname', '이름': 'Name', '그래픽 품질': 'Graphics', '최고 (울트라 · 그림자 4K · 블룸 · 잔디)': 'Ultra (4K shadows · bloom · grass)', '높음': 'High', '보통': 'Medium', '낮음 (저사양 폰)': 'Low (low-end phones)', '낮음': 'Low', '최고': 'Ultra',
+  '비공개방': 'Private room', '— 공개방 목록에 안 보이고, 방 코드로만 들어와요': '— hidden from the list, join by code only', '비공개방 만들기': 'Create private room', '방 코드가 생겨요': 'you get a room code', '방 코드': 'Room code', '참가하기': 'Join', '공개방 20개': '20 public rooms', '새로고침': 'Refresh', '빠른 참가': 'Quick join', '혼자 플레이': 'Play solo', '랜덤 외형': 'Random look', '바로 참가하기': 'Join now',
+  '계정': 'Account', '— 위 닉네임 + 비밀번호': '— nickname above + password', '비밀번호 (4자 이상)': 'Password (4+ chars)', '로그인': 'Log in', '가입': 'Sign up', '로그아웃': 'Log out', '관리자': 'Admin', '확인': 'OK', '인원 확인 중…': 'Checking players…', '세계 생성 중…': 'Generating world…', '방': 'room',
+  '서불리 · 지올르 · 이벤트광장 · 디산베이 · 캥지베, 시모느 아일랜드, 그리고 고립된 아가톤섬.': 'Seobuly · Jiolle · Event Plaza · Disan Bay · Kaengjibe, Simone Island and the isolated Agaton Island.',
+  '총, 도끼, 차, 오토바이, 말, 춤, 건축 의뢰까지 — 하고 싶은 거 다 해.': 'Guns, axes, cars, bikes, horses, dancing, building — do whatever you want.',
+  '서불리 시티 3D · ONLINE': 'SEOBULY CITY 3D · ONLINE',
+  // ---- 지역 · 장소 ----
+  '서불리': 'Seobuly', '지올르': 'Jiolle', '이벤트광장': 'Event Plaza', '캥지베': 'Kaengjibe', '디산베이': 'Disan Bay', '시모느 아일랜드': 'Simone Island', '쿠알프스드': 'Kualpsd', '치가커렌': 'Chigakeren', '아가톤섬': 'Agaton Island', '바다': 'Sea',
+  '서불리 다운타운': 'Seobuly Downtown', '서불리 북부 주거지': 'North Seobuly Homes', '서불리 금융가': 'Seobuly Financial', '서불리 남부 상가': 'South Seobuly Shops', '서불리 항구': 'Seobuly Port', '지올르 서부 공단': 'West Jiolle Industrial', '지올르 물류단지': 'Jiolle Logistics', '지올르 주택가': 'Jiolle Homes', '캥지베 시장통': 'Kaengjibe Market', '레드 크루 구역': 'Red Crew Turf', '블루 독스 구역': 'Blue Dogs Turf', '디산베이 호숫가': 'Disan Bay Lakeside', '디산베이 읍내': 'Disan Bay Town', '디산베이 목장': 'Disan Bay Ranch', '쿠알프스드 스키 마을': 'Kualpsd Ski Village', '쿠알프스드 설봉 지대': 'Kualpsd Peaks', '쿠알프스드 빙호': 'Kualpsd Ice Lake', '치가커렌 구시가': 'Chigakeren Old Town', '치가커렌 오아시스': 'Chigakeren Oasis', '치가커렌 메사 협곡': 'Chigakeren Mesa', '광장 북문': 'Plaza North Gate', '서불리 중앙시장': 'Seobuly Central Market',
+  '서불리역': 'Seobuly Stn', '광장역': 'Plaza Stn', '지올르역': 'Jiolle Stn', '캥지베시장역': 'Kaengjibe Market Stn', '서불리북부역': 'North Seobuly Stn', '1호선': 'Line 1', '2호선': 'Line 2',
+  '클럽과 카지노가 있는 중앙 공원': 'Central park with a club and casino', '메인 도시 · 마천루 중심가': 'Main city · skyscraper center', '평화로운 공장 도시': 'Peaceful factory town', '갱단이 지배하는 동네 · 위험': 'Gang-ruled area · dangerous', '자연친화적인 시골 마을': 'Nature-friendly village', '남동쪽 휴양 섬': 'Southeast resort island',
+  // ---- 화면 표시 ----
+  '혼자 플레이': 'Solo play', '지도': 'Map', '밥': 'Food', '물': 'Water', '잠': 'Sleep', '주먹': 'Fist', '맑음': 'Clear', '흐림': 'Cloudy', '비': 'Rain', '눈': 'Snow', '안개': 'Fog', '밤': 'Night', '폰': 'Phone',
+  '이동': 'Move', '달리기': 'Run', '점프': 'Jump', '상호작용': 'Interact', '타기': 'Enter', '손 칸': 'Hand', '소지품': 'Items', '공격': 'Attack', '조준': 'Aim', '재장전': 'Reload', '상승': 'Up', '하강': 'Down', '브레이크': 'Brake', '드리프트': 'Drift', '경적': 'Horn', '내리기': 'Exit', '세워주세요': 'Stop here', '던지기': 'Throw', '설치': 'Place', '쓰기': 'Use', '휘두르기': 'Swing', '쏘기': 'Shoot', '액셀': 'Gas', '핸들': 'Steer', '기폭': 'Detonate', '누르기': 'Tap',
+  '튜토리얼': 'Tutorial', '휴대폰 열기': 'Open phone', '건너뛰기': 'Skip', '다음': 'Next', '닫기': 'Close', '취소': 'Cancel', '저장': 'Save', '켜짐': 'On', '꺼짐': 'Off', '전체 지도': 'World map', '나': 'Me', '북': 'N', '남': 'S', '동': 'E', '서': 'W', '북동': 'NE', '북서': 'NW', '남동': 'SE', '남서': 'SW',
+  // ---- 폰 메뉴 ----
+  '주요': 'Main', '생활': 'Life', '사회': 'Social', '설정': 'Settings', '가이드': 'Guide', '경찰 신고 (112)': 'Call police (112)', '구급상자 사용': 'Use medkit', '내 차 부르기': 'Call my car', '도시락 먹기': 'Eat lunchbox', '반려동물 부르기': 'Call pet', '사진 모드': 'Photo mode', '서불리 일보': 'Seobuly Daily', '쉬운 조작 · 끼임 탈출': 'Easy controls · get unstuck', '연출 (컷신)': 'Cutscenes', '인트로 다시 보기': 'Replay intro', '장소 찾기': 'Find places', '정치 · 경제': 'Politics · Economy', '직업': 'Jobs', '춤': 'Dance', '친구 초대 (방 코드 · 링크)': 'Invite friends (code · link)', '성능 자동 조절': 'Auto performance', '왼손 모드': 'Left-hand mode', '택시': 'Taxi', '지하철': 'Subway', '버스': 'Bus', '시내버스': 'City bus', '교통카드': 'Transit card', '채팅': 'Chat', '송금': 'Send money', '은행': 'Bank', '랭킹': 'Ranking', '업적': 'Achievements', '칭호': 'Titles', '도감': 'Collection', '통계': 'Stats', '자격증': 'Licenses', '일': 'Work', '집': 'Home', '차량': 'Vehicles', '무기': 'Weapons', '가방': 'Bag', '손': 'Hand',
+  // ---- 물건 · 무기 ----
+  '도끼': 'Axe', '권총': 'Pistol', '기관단총': 'SMG', '산탄총': 'Shotgun', '소총': 'Rifle', '저격소총': 'Sniper rifle', '야구방망이': 'Bat', '수류탄': 'Grenade', '시한폭탄': 'Time bomb', '지뢰': 'Mine', 'C4 폭약': 'C4', '연막탄': 'Smoke grenade', '화염병': 'Molotov', '섬광탄': 'Flashbang', '도시락': 'Lunchbox', '구급상자': 'Medkit', '음료': 'Drink', '생수': 'Water', '에너지바': 'Energy bar', '에너지드링크': 'Energy drink', '나무': 'Wood', '목재': 'Lumber', '고기': 'Meat', '물고기': 'Fish', '낚싯대': 'Fishing rod', '정비키트': 'Repair kit', '주유통': 'Jerry can', '건초': 'Hay', '입장권': 'Ticket', '출소카드': 'Release card', '탄약': 'Ammo', '맨손': 'Bare hands', '열쇠': 'Keys',
+  '손에 들기': 'Hold', '가방에 넣기': 'Put in bag', '손으로 꺼내기': 'Take out', '먹기/쓰기': 'Eat/Use', '내려놓기': 'Drop', '칸을 눌러 고르기': 'Tap a slot', '바로 쓰는 칸 · 화면 아래': 'quick slots · bottom of screen', '보관 · 쓰려면 손으로 꺼낸다': 'storage · move to hand to use',
+  // ---- 사람 · 직업 ----
+  '경찰': 'Police', '시민': 'Citizen', '의사': 'Doctor', '군인': 'Soldier', '농부': 'Farmer', '교사': 'Teacher', '학생': 'Student', '딜러': 'Dealer', '어부': 'Fisher', '가수': 'Singer', '화가': 'Painter', '기자': 'Reporter', '역무원': 'Station staff', '무직': 'Unemployed', '방장': 'Host', '갱단': 'Gang', '환경미화원': 'Street cleaner', '공사 인부': 'Construction worker', '회사원': 'Office worker', '은퇴자': 'Retiree',
+  '말 걸기': 'Talk', '시민에게 말 걸기': 'Talk to citizen', '역무원에게 묻기': 'Ask staff', '옆 사람에게 말 걸기': 'Talk to passenger',
+  // ---- 탈것 ----
+  '세단': 'Sedan', '경차': 'Compact', '스포츠카': 'Sports car', '슈퍼카': 'Supercar', '판매용 차량': 'Car for sale', '하차': 'Get out', '탑승': 'Get in', '동승하기': 'Ride along', '말 타기': 'Ride horse', '말에서 내리기': 'Dismount',
+  // ---- 지하철 · 버스 ----
+  '개찰구': 'Gates', '대합실': 'Concourse', '승강장': 'Platform', '타는 곳': 'Platform', '나가는 곳': 'Exit', '출구': 'Exit', '종착역': 'Terminus', '환승역': 'Transfer stn', '갈아타는 곳': 'Transfer', '발매기 (교통카드 · 노선 요금)': 'Ticket machine (card · fares)', '고객안내센터 (노선 안내 · 역무원)': 'Info center (routes · staff)', '역 편의점 (먹을거리 · 음료)': 'Station store (snacks · drinks)', 'ATM (카드 입출금)': 'ATM (card)', '의자에 앉기': 'Sit down', '자리에 앉기': 'Take a seat', '앉기': 'Sit', '의자에서 쪽잠 (30초 · 기력 +20)': 'Nap on bench (30s · energy +20)', '벤치에서 쪽잠 (30초 · 기력 +20)': 'Nap on bench (30s · energy +20)',
+  '지하 1층 대합실': 'B1 Concourse', '지하 2층 1호선': 'B2 Line 1', '지하 3층 2호선': 'B3 Line 2', '정차 중': 'stopped', '곧 도착': 'arriving', '방금 출발': 'just left', '열차가 출발합니다': 'Train departing', '열차 정차 중': 'Train stopped', '열차 들어오는 중': 'Train arriving', '스크린도어에 기대지 마세요': 'Do not lean on the doors', '타는 곳과 열차 사이가 넓습니다': 'Mind the gap', '환승역입니다 · 계단으로 갈아타세요': 'Transfer station · use the stairs', '이 승강장은 종착역입니다': 'This platform is the terminus', '종착역입니다 · 모두 내리세요': 'Terminus · all passengers off',
+  '간선': 'Trunk', '지선': 'Local', '순환': 'Circular', '광역': 'Express', '버스 도착 안내': 'Bus arrivals', '이 정류장은 지금 다니는 버스가 없다': 'No buses serve this stop now', '버스 정류장': 'Bus stop',
+  '교통카드를 찍어야 들어갈 수 있다 (개찰구 앞에서 E)': 'Tap your transit card to enter (E at the gate)', '교통카드를 찍고 들어와야 탈 수 있다': 'Tap your card at the gate to ride', '개찰구에서 교통카드를 찍고 들어와야 탈 수 있다': 'Tap your card at the gate to ride', '개찰구를 나왔다 — 다시 타려면 카드를 또 찍어야 한다': 'You left the gates — tap again to ride again',
+  '앉아서 쉬는 중 — 스태미나 · 체력 · 기력이 조금씩 찬다 (움직이면 일어난다)': 'Resting — stamina, health and energy recover (move to stand up)', '자리에 앉았다 — 움직이면 일어난다': 'Seated — move to stand up',
+  // ---- 폭발물 ----
+  '수류탄 투척 — 3초 뒤 폭발': 'Grenade out — 3s', '시한폭탄 투척 — 5초 뒤 폭발!': 'Time bomb — 5 seconds!', '연막탄 투척 — 곧 연기가 퍼진다': 'Smoke out', '화염병 투척 — 깨진 자리에 불이 붙는다': 'Molotov out', '섬광탄 투척 — 눈 감아!': 'Flashbang — close your eyes!', '뜨거워! 불 밖으로 나가자': 'Hot! Get out of the fire', '칸이 모자라서 주울 수 없다 — 소지품(가방)에서 정리하자': 'No free slot — clear your bag first',
+  // ---- 자주 나오는 말 ----
+  '돈이 모자라다': 'Not enough money', '잔액이 모자라다 (현금+카드)': 'Not enough balance (cash+card)', '요금이 모자라다 (현금+카드)': 'Not enough money for the fare', '버스가 막 떠났다': 'The bus just left', '버스에서 내렸다': 'Got off the bus', '교통카드를 샀다': 'Bought a transit card', '저장했다': 'Saved', '사망': 'Dead', '다시 살아났다': 'Respawned', '서불리 병원': 'Seobuly Hospital', '체포': 'Arrested', '수감': 'Jailed', '벌금': 'Fine', '수배': 'Wanted', '현금': 'Cash', '카드': 'Card', '체력': 'Health', '스태미나': 'Stamina', '기력': 'Energy', '포만감': 'Fullness', '수분': 'Hydration', '무료': 'Free', '보유': 'owned', '없음': 'None', '전체': 'All', '기타': 'Other', '휴식': 'Rest', '쪽잠': 'Nap',
+  '남자': 'Male', '여자': 'Female', '성별': 'Gender', '체형': 'Body', '피부': 'Skin', '눈매': 'Eyes', '눈썹': 'Brows', '헤어': 'Hair', '상의': 'Top', '하의': 'Bottom', '모자': 'Hat', '수염': 'Beard', '신발': 'Shoes', '안경': 'Glasses', '가방 종류': 'Bag type', '머리색': 'Hair color', '키': 'Height', '몸무게': 'Weight',
+};
+// 긴 글 안에서 바꿔 쓰는 말 (길이 긴 것부터)
+const I18N_PH = [
+  ['교통카드', 'transit card'], ['정류장', 'stop'], ['방면', 'bound'], ['번 출구', ' Exit'], ['출구', 'Exit'], ['개찰구', 'gates'], ['승강장', 'platform'], ['대합실', 'concourse'], ['갈아타기', 'transfer'], ['환승', 'transfer'], ['열차', 'train'], ['지하철', 'subway'], ['지하', 'B'], ['버스', 'bus'], ['택시', 'taxi'], 
+  ['내리기', 'get off'], ['타기', 'board'], ['들어가기', 'enter'], ['나가기', 'leave'], ['사기', 'buy'], ['팔기', 'sell'], ['먹기', 'eat'], ['마시기', 'drink'], ['열기', 'open'], ['닫기', 'close'], ['보기', 'view'], ['찾기', 'find'], ['부르기', 'call'], ['계단으로 내려가기', 'take the stairs down'], ['계단', 'stairs'], ['에스컬레이터', 'escalator'],
+  ['서불리', 'Seobuly'], ['지올르', 'Jiolle'], ['이벤트광장', 'Event Plaza'], ['캥지베', 'Kaengjibe'], ['디산베이', 'Disan Bay'], ['시모느', 'Simone'], ['쿠알프스드', 'Kualpsd'], ['치가커렌', 'Chigakeren'], ['아가톤섬', 'Agaton Isl.'], ['광장', 'Plaza'], ['역무원', 'staff'], ['지역', 'area'],
+  ['맑음', 'Clear'], ['흐림', 'Cloudy'], ['혼자 플레이', 'Solo'], ['공개방', 'Public room '], ['비공개방', 'Private room'], ['참가자', 'guest'], ['방장', 'host'],
+  ['구역', 'District'], ['호선', ' Line'],
+  ['경찰', 'police'], ['병원', 'hospital'], ['은행', 'bank'], ['편의점', 'store'], ['식당', 'restaurant'], ['카페', 'cafe'], ['카지노', 'casino'], ['클럽', 'club'], ['학교', 'school'], ['공장', 'factory'], ['주유소', 'gas station'], ['총포사', 'gun shop'], ['옷가게', 'clothing store'],
+  ['돈', 'money'], ['요금', 'fare'], ['무료', 'free'], ['현금', 'cash'], ['카드', 'card'], ['결제', 'paid'], 
+  ['체력', 'HP'], ['스태미나', 'stamina'], ['기력', 'energy'], ['수분', 'water'], ['포만감', 'fullness'],
+  ['문이 열립니다', 'doors opening'], ['문 열림', 'doors open'], ['문 닫힘', 'doors closed'], ['도착', 'arrive'], ['출발', 'depart'], ['정차 중', 'stopped'], ['다음 역', 'next stn'], ['다음 정류장', 'next stop'], ['종착', 'terminus'],
+  ['수류탄', 'grenade'], ['시한폭탄', 'time bomb'], ['지뢰', 'mine'], ['연막탄', 'smoke grenade'], ['화염병', 'molotov'], ['섬광탄', 'flashbang'], ['폭발', 'explode'], ['설치', 'place'], ['던지기', 'throw'],
+  ['저장', 'save'], ['취소', 'cancel'], ['켜짐', 'on'], ['꺼짐', 'off'], ['그래픽', 'graphics'], ['설정', 'settings'],
+];
+Object.assign(I18N_EN, {
+  '남성형': 'Masculine', '여성형': 'Feminine', '마른': 'Slim', '근육질': 'Muscular', '통통': 'Chubby', '눈 색': 'Eye color', '갈색': 'Brown', '파랑': 'Blue', '녹색': 'Green', '헤이즐': 'Hazel', '검정': 'Black', '얼굴형': 'Face', '계란형': 'Oval', '동그란 얼굴': 'Round face', '긴 얼굴': 'Long face', '각진 턱': 'Square jaw', 'V라인': 'V-line',
+  '보통 눈': 'Normal eyes', '큰 눈': 'Big eyes', '가는 눈': 'Narrow eyes', '동그란 눈': 'Round eyes', '처진 눈': 'Droopy eyes', '올라간 눈': 'Upturned eyes', '진한 눈썹': 'Thick brows', '얇은 눈썹': 'Thin brows', '아치형': 'Arched', '일자 눈썹': 'Straight brows', '코': 'Nose', '보통 코': 'Normal nose', '작은 코': 'Small nose', '큰 코': 'Big nose', '오똑한 코': 'High nose', '피부 특징': 'Skin marks', '주근깨': 'Freckles', '점': 'Mole', '홍조': 'Blush',
+  '숏컷': 'Short', '가르마펌': 'Parted perm', '반삭': 'Buzz', '투블럭': 'Two-block', '올백': 'Slicked back', '생머리 장발': 'Long straight', '웨이브 장발': 'Long wavy', '포니테일': 'Ponytail', '양갈래': 'Pigtails', '똥머리': 'Bun', '단발': 'Bob', '곱슬': 'Curly', '아프로': 'Afro', '스파이키': 'Spiky', '모히칸': 'Mohawk', '삭발': 'Shaved',
+  '반팔티': 'T-shirt', '줄무늬티': 'Striped tee', '긴팔티': 'Long sleeve', '셔츠': 'Shirt', '니트': 'Knit', '후드티': 'Hoodie', '재킷': 'Jacket', '롱코트': 'Long coat', '원피스': 'Dress', '나시': 'Tank top', '정장': 'Suit', '경찰복': 'Police uniform', '의사 가운': 'Doctor coat', '조끼(작업복)': 'Work vest', '맨투맨': 'Sweatshirt', '터틀넥': 'Turtleneck', '카라티': 'Polo', '블라우스': 'Blouse', '크롭티': 'Crop top', '가디건': 'Cardigan', '청자켓': 'Denim jacket', '패딩': 'Puffer', '니트조끼+셔츠': 'Knit vest + shirt', '상의 색': 'Top color',
+  '청바지': 'Jeans', '슬랙스': 'Slacks', '와이드 팬츠': 'Wide pants', '카고바지': 'Cargo pants', '레깅스': 'Leggings', '반바지': 'Shorts', '치마': 'Skirt', '롱스커트': 'Long skirt', '부츠컷': 'Bootcut', '조거팬츠': 'Joggers', '버뮤다': 'Bermuda', '트레이닝 반바지': 'Gym shorts', '숏팬츠': 'Hot pants', '미니스커트': 'Mini skirt', '플리츠': 'Pleated', '테니스스커트': 'Tennis skirt', 'H라인': 'Pencil skirt', '미디스커트': 'Midi skirt', '하의 색': 'Bottom color', '신발 색': 'Shoe color',
+  '야구모자': 'Cap', '비니': 'Beanie', '중절모': 'Fedora', '안전모': 'Hard hat', '경찰모': 'Police cap', '두건': 'Bandana', '버킷햇': 'Bucket hat', '베레모': 'Beret', '모자 색': 'Hat color', '선글라스': 'Sunglasses', '액세서리': 'Accessory', '목걸이': 'Necklace', '귀걸이': 'Earrings', '손목시계': 'Watch', '백팩': 'Backpack', '크로스백': 'Crossbag', '목도리': 'Scarf', '수염 자국': 'Stubble', '턱수염': 'Beard',
+  '나이': 'Age', '성인': 'Adult', '어린이': 'Child', '노인': 'Elder', '상의 무늬': 'Top pattern', '무지': 'Plain', '스트라이프': 'Stripes', '체크': 'Check', '도트': 'Dots', '헤링본': 'Herringbone', '카모': 'Camo', '하의 무늬': 'Bottom pattern', '신발 모양': 'Shoes', '운동화': 'Sneakers', '구두': 'Dress shoes', '로퍼': 'Loafers', '워커': 'Boots', '첼시부츠': 'Chelsea boots', '플랫슈즈': 'Flats', '슬리퍼': 'Slippers',
+  '완료!': 'Done!', '팁 · 이달의 목표는 달마다 바뀐다': 'Tip · monthly goals change every month', '확인 실패': 'Check failed', '조작법': 'Controls', 'F1 조작법': 'F1 Controls', '모바일': 'Mobile', '👫 친구 초대': '👫 Invite friends', '📋 링크 복사': '📋 Copy link', '📤 공유하기': '📤 Share', '병원 이송 중…': 'Taking you to hospital…',
+  '스테이온 라이트': 'StayOn Lite', '앱 여는 중…': 'Opening app…', '버벅거린다… (보급형이라 느리다)': 'Lagging… (budget phone)', '총포사·옷가게·음식점… 방향·거리 안내': 'Gun shop · clothes · food… directions', '돈 버는 법 · 집 · 털기 · 나무꾼 · 갱단': 'Making money · home · robbery · lumber · gangs',
+  '택시 호출': 'Call taxi', '의뢰 게시판': 'Job board', '배달 · 사진 · 사냥 · 타임어택 의뢰로 돈 벌기': 'Earn money: delivery · photos · hunting · time attack', '즐겨찾기 장소': 'Favorite places', '집 길안내': 'Navigate home', '아직 집 없다': 'No home yet', '근무 기록 · 평가': 'Work log · rating', '긴급 알바 공고': 'Urgent gigs', '채용 정보': 'Job listings', '직업별 조건 · 채용 상황': 'Requirements · openings', '이력서': 'Resume', '경력 · 자격증 · 신용 한 장으로': 'Career · licenses · credit on one page', '부동산 · 내 집': 'Real estate · My home', '교통 (버스·지하철·면허)': 'Transit (bus · subway · license)', '도움말 (새 기능 안내)': 'Help (new features)', '새 직업 · 운전면허 · 금융 · 함께 놀기': 'New jobs · driving license · finance · play together', '내 경력': 'My career', '내 위치': 'My location', '숨참기': 'Hold breath',
+  '1인칭 시점': 'First person', '금융 (예금·대출·신용)': 'Finance (savings · loans · credit)', '오늘의 목표 · 레벨': 'Daily goals · level', '알람 시계': 'Alarm clock', '건강 (운동·스트레스·119)': 'Health (exercise · stress · 119)', '놀거리 (미니게임·수집)': 'Fun (minigames · collecting)', '도시 정보 (예보·통계)': 'City info (forecast · stats)', '꾸미기 (코디·폰·이름표)': 'Style (outfits · phone · name tag)', '내 기록 (도감·탐험·목표)': 'My records (collection · exploring · goals)', 'K 키 · 글자 없이 풍경·친구 찍기': 'K · take photos without HUD',
+  '나를 공격한 사람·갱단원 신고 · 단축키 J': 'Report attackers · gang members · key J', '누르면 비공개방 만들고 코드·링크를 보여준다': 'Creates a private room and shows the code/link', '계정 로그인하면 등록': 'Log in to register', '현상금': 'Bounty', '다른 플레이어에게 현상금 걸기': 'Put a bounty on a player', '문자': 'Messages', '받은 문자함': 'Inbox', '알림 센터': 'Notifications', '위치 공유': 'Share location', '친구에게 내 위치 보내기': 'Send my location to friends', '친구 목록': 'Friends', '사람을 눌러 친구 추가': 'Tap a person to add', '사람 찾기 · 파티 · 동호회': 'Find people · party · clubs', '치안 (수배·경찰·기록)': 'Law (wanted · police · records)', '수배 없음 · 기록 0건': 'Not wanted · no records', '도시 생활': 'City life', '조례·내 가게·수사·증시·이웃·축제·칭호': 'Laws · my shop · investigations · stocks · neighbors · festivals · titles', '커뮤니티': 'Community', '서버 연결이 있어야 쓸 수 있다': 'Requires a server connection',
+  '도시 소개 30초': 'City intro 30s', '메인 화면으로': 'Back to main menu', '저장하고 로비로 돌아가요': 'Save and return to the lobby', '사격 보정 · 자동 달리기 · 끼임 탈출': 'Aim assist · auto run · get unstuck', '마우스 감도': 'Mouse sensitivity', '조작법 (F1)': 'Controls (F1)', '생활 욕구 난이도': 'Needs difficulty', '보통 · 배고픔·목마름·피로가 줄어드는 빠르기': 'Normal · how fast hunger, thirst and fatigue drop', '접근성 · 편의 설정': 'Accessibility · convenience', '돌발 사건': 'Random events', '사건 · 현상금 · 술래잡기 · 희귀품 도감': 'Events · bounties · tag · rare items', '내 평판': 'My reputation', '평범한 시민 (0)': 'Ordinary citizen (0)', '배경음악': 'Music',
+  '켜짐 — 눌러서 끄기': 'On — tap to turn off', '꺼짐 — 눌러서 켜기': 'Off — tap to turn on', '접속 중': 'Online', '대통령 선거가 시작됐다! 휴대폰 ▶ 정치에서 출마·투표 (3분)': 'Presidential election started! Phone ▶ Politics to run or vote (3 min)',
+  '휴대폰 열기 — P 키 (모바일: 폰 버튼) — 직업·지도·택시·의뢰가 전부 여기 있다': 'Open phone — P key (mobile: Phone button) — jobs, map, taxi and gigs are all here', 'P 키 (모바일: 폰 버튼) — 직업·지도·택시·의뢰가 전부 여기 있다': 'P key (mobile: Phone button) — jobs, map, taxi and gigs are all here', '지도 보기': 'View map', 'M 키 (모바일: M 버튼) — 지도를 누르면 목적지가 찍힌다': 'M key (mobile: Map button) — tap the map to set a destination', '나무 베기': 'Chop wood', '돈 벌기': 'Earn money',
+  '[총소리]': '[Gunshot]', '앞': 'ahead', '왼쪽': 'left', '오른쪽': 'right', '뒤': 'behind', '오른쪽 앞': 'front right', '왼쪽 앞': 'front left',
+});
+I18N_PH.push(['총소리', 'Gunshot'], ['오른쪽 앞', 'front right'], ['왼쪽 앞', 'front left'], ['접속 중', 'Online'], ['초마다 자동', 's auto'], ['상호작용', 'Interact'], ['탑승', 'board'], ['휴대폰', 'phone'], ['지도', 'map'], ['완료', 'done'], ['보유', 'owned'], ['튜토리얼', 'Tutorial'], ['이송 중', 'transferring']);
+I18N_PH.push(['서불리의 왕', 'King of Seobuly'], ['재벌 랭킹', 'Tycoon Ranking'], ['사상 전쟁', 'Ideology War'], ['자본주의', 'Capitalism'], ['공산주의', 'Communism'], ['전체주의', 'Totalitarianism'], ['순자산', 'Net worth'], ['선전 요원', 'Propagandist'], ['경호원', 'Bodyguard'], ['일꾼', 'Worker'], ['고용한 사람', 'Hired people'], ['돈으로 사람 쓰기', 'Buy people with money'], ['고용', 'Hire'], ['매수', 'Bribe'], ['해고', 'Fire'], ['월급', 'wages'], ['혼전', 'contested'], ['지배 현황', 'control map'], ['지배', 'controls'], ['영향력', 'influence'], ['대규모 선전', 'Mass propaganda'], ['선전', 'Propaganda'], ['집회 열기', 'Hold a rally'], ['집회', 'rally'], ['사상 바꾸기', 'Change ideology'], ['사상 고르기', 'Choose ideology'], ['사상', 'ideology'], ['시즌', 'season'], ['서민', 'Commoner'], ['알바생', 'Part-timer'], ['직장인', 'Office worker'], ['중산층', 'Middle class'], ['사장님', 'Boss'], ['갑부', 'Magnate'], ['재벌', 'Tycoon'], ['부자', 'Rich'], ['배당금', 'dividend'], ['배급금', 'ration pay'], ['통제 수당', 'control pay'], ['수배 해제', 'wanted cleared'], ['경찰 매수', 'Bribe police'], ['목표', 'Goal']);
+const I18N = {
+  lang: 'ko', cache: new Map(), ph: null, obs: null,
+  RX: [[/(\d+)일차/g, 'Day $1'], [/(\d+)구역/g, 'District $1 ·'], [/(\d+)초 뒤/g, 'in $1s'], [/(\d+)초 후/g, 'in $1s'], [/(\d+)초/g, '$1s'], [/(\d+)분/g, '$1 min'], [/(\d+)번 출구/g, 'Exit $1'], [/(\d+)번 승강장/g, 'Platform $1'], [/(\d+)번 타는 곳/g, 'Platform $1'], [/(\d+)번 버스/g, 'Bus $1'], [/(\d+)번/g, '#$1'], [/지하 (\d)층/g, 'B$1'], [/(\d+)층/g, '$1F'], [/(\d+)호선/g, 'Line $1'], [/(\d+)개/g, '$1'], [/(\d+)명/g, '$1 ppl'], [/([\d,]+)원/g, '₩$1'], [/(\S+역)행/g, 'to $1']],
+  init() {
+    try { this.lang = localStorage.getItem('sbc3d_lang') || ((navigator.language || 'ko').toLowerCase().startsWith('ko') ? 'ko' : 'en'); } catch (e) { }
+    this.ph = I18N_PH.concat(Object.entries(I18N_EN).filter(([k]) => k.length >= 3 && !/^[\s\d]/.test(k))).sort((a, b) => b[0].length - a[0].length);
+    this.switcher(); if (this.lang !== 'en') return;
+    document.documentElement.lang = 'en'; try { document.title = 'Seobuly City 3D - free browser open-world multiplayer'; } catch (e) { }
+    this.walk(document.body); this.obs = new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') this.node(m.target); else for (const n of m.addedNodes) this.walk(n); } });
+    this.obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+  },
+  has(s) { return /[가-힣]/.test(s); },
+  tr(s) {
+    if (!s || !this.has(s)) return s; const c = this.cache.get(s); if (c !== undefined) return c;
+    const lead = s.match(/^\s*/)[0], tail = s.match(/\s*$/)[0], core = s.trim(); let out = I18N_EN[core];
+    if (out === undefined) { out = core; for (const [re, v] of this.RX) out = out.replace(re, v); for (const [k, v] of this.ph) if (out.includes(k)) out = out.split(k).join(v);
+      out = out.replace(/([A-Za-z0-9)])\s?(을|를|이|가|은|는|의|에서|으로|로|와|과|에게|에)(?=[\s·,.!?—)]|$)/g, '$1').replace(/\s{2,}/g, ' '); }
+    out = lead + out + tail; if (this.cache.size > 6000) this.cache.clear(); this.cache.set(s, out); return out;
+  },
+  skip(n) { const p = n.nodeType === 3 ? n.parentElement : n; return !!(p && p.closest && p.closest('#chatLog,#chatIn,.noTr,#nameIn')); },
+  node(n) { if (n.nodeType === 3) { const v = n.nodeValue; if (this.has(v) && !this.skip(n)) { const t = this.tr(v); if (t !== v) n.nodeValue = t; } } },
+  walk(root) {
+    if (!root) return; if (root.nodeType === 3) { this.node(root); return; } if (root.nodeType !== 1) return; const tag = root.tagName; if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'CANVAS') return;
+    for (const a of ['placeholder', 'title', 'aria-label']) { const v = root.getAttribute && root.getAttribute(a); if (v && this.has(v)) root.setAttribute(a, this.tr(v)); }
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT); let n = w.currentNode; while (n) { if (n.nodeType === 3) this.node(n); else if (n !== root && n.getAttribute) for (const a of ['placeholder', 'title', 'aria-label']) { const v = n.getAttribute(a); if (v && this.has(v)) n.setAttribute(a, this.tr(v)); } n = w.nextNode(); }
+  },
+  set(l) { try { localStorage.setItem('sbc3d_lang', l); } catch (e) { } location.reload(); },
+  switcher() {
+    const card = document.querySelector('#lobby .card'); if (!card || document.getElementById('langSw')) return; const d = document.createElement('div'); d.id = 'langSw';
+    d.innerHTML = `<button type="button" data-l="ko" class="${this.lang === 'ko' ? 'on' : ''}">한국어</button><button type="button" data-l="en" class="${this.lang === 'en' ? 'on' : ''}">EN</button>`;
+    d.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.l !== this.lang) this.set(b.dataset.l); }); card.appendChild(d);
+  },
+};
+try { if (document.readyState === 'loading') addEventListener('DOMContentLoaded', () => I18N.init()); else I18N.init(); } catch (e) { }
+if (window.__SBC) Object.assign(window.__SBC, { I18N, LOBBYART });
+
+// ================= 게임 목표: 서불리 최고의 재벌 =================
+// · 순자산 = 현금 + 카드 + 예금 + 주식 + 가게 + 집 + 땅·건물 + 내 차 - 빚
+// · 순자산이 오르면 등급이 오른다: 서민 → 알바생 → 직장인 → 중산층 → 사장님 → 부자 → 갑부 → 재벌 → 서불리의 왕(최종 목표)
+// · 시즌(2주)마다 이번 시즌 최고 기록으로 순위를 매긴다 · 같은 방 사람들과 실시간 순위 · 계정 서버 부자 랭킹
+// · 화면 오른쪽 위: 순자산 · 등급 · 다음 등급까지 막대 · 방 순위
+const WEALTH = {
+  TIERS: [[0, '서민', '#9aa3b8'], [300000, '알바생', '#b8d0e8'], [1000000, '직장인', '#7ad8ff'], [5000000, '중산층', '#6ae0a0'], [15000000, '사장님', '#ffd34a'], [40000000, '부자', '#ffb03a'], [100000000, '갑부', '#ff7a3a'], [300000000, '재벌', '#ff4a8a'], [1000000000, '서불리의 왕', '#ffe14a']],
+  SEASON_MS: 14 * 86400000, nw: 0, tier: 0, best: 0, season: 0, _t: 0, el: null, seen: false,
+  sid() { return Math.floor(Date.now() / this.SEASON_MS); },
+  left() { const e = (this.sid() + 1) * this.SEASON_MS - Date.now(); return Math.max(0, e); },
+  // ---------- 순자산 계산 ----------
+  parts() {
+    const P = { cash: ME.money | 0, card: 0, dep: 0, stock: 0, shop: 0, home: 0, land: 0, car: 0, debt: 0 };
+    try { P.card = CARD.bal | 0; } catch (e) { } try { P.dep = BANK2.depSum() | 0; } catch (e) { }
+    try { const d = SYS.d; for (const n in d.own) P.stock += (d.own[n] | 0) * (d.px[n] | 0); if (d.shop && d.shop.lv > 0) P.shop = 300000 + (d.shop.lv - 1) * 250000 + (d.shop.cash | 0); } catch (e) { }
+    try { for (const id of (ME.keys || [])) { const b = BUILDINGS.find(q => q.id === id); if (b && HOUSE.isHome(b)) P.home += HOUSE.price(b); } } catch (e) { }
+    try { for (const p of PLOTS) if (p.owner === ME.id) P.land += (p.price | 0) + (p.state === 'done' && p.design ? designPrice(p.design, plotFloors(p)) : 0); } catch (e) { }
+    try { for (const v of vehicles.values()) if (v.owner === ME.id && !v.dead && v.M && v.M.price) P.car += Math.round(v.M.price * 0.7); } catch (e) { }
+    try { P.debt = (ME.debt | 0) + (BANK2.loan ? (BANK2.loan.p | 0) + (BANK2.loan.i | 0) : 0); } catch (e) { }
+    if (ADMIN.on) { P.cash = 0; P.card = 0; } // 관리자 돈은 순위에 안 넣는다
+    return P;
+  },
+  calc() { const P = this.parts(); return { P, nw: P.cash + P.card + P.dep + P.stock + P.shop + P.home + P.land + P.car - P.debt }; },
+  tierOf(v) { let t = 0; for (let i = 0; i < this.TIERS.length; i++) if (v >= this.TIERS[i][0]) t = i; return t; },
+  fmt(v) { const a = Math.abs(v), s = v < 0 ? '-' : ''; if (a >= 1e8) return s + '₩' + (a / 1e8).toFixed(a >= 1e9 ? 1 : 2) + '억'; if (a >= 1e4) return s + '₩' + Math.round(a / 1e4).toLocaleString() + '만'; return s + '₩' + Math.round(a).toLocaleString(); },
+  // ---------- 저장 ----------
+  load() { try { const v = JSON.parse(localStorage.getItem('sbc3d_wealth') || 'null'); if (v && typeof v === 'object') { this.season = v.s | 0; this.best = +v.b || 0; this.maxTier = v.t | 0; this.seen = !!v.seen; this.king = !!v.k; } } catch (e) { } if (this.season !== this.sid()) { this.season = this.sid(); this.best = 0; } },
+  save() { try { localStorage.setItem('sbc3d_wealth', JSON.stringify({ s: this.season, b: Math.round(this.best), t: this.maxTier | 0, seen: this.seen, k: !!this.king })); } catch (e) { } },
+  // ---------- 매 초 ----------
+  tick() {
+    if (!G.started) return; if (!this._ld) { this._ld = true; this.load(); this.hud(); if (!this.seen) setTimeout(() => this.intro(), 6000); }
+    if (this.season !== this.sid()) { this.season = this.sid(); this.best = 0; toast('새 시즌이 시작됐다 — 이번 시즌 최고 순자산으로 순위가 매겨진다', 4000); }
+    const { nw } = this.calc(); this.nw = nw; if (nw > this.best && !ADMIN.on) this.best = nw;
+    const t = this.tierOf(nw); if (t > (this.maxTier | 0) && !ADMIN.on) { this.maxTier = t; this.tierUp(t); } this.tier = t;
+    if ((this._st = (this._st || 0) + 1) % 10 === 0) this.save(); this.hud();
+  },
+  tierUp(t) {
+    const [v, n, c] = this.TIERS[t]; sfx('levelup');
+    try { CINE.init && CINE.init(); CINE.big(t === this.TIERS.length - 1 ? '서불리의 왕' : `${n} 달성`, t === this.TIERS.length - 1 ? '서불리 최고의 재벌이 되었다 · 최종 목표 달성!' : `순자산 ${this.fmt(v)} 돌파 · 다음 목표 ${this.TIERS[t + 1] ? this.TIERS[t + 1][1] : ''}`, c, 3600); } catch (e) { announce(`${n} 달성`, `순자산 ${this.fmt(v)}`); }
+    const bonus = [0, 5000, 20000, 50000, 120000, 300000, 600000, 1500000, 5000000][t] || 0; if (bonus) { ME.money += bonus; toast(`등급 보너스 +${fmtMoney(bonus)}`, 3000); }
+    if (t === this.TIERS.length - 1) { this.king = true; this.save(); }
+    try { if (G.online) NET.send({ t: 'chat', m: `${ME.name}님이 '${n}' 등급이 되었다! (순자산 ${this.fmt(v)})`, sys: 1 }); } catch (e) { }
+    this.save();
+  },
+  // ---------- 화면 ----------
+  hud() {
+    if (!this.el) { const el = this.el = document.createElement('div'); el.id = 'nwBadge'; el.innerHTML = '<div class="r1"><b></b><i></i></div><div class="bar"><s></s></div><div class="r2"></div>'; el.addEventListener('click', () => this.open()); el.addEventListener('touchstart', e => { e.stopPropagation(); }, { passive: true });
+      const st = document.createElement('style'); st.textContent = `#nwBadge{position:fixed;right:max(10px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 96px);z-index:15;min-width:150px;padding:6px 10px 7px;border-radius:10px;background:linear-gradient(180deg,rgba(14,16,26,.86),rgba(8,10,16,.82));border:1px solid rgba(255,255,255,.1);border-left:3px solid var(--tc,#ffd34a);color:#eef1f8;font:800 12px 'Noto Sans KR',sans-serif;pointer-events:auto;cursor:pointer}
+#nwBadge .r1{display:flex;justify-content:space-between;gap:10px;align-items:baseline}#nwBadge .r1 b{font:900 14px 'Noto Sans KR',sans-serif}#nwBadge .r1 i{font-style:normal;color:var(--tc,#ffd34a);font-weight:900}
+#nwBadge .bar{height:4px;border-radius:3px;background:rgba(255,255,255,.1);margin:4px 0 3px;overflow:hidden}#nwBadge .bar s{display:block;height:100%;background:var(--tc,#ffd34a);border-radius:3px}#nwBadge .r2{font:700 10.5px 'Noto Sans KR',sans-serif;color:#9aa3b8}
+body.touch #nwBadge{top:calc(max(8px,env(safe-area-inset-top)) + 58px);min-width:128px;padding:4px 8px 5px}body.touch #nwBadge .r1 b{font-size:12.5px}
+@media (orientation:portrait){body.touch #nwBadge{top:calc(max(8px,env(safe-area-inset-top)) + 106px)}}
+body.driving #nwBadge,body.photoMode #nwBadge{display:none}`;
+      document.head.appendChild(st); document.body.appendChild(el); }
+    const el = this.el; el.style.display = G.started && !UI.mapOpen ? '' : 'none'; if (!G.started) return;
+    const t = this.tier, T = this.TIERS[t], N = this.TIERS[t + 1]; const k = N ? clamp((this.nw - T[0]) / (N[0] - T[0]), 0, 1) : 1; const rank = this.roomRank();
+    const h = `${this.fmt(this.nw)}|${T[1]}|${Math.round(k * 100)}|${rank}`; if (el._h === h) return; el._h = h; el.style.setProperty('--tc', T[2]);
+    el.querySelector('b').textContent = this.fmt(this.nw); el.querySelector('i').textContent = T[1]; el.querySelector('s').style.width = Math.round(k * 100) + '%';
+    el.querySelector('.r2').textContent = N ? `다음 ${N[1]}까지 ${this.fmt(N[0] - this.nw)}${rank ? ` · 방 ${rank}위` : ''}` : `최종 목표 달성!${rank ? ` · 방 ${rank}위` : ''}`;
+  },
+  roomList() { const L = [{ n: ME.name, v: this.nw, me: true, t: this.tier }]; for (const rp of G.players.values()) if (Number.isFinite(rp.nw)) L.push({ n: rp.name || '?', v: rp.nw, t: rp.nt | 0 }); return L.sort((a, b) => b.v - a.v); },
+  roomRank() { if (!G.online || !G.players.size) return 0; return this.roomList().findIndex(x => x.me) + 1; },
+  // ---------- 순위 · 자산 창 ----------
+  open() {
+    const { P, nw } = this.calc(); const d = Math.ceil(this.left() / 86400000); const t = this.tierOf(nw), N = this.TIERS[t + 1];
+    const items = [
+      { ic: '', t: `순자산 ${this.fmt(nw)} · ${this.TIERS[t][1]}`, p: '', d: N ? `다음 등급 ${N[1]}까지 ${this.fmt(N[0] - nw)} · 이번 시즌 최고 ${this.fmt(this.best)}` : '서불리의 왕 · 최종 목표 달성!', dis: true, disMsg: '내 순자산' },
+      { ic: '', t: '자산 내역', p: '', d: `현금 ${this.fmt(P.cash)} · 카드 ${this.fmt(P.card)} · 예금 ${this.fmt(P.dep)} · 주식 ${this.fmt(P.stock)} · 가게 ${this.fmt(P.shop)} · 집 ${this.fmt(P.home)} · 땅·건물 ${this.fmt(P.land)} · 차 ${this.fmt(P.car)}${P.debt ? ` · 빚 -${this.fmt(P.debt)}` : ''}`, dis: true, disMsg: '자산 내역' },
+      { ic: '', t: '돈 버는 길', p: '', d: '직업·의뢰로 벌기 → 예금·주식으로 불리기 → 가게 열기 · 집 사기 → 땅 사서 건물 짓기 (건물값이 그대로 자산)', dis: true, disMsg: '돈 버는 길' },
+    ];
+    if (G.online) { const L = this.roomList(); items.push({ ic: '', t: `이 방 실시간 순위 (${L.length}명)`, p: '', d: '같은 방 사람들의 지금 순자산', dis: true, disMsg: '실시간 순위' }); L.slice(0, 20).forEach((x, i) => items.push({ ic: '', t: `${i + 1}위 ${x.n}${x.me ? ' (나)' : ''}`, p: this.fmt(x.v), d: this.TIERS[x.t | 0] ? this.TIERS[x.t | 0][1] : '', dis: true, disMsg: this.fmt(x.v) })); }
+    items.push({ ic: '', t: '서버 부자 랭킹 보기', p: '', d: ACCT && ACCT.on ? '계정 저장 때마다 갱신' : '계정으로 로그인하면 등록된다', fn: () => setTimeout(() => { try { QUEST.openRank('m'); } catch (e) { } }, 30) });
+    items.push({ ic: '', t: '등급표', p: '', d: this.TIERS.map(x => `${x[1]} ${this.fmt(x[0])}`).join(' → '), dis: true, disMsg: '등급표' });
+    UI.openMenu('재벌 랭킹', `시즌 ${this.sid() % 1000} · ${d}일 남음 · 목표: 서불리의 왕 (순자산 ₩10억)`, items);
+  },
+  intro() {
+    this.seen = true; this.save();
+    try { CINE.init && CINE.init(); CINE.big('목표: 서불리 최고의 재벌', '순자산 ₩10억을 모아 서불리의 왕이 되자 · 오른쪽 위 순자산을 눌러 순위 확인', '#ffe14a', 5200); } catch (e) { announce('목표: 서불리 최고의 재벌', '순자산 ₩10억을 모아 서불리의 왕이 되자'); }
+    setTimeout(() => toast('일·의뢰로 돈을 벌고 → 예금·주식·가게·집·땅으로 불리자. 2주마다 새 시즌이 시작된다', 6000), 5600);
+  },
+};
+setInterval(() => { try { WEALTH.tick(); } catch (e) { } }, 1000);
+// 다른 사람에게 내 순자산 알리기 (같은 방 실시간 순위)
+{ const pm = NET.playerMsg; NET.playerMsg = function () { const m = pm.apply(this, arguments); try { m.nw = Math.round(WEALTH.nw); m.nt = WEALTH.tier; } catch (e) { } return m; };
+  const od = NET.onData; NET.onData = function (m, conn) { const r = od.apply(this, arguments); try { if (m && m.t === 'p' && m.f && m.f !== ME.id) { const rp = G.players.get(m.f); if (rp && Number.isFinite(+m.nw)) { rp.nw = clamp(+m.nw, -1e10, 1e11); rp.nt = clamp(m.nt | 0, 0, WEALTH.TIERS.length - 1); } } } catch (e) { } return r; }; }
+if (window.__SBC) Object.assign(window.__SBC, { WEALTH });
+// ================= 사상 전쟁 · 돈으로 사람 사기 =================
+// 서불리 시티는 돈을 좇는 도시다. 돈이면 뭐든 된다 — 사람도 사고 고용한다.
+// 자본주의 · 공산주의 · 전체주의 세 사상이 16개 구역을 두고 싸운다.
+// · 사상 고르기(폰 > 사상 전쟁) → 선전 · 집회 · 사람 매수 · 선전 요원 고용으로 구역 영향력을 올린다
+// · 한 사상이 영향력 40% 이상이고 1등이면 그 구역을 지배한다 → 그 사상 사람들은 지배 구역 수만큼 1분마다 혜택
+//   자본주의: 배당금 + 일꾼 수입 +25% · 공산주의: 배급금 + 배고프면 무료 배급 · 전체주의: 통제 수당 + 지배 구역에서 수배가 풀린다 (다른 사상이 무기를 들면 단속)
+// · 시즌(2주)이 끝날 때 가장 많은 구역을 지배한 사상이 승리 → 그 사상 사람 모두 ₩500,000
+// · 고용: 길에서 사람에게 E → 경호원(따라다니며 싸움) · 일꾼(돈을 벌어 옴) · 선전 요원(사상 퍼뜨림) · 매수(내 사상으로)
+// 구역 영향력은 방장이 계산해서 4초마다 모두에게 보낸다 (혼자면 내 화면에서)
+const IDEOS = {
+  cap: { n: '자본주의', c: '#ffcc33', d: '돈이 곧 힘 · 시장과 사유재산', perk: '지배 구역마다 1분 배당금 ₩1,000 · 일꾼 수입 +25%' },
+  com: { n: '공산주의', c: '#e8323a', d: '모두가 함께 나눈다 · 노동자의 도시', perk: '지배 구역마다 1분 배급금 ₩700 · 배고프면 무료 배급' },
+  tot: { n: '전체주의', c: '#9a6aff', d: '질서와 통제 · 국가가 전부', perk: '지배 구역마다 1분 통제 수당 ₩900 · 지배 구역에서 수배 해제' },
+};
+const IDEO_BASE = { seoburi: [52, 18, 30], plaza: [40, 30, 30], jiolle: [22, 56, 22], kaengjibe: [26, 22, 52], disanbay: [30, 46, 24], simone: [60, 20, 20], kualp: [30, 25, 45], chiga: [46, 30, 24], agaton: [34, 33, 33] };
+const IDEO = LIFE2.reg({
+  key: 'ideo', me: null, inf: {}, _t: 0, _bt: 0, _pt: 0, _wt: 0, sid: 0,
+  load(v) { this.me = v && IDEOS[v.me] ? v.me : null; },
+  save() { return { me: this.me }; },
+  base(did) { const D = DISTRICTS[did - 1]; const b = IDEO_BASE[D && D.region] || [34, 33, 33]; return { cap: b[0], com: b[1], tot: b[2] }; },
+  get(did) { if (!this.inf[did]) this.inf[did] = this.base(did); return this.inf[did]; },
+  share(did) { const v = this.get(did); const s = v.cap + v.com + v.tot || 1; return { cap: v.cap / s, com: v.com / s, tot: v.tot / s }; },
+  ruler(did) { const s = this.share(did); let best = null, bv = 0; for (const k in s) if (s[k] > bv) { bv = s[k]; best = k; } return bv >= 0.4 ? best : null; },
+  count(k) { let n = 0; for (const D of DISTRICTS) if (this.ruler(D.id) === k) n++; return n; },
+  here() { const a = anchorOf(ME); return districtAt(a.x, a.z); },
+  isAuth() { return !G.online || G.isHost; },
+  // 영향력 더하기 (방장 · 혼자)
+  add(did, k, amt) { if (!IDEOS[k] || !DISTRICTS[did - 1]) return; const v = this.get(did); v[k] = clamp(v[k] + amt, 1, 400); },
+  act(a, did, k, n) { if (this.isAuth()) this.apply({ a, did, k, n }, ME.id); else NET.send({ t: 'ideoAct', a, did, k, n }); },
+  apply(m, from) {
+    const did = m.did | 0, k = m.k, n = clamp(+m.n || 0, 0, 50); if (!IDEOS[k] || !DISTRICTS[did - 1]) return;
+    if (m.a === 'prop') this.add(did, k, n); else if (m.a === 'rally') this.add(did, k, Math.min(n, 8)); else if (m.a === 'bribe') this.add(did, k, Math.min(n, 2)); else if (m.a === 'agent') this.add(did, k, Math.min(n, 6) * 0.6);
+  },
+  // ---------- 매 프레임 ----------
+  tick(dt) {
+    if (!G.started) return; this._t += dt; if (!this._ld) { this._ld = true; this.loadW(); }
+    // 방장: 시간이 지나면 원래 성향 쪽으로 천천히 돌아간다 · 구역에 있는 사람 수만큼 조금씩 · 4초마다 보낸다
+    if (this.isAuth() && (this._wt += dt) >= 10) { this._wt = 0;
+      for (const D of DISTRICTS) { const v = this.get(D.id), b = this.base(D.id); for (const k in v) v[k] += (b[k] - v[k]) * 0.004; }
+      const ppl = [[ME, this.me]]; for (const rp of G.players.values()) ppl.push([rp, rp.ig]); for (const [p, ig] of ppl) if (IDEOS[ig] && p.x !== undefined) { const did = districtAt(p.x, p.z); if (did) this.add(did, ig, 0.25); }
+      this.seasonCheck(); this.saveW(); }
+    if (G.online && G.isHost && (this._bt += dt) >= 4) { this._bt = 0; const s = []; for (const D of DISTRICTS) { const v = this.get(D.id); s.push([D.id, +v.cap.toFixed(1), +v.com.toFixed(1), +v.tot.toFixed(1)]); } NET.send({ t: 'ideo', s, sid: this.sid }); }
+    // 1분마다 사상 혜택
+    if (this.me && (this._pt += dt) >= 60) { this._pt = 0; this.perk(); }
+    this.enforce(dt);
+  },
+  perk() {
+    const k = this.me, n = this.count(k); if (!n || ADMIN.on) return;
+    const pay = { cap: 1000, com: 700, tot: 900 }[k] * n; ME.money += pay; toast(`${IDEOS[k].n} 혜택 +${fmtMoney(pay)} (지배 구역 ${n}곳)`, 2600); sfx('cash');
+    if (k === 'com' && this.ruler(this.here()) === 'com') { try { if (NEEDS.on_() && NEEDS.h < 50) { NEEDS.add({ h: 30 }, '무료 배급'); } } catch (e) { } }
+  },
+  // 전체주의 지배 구역: 내 편이면 수배가 풀리고, 다른 사상이 무기를 들고 있으면 단속
+  enforce(dt) {
+    const did = this.here(), r = this.ruler(did); if (r !== 'tot' || INTERIOR.cur || (typeof METRO !== 'undefined' && METRO.isUnder) || ADMIN.on) { this._en = 0; return; }
+    if (this.me === 'tot') { if (ME.wanted > 0 && (this._wt2 = (this._wt2 || 0) + dt) > 15) { this._wt2 = 0; ME.wanted = 0; ME.wantedCool = 0; UI.updateStars && UI.updateStars(); toast('전체주의 구역 — 당이 수배를 지워 줬다', 2400); } return; }
+    if (ME.weapon && ME.weapon !== 'fist' && !ME.vehicle) { this._en = (this._en || 0) + dt; if (this._en > 1 && this._en - dt <= 1) toast('전체주의 통제 구역 — 무기를 집어넣어라! (15초 뒤 단속)', 3200); if (this._en > 16) { this._en = -30; addWanted(1); toast('무기 소지로 단속 대상이 됐다', 2600); } } else this._en = Math.min(this._en || 0, 0);
+  },
+  // ---------- 시즌 ----------
+  seasonCheck() { const sid = WEALTH.sid(); if (!this.sid) { this.sid = sid; return; } if (sid === this.sid) return;
+    let win = null, bn = 0; for (const k in IDEOS) { const n = this.count(k); if (n > bn) { bn = n; win = k; } }
+    this.sid = sid; this.inf = {}; if (win) { this.onWin(win, bn); if (G.online) NET.send({ t: 'ideoWin', k: win, n: bn }); } },
+  onWin(k, n) { try { CINE.init && CINE.init(); CINE.big(`${IDEOS[k].n} 승리`, `지난 시즌 ${n}개 구역 지배 · 새 시즌 시작`, IDEOS[k].c, 4200); } catch (e) { } if (this.me === k && !ADMIN.on) { ME.money += 500000; toast('우리 사상이 이겼다! 승리 보상 +₩500,000', 4000); } },
+  loadW() { try { const v = JSON.parse(localStorage.getItem('sbc3d_ideoW') || 'null'); if (v && v.sid === WEALTH.sid() && v.inf) { this.inf = v.inf; } this.sid = WEALTH.sid(); } catch (e) { this.sid = WEALTH.sid(); } },
+  saveW() { if (!this.isAuth()) return; try { localStorage.setItem('sbc3d_ideoW', JSON.stringify({ sid: this.sid, inf: this.inf })); } catch (e) { } },
+  // ---------- 화면 ----------
+  bar(did) { const s = this.share(did); return Object.keys(IDEOS).map(k => `${IDEOS[k].n} ${Math.round(s[k] * 100)}%`).join(' · '); },
+  phone() { const r = this.ruler(this.here()); return { ic: '', t: '사상 전쟁', p: 0, d: this.me ? `${IDEOS[this.me].n} · 지배 ${this.count(this.me)}곳 · 이 구역 ${r ? IDEOS[r].n : '혼전'}` : '자본주의 · 공산주의 · 전체주의 중 하나를 고르자', fn: () => setTimeout(() => this.open(), 30) }; },
+  open() {
+    const did = this.here(), D = DISTRICTS[did - 1], r = this.ruler(did); const items = [];
+    if (!this.me) { for (const k in IDEOS) items.push({ ic: '', t: `${IDEOS[k].n} 선택`, p: '', d: `${IDEOS[k].d} · ${IDEOS[k].perk}`, fn: () => { this.me = k; toast(`${IDEOS[k].n}을(를) 택했다 — 구역을 지배해서 도시를 바꾸자`, 3200); sfx('levelup'); try { saveGame(); } catch (e) { } setTimeout(() => this.open(), 60); } }); UI.openMenu('사상 전쟁 · 사상 고르기', '돈이면 다 되는 도시 · 어느 편에 설까?', items); return; }
+    const me = IDEOS[this.me]; if (!D) { this.openMap(); return; }
+    items.push({ ic: '', t: `지금 구역: ${D ? D.name : '-'}`, p: '', d: `${r ? IDEOS[r].n + ' 지배' : '혼전 (40% 넘는 사상 없음)'} · ${this.bar(did)}`, dis: true, disMsg: '구역 영향력' });
+    items.push({ ic: '', t: '선전 (₩20,000)', p: 20000, d: `이 구역 ${me.n} 영향력 +2`, fn: () => { if (!CARD.pay(20000)) { toast('돈이 모자라다'); sfx('error'); return; } this.act('prop', did, this.me, 2); toast(`${D.name}에 ${me.n} 선전을 뿌렸다`, 2000); sfx('ui'); setTimeout(() => this.open(), 60); } });
+    items.push({ ic: '', t: '대규모 선전 (₩200,000)', p: 200000, d: `이 구역 ${me.n} 영향력 +22 · 전광판·신문·방송`, fn: () => { if (!CARD.pay(200000)) { toast('돈이 모자라다'); sfx('error'); return; } this.act('prop', did, this.me, 22); try { CINE.big(`${me.n} 대선전`, D.name, me.c, 2200); } catch (e) { } setTimeout(() => this.open(), 60); } });
+    items.push({ ic: '', t: '집회 열기 (30초)', p: '', d: `이 자리에 서서 연설 · 영향력 +3 (경호원 1명마다 +1) · 움직이면 끝`, fn: () => { const g = HIRE.list.filter(h => h.k === 'guard').length; JOBS.channel(30, `${me.n} 집회 연설 중…`, () => { this.act('rally', did, this.me, 3 + g); toast(`집회 성공 — ${D.name} ${me.n} 영향력 +${3 + g}`, 2600); sfx('levelup'); }); } });
+    items.push({ ic: '', t: '사람 고용 · 매수', p: '', d: `길에서 사람에게 다가가 E · 지금 고용 ${HIRE.list.length}명`, fn: () => setTimeout(() => HIRE.open(), 30) });
+    items.push({ ic: '', t: '도시 지배 현황', p: '', d: Object.keys(IDEOS).map(k => `${IDEOS[k].n} ${this.count(k)}곳`).join(' · '), fn: () => setTimeout(() => this.openMap(), 30) });
+    items.push({ ic: '', t: `내 사상: ${me.n}`, p: '', d: me.perk, dis: true, disMsg: me.perk });
+    items.push({ ic: '', t: '사상 바꾸기 (₩100,000)', p: 100000, d: '배신자 소리를 듣는다', fn: () => { if (!CARD.pay(100000)) { toast('돈이 모자라다'); sfx('error'); return; } this.me = null; setTimeout(() => this.open(), 60); } });
+    UI.openMenu('사상 전쟁', `${me.n} · 지배 ${this.count(this.me)}/${DISTRICTS.length}곳 · 시즌 끝에 가장 많이 지배한 사상이 승리`, items);
+  },
+  openMap() { const items = DISTRICTS.map(D => { const r = this.ruler(D.id); return { ic: '', t: `${D.name} — ${r ? IDEOS[r].n : '혼전'}`, p: '', d: this.bar(D.id), dis: true, disMsg: r ? IDEOS[r].n : '혼전' }; }); UI.openMenu('도시 지배 현황', '큰 지도에서도 구역 색으로 보인다', items); },
+});
+// ---------- 고용 ----------
+const HIRE = {
+  list: [], _t: 0,
+  KIND: { guard: { n: '경호원', fee: 10000, wage: 2000, max: 3, d: '따라다니며 나를 공격하는 사람과 싸운다' }, work: { n: '일꾼', fee: 15000, wage: 1600, max: 6, d: '일하러 가서 1분마다 ₩2,800을 벌어 온다' }, agent: { n: '선전 요원', fee: 12000, wage: 2500, max: 5, d: '이 구역에서 내 사상을 퍼뜨린다' } },
+  key: 'hire',
+  load(v) { this.list = Array.isArray(v) ? v.filter(h => h && this.KIND[h.k] && h.k !== 'guard').slice(0, 12).map(h => ({ k: h.k, did: h.did | 0, ig: IDEOS[h.ig] ? h.ig : null, pid: -1, name: String(h.name || '시민').slice(0, 12), t: 0 })) : []; },
+  save() { return this.list.filter(h => h.k !== 'guard').map(h => ({ k: h.k, did: h.did, ig: h.ig, name: h.name })); },
+  // 사람에게 E → 상호작용 메뉴에 들어가는 항목
+  pedItems(p) {
+    if (!p || p.state === 'dead' || p.raid) return [];
+    const mine = this.list.find(h => h.k === 'guard' && PEDS[h.pid] === p);
+    if (mine) return [{ ic: '', t: '경호원 해고', p: 0, d: '그동안 수고했다', fn: () => this.fire(mine, '경호원을 내보냈다') }];
+    if (p.kind === 'police') return [{ ic: '', t: '경찰 매수 (₩60,000)', p: 60000, d: '수배 1단계 지우기', dis: !ME.wanted, disMsg: '수배 중이 아니다', fn: () => { if (!CARD.pay(60000)) { toast('돈이 모자라다'); sfx('error'); return; } ME.wanted = Math.max(0, ME.wanted - 1); ME.wantedCool = 0; UI.updateStars && UI.updateStars(); this.say(p, '못 본 걸로 하지'); sfx('cash'); } }];
+    return [{ ic: '', t: '돈으로 사람 쓰기', p: 0, d: '고용 (경호원 · 일꾼 · 선전 요원) · 매수', fn: () => setTimeout(() => this.menu(p), 30) }];
+  },
+  menu(p) {
+    const items = []; const did = IDEO.here();
+    for (const k in this.KIND) { const K = this.KIND[k], n = this.list.filter(h => h.k === k).length; items.push({ ic: '', t: `${K.n}로 고용 (₩${K.fee.toLocaleString()} + 1분 ₩${K.wage.toLocaleString()})`, p: K.fee, d: `${K.d} · ${n}/${K.max}명`, dis: n >= K.max || (k === 'agent' && !IDEO.me), disMsg: k === 'agent' && !IDEO.me ? '먼저 사상을 골라야 한다 (폰 > 사상 전쟁)' : `${K.n}은(는) ${K.max}명까지`, fn: () => this.hire(p, k, did) }); }
+    items.push({ ic: '', t: '매수 (₩8,000)', p: 8000, d: IDEO.me ? `돈을 쥐여 주고 ${IDEOS[IDEO.me].n} 편으로 · 이 구역 영향력 +1.5` : '먼저 사상을 골라야 한다', dis: !IDEO.me, disMsg: '폰 > 사상 전쟁에서 사상을 고르자', fn: () => { if (!CARD.pay(8000)) { toast('돈이 모자라다'); sfx('error'); return; } IDEO.act('bribe', did, IDEO.me, 1.5); this.say(p, pick(['헤헤, 돈 앞에 장사 없죠', `오늘부터 ${IDEOS[IDEO.me].n} 지지자입니다`, '말씀만 하세요'])); sfx('cash'); } });
+    UI.openMenu('돈으로 사람 쓰기', '돈이면 사람도 산다 · 고용한 사람은 1분마다 월급이 나간다', items);
+  },
+  say(p, t) { try { if (p.char) p.char.say(t, 3); } catch (e) { } },
+  hire(p, k, did) {
+    const K = this.KIND[k]; if (this.list.filter(h => h.k === k).length >= K.max) return; if (!CARD.pay(K.fee)) { toast('돈이 모자라다'); sfx('error'); return; }
+    const h = { k, did, ig: IDEO.me, pid: PEDS.indexOf(p), name: p.name || ('시민' + (100 + ((Math.random() * 900) | 0))), t: 0 }; this.list.push(h); sfx('cash');
+    this.say(p, { guard: '맡겨 주십시오, 보스', work: '열심히 벌어 오겠습니다', agent: '사상을 널리 퍼뜨리겠습니다' }[k]);
+    toast(`${K.n} 고용 — 1분마다 ₩${K.wage.toLocaleString()}씩 나간다 (폰 > 사상 전쟁 > 사람 고용에서 해고)`, 3000);
+    if (k === 'guard') this.bind(h); else this.park(h.pid);
+  },
+  bind(h) { if (!G.online || G.isHost) HIREHOST.guard(h.pid, ME.id, true); else NET.send({ t: 'hireReq', a: 'guard', pid: h.pid }); },
+  park(pid) { if (!G.online || G.isHost) HIREHOST.park(pid); else NET.send({ t: 'hireReq', a: 'park', pid }); },
+  fire(h, why) { const i = this.list.indexOf(h); if (i < 0) return; this.list.splice(i, 1); if (h.k === 'guard') { if (!G.online || G.isHost) HIREHOST.guard(h.pid, ME.id, false); else NET.send({ t: 'hireReq', a: 'unguard', pid: h.pid }); } if (why) toast(why, 2600); },
+  tick(dt) {
+    if (!G.started || !this.list.length) return; if (((this._c = (this._c || 0) + dt)) > 2) { this._c = 0; this.check(); } if ((this._t += dt) < 60) return; this._t = 0;
+    let pay = 0, earn = 0; for (const h of this.list) { pay += this.KIND[h.k].wage; if (h.k === 'work') earn += Math.round(2800 * (IDEO.me === 'cap' ? 1.25 : 1)); }
+    if (!CARD.pay(pay)) { const h = this.list[this.list.length - 1]; this.fire(h, `월급을 못 줘서 ${this.KIND[h.k].n}이(가) 그만뒀다`); return; }
+    if (earn) ME.money += earn; const ag = {}; for (const h of this.list) if (h.k === 'agent' && IDEOS[h.ig]) { const key = h.did + '|' + h.ig; ag[key] = (ag[key] || 0) + 1; } for (const key in ag) { const [did, ig] = key.split('|'); IDEO.act('agent', +did, ig, Math.min(ag[key], 6)); }
+    toast(`고용한 사람 월급 -${fmtMoney(pay)}${earn ? ` · 일꾼 수입 +${fmtMoney(earn)}` : ''}`, 2400);
+    // 경호원이 죽었으면 명단에서 뺀다
+    this.check();
+  },
+  // 경호원이 죽으면 명단에서 뺀다 (방장 쪽 정보가 있을 때)
+  check() { for (const h of this.list.slice()) if (h.k === 'guard') { const p = PEDS[h.pid]; if (!p || p.state === 'dead' || ((!G.online || G.isHost) && (!p.hired || p.hired.by !== ME.id))) this.fire(h, '경호원을 잃었다'); } },
+  open() {
+    const items = this.list.map(h => ({ ic: '', t: `${this.KIND[h.k].n} · ${h.name}`, p: '', d: `1분 ₩${this.KIND[h.k].wage.toLocaleString()}${h.k === 'agent' ? ` · ${DISTRICTS[h.did - 1] ? DISTRICTS[h.did - 1].name : ''}` : ''} · 눌러서 해고`, fn: () => { this.fire(h, `${this.KIND[h.k].n}을(를) 내보냈다`); setTimeout(() => this.open(), 60); } }));
+    if (!items.length) items.push({ ic: '', t: '고용한 사람이 없다', p: '', d: '길에서 사람에게 다가가 E → 돈으로 사람 쓰기', dis: true, disMsg: '길에서 사람에게 E' });
+    UI.openMenu('고용한 사람', `${this.list.length}명 · 1분마다 월급 ${fmtMoney(this.list.reduce((a, h) => a + this.KIND[h.k].wage, 0))}`, items);
+  },
+};
+// 방장 쪽: 경호원 움직이기 · 일하러 간 사람 숨기기
+const HIREHOST = {
+  guard(pid, by, on) { const p = PEDS[pid]; if (!p || p.state === 'dead') return; if (on) { p.hired = { by, k: 'guard' }; p.state = 'guard'; p.goal = null; p.target = null; } else if (p.hired && p.hired.by === by) { p.hired = null; p.state = 'walk'; try { snapToNearestEdge(p); } catch (e) { } } },
+  park(pid) { const p = PEDS[pid]; if (!p || p.state === 'dead' || p.hired) return; p.state = 'parked'; p.nextTry = G.t + 600; },
+  owner(by) { if (by === ME.id) return ME.dead ? null : { x: ME.x, y: ME.y, z: ME.z, spd: ME.spd || 0, yaw: ME.yaw, away: !!INTERIOR.cur || (typeof METRO !== 'undefined' && METRO.isUnder) }; const rp = G.players.get(by); return rp && !rp.dead ? { x: rp.x, y: rp.y, z: rp.z, spd: rp.spd || 0, yaw: rp.yaw || 0, away: (rp.bi ?? -1) >= 0 || rp.y < LAND - 2.5 } : null; },
+  tick(dt) {
+    for (let i = 0; i < PEDS.length; i++) { const p = PEDS[i]; if (!p.hired) continue; const o = this.owner(p.hired.by);
+      if (!o || p.state === 'dead') { if (p.state !== 'dead') { p.hired = null; p.state = 'walk'; try { snapToNearestEdge(p); } catch (e) { } } else p.hired = null; continue; }
+      if (p.state === 'fight') { if (!p.target || !targetPos(p.target)) { p.state = 'guard'; p.target = null; } continue; }
+      if (p.state === 'walk' || p.state === 'flee' || p.state === 'idle' || p.state === 'loiter') p.state = 'guard';
+      if (p.state !== 'guard') continue;
+      // 주인을 노리는 사람이 있으면 싸운다
+      let threat = -1; for (let j = 0; j < PEDS.length; j++) { const q = PEDS[j]; if (q === p || q.state !== 'fight' || !q.target) continue; const hit = (q.target.kind === 'me' && p.hired.by === ME.id) || (q.target.kind === 'player' && q.target.id === p.hired.by) || (q.target.kind === 'ped' && q.target.id === i); if (hit && Math.hypot(q.x - o.x, q.z - o.z) < 20) { threat = j; break; } }
+      if (threat >= 0) { p.state = 'fight'; p.target = { kind: 'ped', id: threat }; p.timer = 20; try { if (p.char && Math.random() < 0.5) p.char.say('보스를 건드리지 마!', 2); } catch (e) { } continue; }
+      if (o.away) { p.spd = 0; continue; }
+      const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
+      if (d > 70) { const a = o.yaw + Math.PI; p.x = o.x + Math.sin(a) * 3; p.z = o.z + Math.cos(a) * 3; p.y = groundHeight(p.x, p.z); p.spd = 0; continue; }
+      if (d > 2.6) { const sp = Math.min(Math.max(o.spd + 1.2, 2.2), 7.5) * (d > 10 ? 1.25 : 1); const st = Math.min(sp * dt, d - 2.4); const nx = p.x + dx / d * st, nz = p.z + dz / d * st; const r = resolveCircle(nx, nz, 0.3, p.y, 1.7); p.x = r.x; p.z = r.z; p.y = groundHeight(p.x, p.z); p.yaw = Math.atan2(dx, dz); p.spd = sp; }
+      else { p.spd = 0; p.yaw = dampAng(p.yaw, o.yaw, 4, dt); }
+    }
+  },
+};
+{
+  const hu = hostUpdatePeds; hostUpdatePeds = function (dt) { const r = hu.apply(this, arguments); try { HIREHOST.tick(dt); } catch (e) { if (!HIREHOST._e) { HIREHOST._e = 1; console.warn('hire', e); } } return r; };
+  LIFE2.reg(HIRE);
+  // 네트워크: 구역 영향력 · 행동 · 고용
+  const od = NET.onData; NET.onData = function (m, conn) {
+    const r = od.apply(this, arguments);
+    try { if (!m || typeof m.t !== 'string') return r; const f = m.f;
+      if (m.t === 'ideo' && !G.isHost && Array.isArray(m.s)) { for (const row of m.s.slice(0, 40)) { if (!Array.isArray(row)) continue; const did = row[0] | 0; if (!DISTRICTS[did - 1]) continue; IDEO.inf[did] = { cap: clamp(+row[1] || 1, 1, 400), com: clamp(+row[2] || 1, 1, 400), tot: clamp(+row[3] || 1, 1, 400) }; } if (m.sid) IDEO.sid = m.sid | 0; }
+      else if (m.t === 'ideoAct' && G.isHost && f && f !== ME.id) IDEO.apply(m, f);
+      else if (m.t === 'ideoWin' && !G.isHost && IDEOS[m.k]) IDEO.onWin(m.k, m.n | 0);
+      else if (m.t === 'hireReq' && G.isHost && f && f !== ME.id) { const pid = m.pid | 0, rp = G.players.get(f), p = PEDS[pid]; if (rp && p && Math.hypot(p.x - rp.x, p.z - rp.z) < 8 || m.a === 'unguard') { if (m.a === 'guard') HIREHOST.guard(pid, f, true); else if (m.a === 'unguard') HIREHOST.guard(pid, f, false); else if (m.a === 'park') HIREHOST.park(pid); } }
+      else if (m.t === 'p' && f && f !== ME.id) { const rp = G.players.get(f); if (rp) rp.ig = IDEOS[m.ig] ? m.ig : null; }
+    } catch (e) { }
+    return r;
+  };
+  const pm = NET.playerMsg; NET.playerMsg = function () { const m = pm.apply(this, arguments); try { if (IDEO.me) m.ig = IDEO.me; } catch (e) { } return m; };
+  // 큰 지도: 구역마다 지배 사상 색
+  const db = JOBS.drawBig; JOBS.drawBig = function (x, P) { try { for (const D of DISTRICTS) { const r = IDEO.ruler(D.id); if (!r) continue; const q = P(D.cx, D.cz), q2 = P(D.cx + 150, D.cz); const rad = Math.abs(q2[0] - q[0]); x.save(); x.globalAlpha = 0.22; x.fillStyle = IDEOS[r].c; x.beginPath(); x.arc(q[0], q[1], rad, 0, TAU); x.fill(); x.globalAlpha = 0.9; x.strokeStyle = IDEOS[r].c; x.lineWidth = 2; x.setLineDash([6, 5]); x.stroke(); x.restore(); } } catch (e) { } return db.apply(this, arguments); };
+}
+// 순자산 창 · 자산 배지 옆에 이 구역 지배 사상
+{
+  const h0 = WEALTH.hud; WEALTH.hud = function () { const r = h0.apply(this, arguments); try { const el = this.el; if (!el || !G.started) return r; let l3 = el.querySelector('.r3'); if (!l3) { l3 = document.createElement('div'); l3.className = 'r3'; l3.style.cssText = "font:800 10.5px 'Noto Sans KR',sans-serif;margin-top:2px"; el.appendChild(l3); } const did = IDEO.here(), ru = IDEO.ruler(did); const t = ru ? `이 구역 ${IDEOS[ru].n} 지배` : '이 구역 혼전'; if (l3._t !== t) { l3._t = t; l3.textContent = t; l3.style.color = ru ? IDEOS[ru].c : '#9aa3b8'; } } catch (e) { } return r; };
+}
+LIFE2.reg({ key: 'wealthPhone', phone() { return { ic: '', t: '재벌 랭킹', p: 0, d: `순자산 ${WEALTH.fmt(WEALTH.nw)} · ${WEALTH.TIERS[WEALTH.tier][1]}`, fn: () => setTimeout(() => WEALTH.open(), 30) }; } });
+if (window.__SBC) Object.assign(window.__SBC, { IDEO, HIRE, HIREHOST });
 
 // ================= 폰 버튼 배치 v3: 작게, 오른쪽 아래 한 덩어리 · 소지품 칸은 맨 아래 가운데 =================
 const LAYOUT3 = {
