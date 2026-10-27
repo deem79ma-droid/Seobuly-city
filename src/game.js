@@ -24608,9 +24608,13 @@ if (window.__SBC) Object.assign(window.__SBC, { IVSYNC, INTERIOR });
 // 교통 AI 차(TRAFFIC)만 쓴다 → 플레이어 차는 절대 건드리지 않는다 · 동시에 최대 3대 · 플레이어 근처(170m)만
 var CDOOR = {
   on: new Map(), geo: null,
-  open(v, side = 1, hold = 1.4) { if (!v || v.kind !== 'car' || !v.M || !v.mesh) return; let d = this.on.get(v.id); if (!d) { d = { v, side, k: 0, hold: 0, g: null }; this.on.set(v.id, d); } d.side = side; d.hold = Math.max(d.hold, hold); },
+  open(v, side = 1, hold = 1.4, rear = false) { if (!v || v.kind !== 'car' || !v.M || !v.mesh) return; let d = this.on.get(v.id); if (d && (d.side !== side || !!d.rear !== !!rear) && d.g) { this.rm(d); } if (!d) { d = { v, side, k: 0, hold: 0, g: null }; this.on.set(v.id, d); } d.side = side; d.rear = !!rear; d.hold = Math.max(d.hold, hold); },
+  // 문 모양: 앞문(운전석) · 뒷문(뒷자리 손님) — 경첩은 앞쪽 모서리
+  geomOf(v, rear) { const Mo = v.M, zF0 = Math.min(Mo.cabF - 0.12, Mo.roofF + 0.55), zB0 = (Mo.roofF + Mo.roofR) / 2 + 0.04; if (!rear) return { zF: zF0, zB: zB0 }; const zF = zB0 - 0.04, zB = Math.max(Mo.roofR + 0.12, zF - 0.95); return zF - zB < 0.5 ? { zF: zF0, zB: zB0 } : { zF, zB }; },
+  // 타는 사람이 서는 곳: 열린 문짝(앞쪽 60°) 밖 · 문 열린 틈 앞 · 차를 바라본다
+  spot(v, side, rear, out = 0) { const g = this.geomOf(v, rear), len = g.zF - g.zB, lz = g.zB + len * 0.3, lx = side * (v.M.W / 2 + 0.38 + out), c = Math.cos(v.yaw), sn = Math.sin(v.yaw); return { x: v.x + c * lx + sn * lz, z: v.z - sn * lx + c * lz, yaw: Math.atan2(-side * c, side * sn) }; },
   mk(d) {
-    const v = d.v, Mo = v.M, s = d.side, W = Mo.W, zF = Math.min(Mo.cabF - 0.12, Mo.roofF + 0.55), zB = (Mo.roofF + Mo.roofR) / 2 + 0.04, len = zF - zB, y0 = Mo.clear + 0.12, yb = Mo.hood + 0.04, yt = Mo.roof - 0.07; if (len < 0.5) return;
+    const v = d.v, Mo = v.M, s = d.side, W = Mo.W, G0 = CDOOR.geomOf(v, d.rear), zF = G0.zF, zB = G0.zB, len = zF - zB, y0 = Mo.clear + 0.12, yb = Mo.hood + 0.04, yt = Mo.roof - 0.07; if (len < 0.5) return;
     const g = new THREE.Group(); g.position.set(s * (W / 2 - 0.01), 0, zF); v.mesh.add(g);
     const body = v.bodyMat || new THREE.MeshStandardMaterial({ color: 0x888888 }); const dk = this.dk || (this.dk = new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.7 })); const gl = this.gl || (this.gl = new THREE.MeshStandardMaterial({ color: 0x15202a, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.8 }));
     const lo = new THREE.Mesh(new THREE.BoxGeometry(0.06, yb - y0, len), body); lo.position.set(0, (y0 + yb) / 2, -len / 2); g.add(lo);
@@ -24641,7 +24645,7 @@ var NPCCAR2 = {
     for (let tries = 0; tries < 6 && peds.length; tries++) {
       const p = pick(peds); const dpl = nearestPlayerDist(p.x, p.z); if (dpl < 12 || dpl > 140) continue;
       const E = EDGES[p.e], dir = p.side, t0 = p.t + (p.dir || 1) * rnd(7, 12); if (t0 < 8 || t0 > E.len - 10) continue;
-      const v = TRAFFIC.find(q => q.ai && !q.ai.stop && !q.driver && !q.dead && !q.npcPaxOn && q.model !== 'taxi' && q.model !== 'police' && !q.taxiCab && q.kind === 'car' && (q.ai.parked || nearestPlayerDist(q.x, q.z) > 220)); if (!v) return null;
+      const v = TRAFFIC.find(q => q.ai && !q.ai.stop && !q.driver && !q.dead && !q.npcPaxOn && q.model !== 'taxi' && q.model !== 'police' && !q.taxiCab && q.kind !== 'heli' && q.model !== 'scooter' && (q.ai.parked || nearestPlayerDist(q.x, q.z) > 220)); if (!v) return null;
       const keep = { x: v.x, z: v.z, vis: v.mesh.visible, ai: v.ai };
       trafficPlace(v, p.e, t0, dir); if (!v.ai || v.ai.parked) { v.ai = keep.ai; continue; }
       const cx = -Math.cos(v.yaw) * 0.95, cz = Math.sin(v.yaw) * 0.95; v.x += cx; v.z += cz; v.speed = 0; if (v.mesh) { v.mesh.position.x = v.x; v.mesh.position.z = v.z; }
@@ -24673,12 +24677,12 @@ var NPCCAR2 = {
   // 탄 뒤 바로 출발하지 않고: 문 닫히고(차) · 올라타고(오토바이) 잠깐 뒤 출발
   const bo = NPCCAR.board; NPCCAR.board = function (v, p) { const S = v && v.ai && v.ai.stop; const r = bo.apply(this, arguments); if (p && v.ai && !v.driver && !v.dead) { v.ai.stop = { ph: 'ready', t: 0 }; if (v.kind === 'car') CDOOR.open(v, 1, 0.5); } return r; };
   // 택시: 손님이 타고 내릴 때 오른쪽 문
-  const tb = NPCLIFE.taxiBoard; NPCLIFE.taxiBoard = function (v, p) { CDOOR.open(v, -1, 0.9); return tb.apply(this, arguments); };
-  const td = NPCLIFE.taxiDrop; NPCLIFE.taxiDrop = function (v) { CDOOR.open(v, -1, 1.1); return td.apply(this, arguments); };
+  const tb = NPCLIFE.taxiBoard; NPCLIFE.taxiBoard = function (v, p) { CDOOR.open(v, -1, 0.9, true); return tb.apply(this, arguments); };
+  const td = NPCLIFE.taxiDrop; NPCLIFE.taxiDrop = function (v) { CDOOR.open(v, -1, 1.1, true); return td.apply(this, arguments); };
   const nt = NPCCAR.tick; NPCCAR.tick = function (dt) { try { NPCCAR2.tick(dt); } catch (e) { if (!NPCCAR2._e) { NPCCAR2._e = 1; console.warn('npccar2', e); } } return nt.apply(this, arguments); };
   const tk = METRO.tick; METRO.tick = function (dt) { const r = tk.apply(this, arguments); try { CDOOR.tick(dt); } catch (e) { if (!CDOOR._e) { CDOOR._e = 1; console.warn('cdoor', e); } } return r; };
   // 손님 화면: 운전자 보임 · 문 열림을 방장 화면과 같게 (교통 차 상태 끝에 두 칸 덧붙임)
-  const wm = NET.worldMsg; NET.worldMsg = function () { const m = wm.apply(this, arguments); try { for (const s of m.vs || []) { const v = vehicles.get(s[0]); if (!v || !v.isTraffic) continue; const d = CDOOR.on.get(v.id); s[13] = v.npcDriver && v.npcDriver.root.visible ? 1 : 0; s[14] = d && d.hold > 0 ? d.side : 0; } } catch (e) { } return m; };
+  const wm = NET.worldMsg; NET.worldMsg = function () { const m = wm.apply(this, arguments); try { for (const s of m.vs || []) { const v = vehicles.get(s[0]); if (!v || !v.isTraffic) continue; const d = CDOOR.on.get(v.id); s[13] = v.npcDriver && v.npcDriver.root.visible ? 1 : 0; s[14] = d && d.hold > 0 ? d.side * (d.rear ? 2 : 1) : 0; } } catch (e) { } return m; };
 }
 // 탈 때: 문 앞에 서서 문이 다 열린 걸 보고 탄다 (차) · 오토바이는 바로 옆에서 올라탄다
 pedGoto = (o => function (p, dt) {
@@ -24699,9 +24703,23 @@ if (window.__SBC) Object.assign(window.__SBC, { CDOOR, NPCCAR, NPCCAR2, TRAFFIC,
       if (m && m.t === 'elCall') { if (G.isHost) { const f = (conn && conn.pid && !NET.wsMode) ? conn.pid : m.f; const rp = f && G.players.get(f); const I = INTERIOR.cur; if (rp && I && rp.bi === I.b.id && m.b === I.b.id && Number.isInteger(m.k) && m.k >= 0 && m.k < I.NF && NET.rate('elc' + f, 8, 4)) INTERIOR.call(m.k); } return; }
     } catch (e) { return; }
     const r = od.apply(this, arguments);
-    try { if (m && m.t === 'w' && fromHost() && Array.isArray(m.vs)) for (const s of m.vs) { if (!Array.isArray(s) || s.length < 15) continue; const v = vehicles.get(s[0]); if (!v || !v.isTraffic || v.driver === ME.id) continue; if (v.npcDriver && s[12]) v.npcDriver.root.visible = !!s[13]; if (s[14] === 1 || s[14] === -1) CDOOR.open(v, s[14], 0.5); } } catch (e) { }
+    try { if (m && m.t === 'w' && fromHost() && Array.isArray(m.vs)) for (const s of m.vs) { if (!Array.isArray(s) || s.length < 15) continue; const v = vehicles.get(s[0]); if (!v || !v.isTraffic || v.driver === ME.id) continue; if (v.npcDriver && s[12]) v.npcDriver.root.visible = !!s[13]; if (s[14] === 1 || s[14] === -1 || s[14] === 2 || s[14] === -2) CDOOR.open(v, Math.sign(s[14]), 0.5, Math.abs(s[14]) === 2); } } catch (e) { }
     return r;
   };
+}
+// ---------- (f4) 진짜 쓰는 문 앞에 가서 선다: 운전자는 운전석 문 · 택시 손님은 오른쪽 뒷문 ----------
+{
+  const dp0 = NPCCAR.doorPos; NPCCAR.doorPos = function (v, out = 0.6) { if (v && v.kind === 'car' && v.M && out < 2) return CDOOR.spot(v, 1, false, Math.max(0, out - 0.6)); return dp0.apply(this, arguments); };
+  const sd0 = NPCLIFE.sideDoor; NPCLIFE.sideDoor = function (v, out = 0.6) { if (v && v.kind === 'car' && v.M && out < 2) return CDOOR.spot(v, -1, true, Math.max(0, out - 0.6)); return sd0.apply(this, arguments); };
+  pedGoto = (o => function (p, dt) {
+    const g = p.goal; if (g && (g.act === 'board' || g.act === 'taxiBoard')) { const v = vehicles.get(g.v);
+      if (v && v.kind === 'car' && v.M && v.ai && v.ai.stop && !v.driver && !v.dead) { const taxi = g.act === 'taxiBoard', side = taxi ? -1 : 1, S = CDOOR.spot(v, side, taxi); g.x = S.x; g.z = S.z; // 차가 조금 움직여도 문 앞을 따라간다
+        const dx = S.x - p.x, dz = S.z - p.z, d = Math.hypot(dx, dz);
+        if (d < 1.3) { if (d > 0.08) { const st = Math.min(1.1 * dt, d); p.x += dx / d * st; p.z += dz / d * st; p.yaw = dampAng(p.yaw, Math.atan2(dx, dz), 10, dt); p.spd = 1.1; p._dw = 0; return; }
+          p.spd = 0; p.yaw = dampAng(p.yaw, S.yaw, 10, dt); CDOOR.open(v, side, 1.2, taxi); const dd = CDOOR.on.get(v.id); const far = Math.hypot(v.x - camera.position.x, v.z - camera.position.z) > 60;
+          const open = dd && dd.k >= 0.95 && Math.abs(angDiff(p.yaw, S.yaw)) < 0.3; p._dk = open ? (p._dk || 0) + dt : 0; if (!far && (!open || p._dk < 0.45) && (p._dw = (p._dw || 0) + dt) < 3.5) return; p._dw = 0; p._dk = 0; p.x = S.x; p.z = S.z; } } }
+    return o.apply(this, arguments);
+  })(pedGoto);
 }
 // ---------- (f3) 보통 NPC 머리 위 이름표는 디버그에서만 (손님·직원 등 역할 이름은 그대로) ----------
 {
