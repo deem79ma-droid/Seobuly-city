@@ -23876,7 +23876,7 @@ if (window.__SBC) Object.assign(window.__SBC, { SHCULL });
 // · 총알 · 도끼/방망이(들고 치는 무기) · 폭발로 깨진다 → 조각이 튀고 소리가 나고, 같은 방 모두에게 깨진다 (방장이 거리·빈도 검사)
 // · 90초 뒤 새 유리로 바뀐다 · 사람이 보는 데서 깨면 '기물 파손'(경범죄) · 안전지대에서는 안 깨진다
 // · 땅 위 유리는 원래 그림(외벽 무늬) 그대로 두고, 깨진 장만 '구멍 + 깨진 테두리'를 따로 그린다 → 멀쩡할 때는 화면·비용이 그대로
-var __SHOPF, __DOORG;
+var __SHOPF, __DOORG; var MNPC; // MNPC: 지하철 NPC (다음 패치에서 채움)
 if (typeof CRIMES !== 'undefined' && !CRIMES.vandal) CRIMES.vandal = { name: '기물 파손', s: 20, f: 6000, c: 1 };
 var GLASS = {
   RESPAWN: 90, st: new Map(), panes: new Map(), shards: null, sh: [], _cur: null,
@@ -23961,7 +23961,7 @@ var GLASS = {
     for (const p of L) {
       const r = mulberry32(hashStr(p.k)), W = p.half, o1 = 0.012, o2 = 0.02; const P = (u, y, o) => [p.x + p.ax * u + p.nx * o, y, p.z + p.az * u + p.nz * o];
       mb.quad(P(-W, p.y, o1), P(W, p.y, o1), P(W, p.y + p.h, o1), P(-W, p.y + p.h, o1), DK, 0.004, 0.996, 0.004, 0.996);
-      const edge = (a0, a1, n, inward) => { for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, tm = (t0 + t1) / 2 + (r() - 0.5) * 0.3 / n, len = 0.06 + r() * (r() < 0.25 ? 0.42 : 0.18); const A = a0(t0), B = a0(t1), Mx = a0(tm), T = inward(Mx, len); const c = r() < 0.5 ? FR : FR2; mb.tri(P(A[0], A[1], o2), P(B[0], B[1], o2), P(T[0], T[1], o2), c, [0.004, 0.996], [0.004, 0.996], [0.004, 0.996]); } };
+      const edge = (a0, n, _u, inward) => { for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, tm = (t0 + t1) / 2 + (r() - 0.5) * 0.3 / n, len = 0.06 + r() * (r() < 0.25 ? 0.42 : 0.18); const A = a0(t0), B = a0(t1), Mx = a0(tm), T = inward(Mx, len); const c = r() < 0.5 ? FR : FR2; mb.tri(P(A[0], A[1], o2), P(B[0], B[1], o2), P(T[0], T[1], o2), c, [0.004, 0.996], [0.004, 0.996], [0.004, 0.996]); } };
       const nU = Math.max(3, Math.round(W * 3)), nV = Math.max(3, Math.round(p.h * 1.6));
       edge(t => [-W + 2 * W * t, p.y], nU, 0, (m, l) => [m[0], m[1] + l]);
       edge(t => [W - 2 * W * t, p.y + p.h], nU, 0, (m, l) => [m[0], m[1] - l]);
@@ -24062,5 +24062,5 @@ var KNOCK = {
   // NPC가 맞으면 밀려난다 (방장 화면에서만 실행되는 피해 처리)
   const pd0 = pedDamage; pedDamage = function (p, amt, from, opts = {}) { const alive = p && p.state !== 'dead' && p.state !== 'parked'; const r = pd0.apply(this, arguments); try { if (alive && p.state !== 'dead') KNOCK.ped(p, from, opts); } catch (e) { } return r; };
 }
-if (window.__SBC) Object.assign(window.__SBC, { GLASS, GRANGE, KNOCK, raycastWorld, meleeResolve, damageArea, tryAttack, showShot, pedDamage });
+if (window.__SBC) Object.assign(window.__SBC, { GLASS, GRANGE, KNOCK, raycastWorld, meleeResolve, damageArea, tryAttack, showShot, pedDamage, WEAPONS, PEDS, CAM });
 // ================= FIX27 끝 =================
