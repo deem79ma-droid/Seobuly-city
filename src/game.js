@@ -24819,7 +24819,7 @@ if (window.__SBC) Object.assign(window.__SBC, { ACCT, ACCTG, NET });
   setInterval(() => { try { if (G.started && NET.wsMode && A.ast && A._wsK !== NET.ws) A.wsSync(); } catch (e) { } }, 3000); // 서버에 다시 접속하면 다시 알림
   // ON/OFF: OFF면 보통 플레이어 (관리자 능력·배지 없음) · 관리자 세션은 남아서 다시 켤 수 있다
   A.toggle = function () {
-    if (this.on) { const sk = this.sk, K = this._keep; this.exit(); this._sk2 = sk; if (K) { ME.weapons = K.w; ME.ammo = K.a; ME.money = Math.min(ME.money, K.m); try { if (!ME.weapons[ME.weapon]) ME.weapon = 'fist'; UI.updateWeapon && UI.updateWeapon(); } catch (e) { } } // OFF: 관리자 때 받은 무기·돈은 돌려놓는다 try { this.wsSync(); } catch (e) { } for (const rp of G.players.values()) try { refreshRemoteName(rp); } catch (e) { } }
+    if (this.on) { const sk = this.sk, K = this._keep; this.exit(); this._sk2 = sk; if (K) { ME.weapons = K.w; ME.ammo = K.a; ME.money = Math.min(ME.money, K.m); try { if (!ME.weapons[ME.weapon]) ME.weapon = 'fist'; UI.updateWeapon && UI.updateWeapon(); } catch (e) { } } /* OFF: 관리자 때 받은 무기·돈은 돌려놓는다 */ try { this.wsSync(); } catch (e) { } for (const rp of G.players.values()) try { refreshRemoteName(rp); } catch (e) { } }
     else if (this._sk2 && this.ast) { this.sk = this._sk2; this.pre = true; this.enter(); }
     this.hud();
   };
