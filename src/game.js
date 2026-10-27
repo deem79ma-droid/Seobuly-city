@@ -24328,5 +24328,5 @@ var NCHAT = {
   const od4 = NET.onData; NET.onData = function (m, conn) { const r = od4.apply(this, arguments); if (m && m.t === 'npcChat' && G.started && m.f !== ME.id && (!m.to || m.to === ME.id)) { try { NCHAT.recv(m, (G.isHost && conn && conn.pid && !NET.wsMode) ? conn.pid : m.f); } catch (e) { } } return r; };
   const tk = METRO.tick; METRO.tick = function (dt) { const r = tk.apply(this, arguments); try { NCHAT.tick(dt); } catch (e) { if (!NCHAT._e) { NCHAT._e = 1; console.warn('nchat', e); } } return r; };
 }
-if (window.__SBC) Object.assign(window.__SBC, { NCHAT, RIDE });
+if (window.__SBC) Object.assign(window.__SBC, { NCHAT, RIDE, MNPC, dealDamage });
 // ================= FIX27 끝 =================
