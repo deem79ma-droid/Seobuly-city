@@ -23482,7 +23482,7 @@ setInterval(() => { try { const el = WEALTH.el; if (!el || !G.started || IS_TOUC
 #lobby .card>div:first-child{padding-top:30px}
 @media (max-height:520px),(max-width:600px){#lobby .card>div:first-child{padding-top:44px}}
 #lobby .card .lobbyGo{position:sticky;bottom:-1px;z-index:3;margin-top:8px;padding:8px 0 4px;background:linear-gradient(180deg,rgba(6,7,12,0),rgba(6,7,12,.96) 18%)}
-#lobby .card .lobbyGo.lobbyGoTop{position:static;background:none;padding:0;margin:2px 0 12px}`;
+#lobby .card .lobbyGo.lobbyGoTop{margin:2px 0 12px}`;
   document.head.appendChild(st);
   // 폰 가로(낮은 화면): 고정 버튼이 비공개방 줄을 덮지 않게, 버튼 줄을 그래픽 품질 바로 아래로 옮긴다 (고정 안 함)
   const mark = () => { const q = document.getElementById('quickBtn'); if (!q || !q.parentElement) return; const row = q.parentElement; row.classList.add('lobbyGo');
