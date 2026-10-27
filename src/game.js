@@ -23750,4 +23750,30 @@ const GLASS = {
   const da2 = damageArea; damageArea = function (x, y, z, r, dmg, by) { const res = da2.apply(this, arguments); try { if (GLASS.panes.size && y < LAND - 1 && by === ME.id) for (const p of GLASS.near(x, y, z, Math.min(r, 9))) GLASS.hit(p, by); } catch (e) { } return res; };
 }
 if (window.__SBC) Object.assign(window.__SBC, { GLASS, raycastWorld, meleeResolve, damageArea });
+// ---------- 성능: 보이지 않는 것은 그리지 않는다 (화질은 그대로) ----------
+// 1) 지하 2·3층(승강장·열차 안)에 있으면 땅 위 건물·나무·차·사람은 어차피 안 보인다 → 그 프레임에만 빼고 그린다
+//    (각 시스템이 정한 보이기 값은 건드리지 않고, 그리는 동안만 잠깐 끈다)
+// 2) 셰이더 오류 검사(동기 대기)를 끈다 → 새 재질이 처음 나올 때 멈칫하는 시간이 준다 (개발 모드에서는 그대로 검사)
+const UGCULL = {
+  on: false, list: [], _t: 0, _bb: new WeakMap(), hidden: 0, _box: null,
+  deep() { const M = typeof METRO !== 'undefined' ? METRO : null; return !!(M && M.ready && M.isUnder && (M.ride || ME.y < LAND + M.B1 - 1.5)) && camera && camera.position.y < LAND - 3; },
+  minY(o) {
+    if (o.isGroup && o.position.lengthSq() > 1) return o.position.y; // 움직이는 것(사람·차): 뿌리 위치
+    let v = this._bb.get(o); if (v === undefined) { try { this._box = this._box || new THREE.Box3(); this._box.setFromObject(o); v = Number.isFinite(this._box.min.y) ? this._box.min.y : -1e9; } catch (e) { v = -1e9; } this._bb.set(o, v); } return v;
+  },
+  pick() { const L = this.list; L.length = 0; const me = ME.char && ME.char.root; for (const o of scene.children) { if (!o.visible || o === me || o.isLight || o.isCamera || (o.userData && o.userData.metro)) continue; if (!(o.isMesh || o.isGroup || o.isPoints || o.isLine || o.isSprite)) continue; if (this.minY(o) >= LAND - 1.5) L.push(o); } },
+  wrap() {
+    if (typeof renderer === 'undefined' || !renderer || renderer._ugW) return; renderer._ugW = true;
+    try { if (!DEV) renderer.debug.checkShaderErrors = false; } catch (e) { }
+    const r0 = renderer.render.bind(renderer); const self = this;
+    renderer.render = function (sc, cam) {
+      if (sc !== scene || !self.on) return r0(sc, cam);
+      const L = self.list, prev = self._prev || (self._prev = []); prev.length = 0; for (let i = 0; i < L.length; i++) { prev.push(L[i].visible); L[i].visible = false; }
+      try { return r0(sc, cam); } finally { for (let i = 0; i < L.length; i++) L[i].visible = prev[i]; }
+    };
+  },
+  tick(dt) { this.wrap(); const d = this.deep(); if (d && (!this.on || (this._t -= dt) <= 0)) { this._t = 0.5; this.pick(); } this.on = d; this.hidden = d ? this.list.length : 0; },
+};
+{ const tk3 = METRO.tick; METRO.tick = function (dt) { const r = tk3.apply(this, arguments); try { UGCULL.tick(dt); } catch (e) { if (!UGCULL._e) { UGCULL._e = 1; console.warn('ugcull', e); } } return r; }; }
+if (window.__SBC) Object.assign(window.__SBC, { UGCULL });
 // ================= FIX27 끝 =================
