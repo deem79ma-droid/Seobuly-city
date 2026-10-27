@@ -8564,7 +8564,7 @@ const NET = {
       ws.onmessage = ev => {
         let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
         if (d.sys === 'full') { fail('full'); return; }
-        if (d.sys === 'namelock' || d.sys === 'iddup' || d.sys === 'slow') { fail(d.sys); return; }
+        if (d.sys === 'namelock' || d.sys === 'iddup' || d.sys === 'slow' || d.sys === 'needacct') { fail(d.sys); return; }
         if (d.sys === 'init') {
           this.wsMode = true; this.wsUp = true; this.wsRoom = room; this.wsHost = d.host; this.wsSave = d.save || null; this.conns = []; this.hostConn = null;
           if (d.host !== ME.id) { this.hostConn = this.wsConn(d.host); this.conns.push(this.hostConn); }
@@ -8853,7 +8853,7 @@ const NET = {
       this.recover();
     }, 700);
   },
-  hello() { this.helloSent = true; this.send({ t: 'hello', id: ME.id, n: ME.name, o: ME.outfit, adm: ADMIN.on ? 1 : 0 }); },
+  hello() { this.helloSent = true; this.send({ t: 'hello', id: ME.id, n: ME.name, o: ME.outfit, adm: ADMIN.on ? 1 : 0, tix: (typeof ACCTG !== 'undefined' && ACCTG.tix) || '' }); },
   heartbeat() {
     if (!G.online || this.wsMode) return; // 서버 모드: 연결 상태는 서버가 알려준다
     const now = performance.now();
@@ -11051,7 +11051,7 @@ async function startGame(mode, code) {
       const room = mode === 'quick' ? await NET.wsPickPublic() : mode === 'host' ? (code || NET.code()) : code;
       if (mode === 'quick') msg(`공개방 ${PUBLIC_ROOMS.indexOf(room) + 1} 접속 중…`);
       const r = await NET.wsConnect(room); G.online = true; G.room = r.room; G.isHost = r.mode === 'host'; viaServer = true;
-    } catch (e) { if (e.code === 'full' || e.code === 'namelock') { msg('' + e.message); LOBBY.lock(false); return; } console.warn('서버 접속 실패 → P2P', e); NET.wsMode = false; msg('서버 연결 실패 — P2P로 시도 중…'); }
+    } catch (e) { if (e.code === 'full' || e.code === 'namelock' || e.code === 'needacct') { msg('' + e.message); LOBBY.lock(false); return; } console.warn('서버 접속 실패 → P2P', e); NET.wsMode = false; msg('서버 연결 실패 — P2P로 시도 중…'); }
   }
   if (!viaServer) try {
     if (mode === 'host') {
@@ -24726,4 +24726,67 @@ if (window.__SBC) Object.assign(window.__SBC, { CDOOR, NPCCAR, NPCCAR2, TRAFFIC,
   const sn = Character.prototype.setName; const DBG_TAGS = DEV && !!URLP.get('debug') && URLP.get('tags') !== '0';
   Character.prototype.setName = function (text, color) { if (!DBG_TAGS && typeof text === 'string' && /^NPC\d+$/.test(text)) { if (this.nameTag) { disposeSprite(this.nameTag); this.nameTag = null; } this.nameText = text; return; } return sn.apply(this, arguments); };
 }
+// ---------- (g1) 계정 전용 멀티 · 손님 저장 없음 · 계정 저장(버튼 + 60초 자동 + 나갈 때) ----------
+var ACCTG = {
+  tix: '', tixT: 0,
+  NEED: '멀티플레이는 계정으로 로그인해야 할 수 있어요. 위에서 닉네임과 비밀번호로 로그인하거나 가입해 주세요.',
+  async getTix() { if (!ACCT.on || !ACCT.tok) return ''; if (this.tix && Date.now() - this.tixT < 5 * 60000) return this.tix; const r = await ACCT.call({ op: 'tix', nick: ACCT.nick, tok: ACCT.tok }); if (r && r.ok && r.tix) { this.tix = r.tix; this.tixT = Date.now(); } return this.tix; },
+  // 방장: P2P로 들어온 사람의 참가표를 서버에 확인
+  async verify(nick, tix) { if (typeof nick !== 'string' || typeof tix !== 'string' || !/^[0-9a-f]{32}$/.test(tix)) return false; const r = await ACCT.call({ op: 'tixok', nick, tix }); return !!(r && r.ok); },
+  lobbyNote() {
+    let el = $('#guestNote'); const box = $('#acctField');
+    if (!el && box) { el = document.createElement('div'); el.id = 'guestNote'; el.className = 'tip'; el.style.cssText = 'margin-top:8px;padding:9px 11px;border-radius:10px;border:1px solid rgba(255,207,90,.35);background:rgba(255,207,90,.08);color:#ffd88a;line-height:1.45'; box.appendChild(el); }
+    if (el) { el.innerHTML = ACCT.on ? '' : '<b>손님으로 플레이 중</b> — 혼자 플레이만 할 수 있고, <b>진행 상황은 저장되지 않아요.</b><br>멀티플레이와 저장은 로그인하면 쓸 수 있어요.'; el.style.display = ACCT.on ? 'none' : ''; }
+    for (const id of ['hostBtn', 'joinBtn', 'quickBtn', 'invJoin']) { const b = $('#' + id); if (b) { b.classList.toggle('needAcct', !ACCT.on); b.title = ACCT.on ? '' : '로그인이 필요해요'; } }
+    const pl = $('#pubList'); if (pl) pl.classList.toggle('needAcct', !ACCT.on);
+  },
+  async saveNow(manual) {
+    if (!ACCT.on || !G.started) return; try { saveGame(); } catch (e) { } const d = ACCT.data; if (!d) return;
+    if (ACCT._timer) { clearTimeout(ACCT._timer); ACCT._timer = 0; } ACCT._t = Date.now(); const s = JSON.stringify(d);
+    const r = await ACCT.call({ op: 'save', nick: ACCT.nick, tok: ACCT.tok, sid: ACCT.sid, data: d });
+    if (r && r.ok) { ACCT._last = s; if (manual) toast('저장했어요 — 서버에 안전하게 보관돼요', 2600); this.btnTxt('저장됨'); }
+    else if (manual) toast(r && r.err === 'slow' ? '방금 저장했어요 — 몇 초 뒤에 다시 눌러 주세요' : r && r.err === 'busy' ? '다른 기기에서 같은 계정으로 플레이 중이라 저장할 수 없어요' : r && r.err === 'tok' ? '로그인이 만료됐어요 — 로비에서 다시 로그인해 주세요' : '저장하지 못했어요 — 잠시 뒤 다시 시도해 주세요', 4000);
+  },
+  btnTxt(t) { const b = $('#saveNowBtn'); if (!b) return; b.textContent = t; clearTimeout(this._bt); this._bt = setTimeout(() => { b.textContent = '저장'; }, 1800); },
+  hud() {
+    if ($('#saveNowBtn') || !ACCT.on) return; const b = document.createElement('button'); b.id = 'saveNowBtn'; b.type = 'button'; b.textContent = '저장'; b.title = '지금 서버에 저장 (60초마다 자동 저장)';
+    b.style.cssText = 'position:fixed;top:40px;left:50%;transform:translateX(-50%);z-index:30;padding:5px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(16,20,30,.62);color:#e8ecf4;font:600 12px/1.2 system-ui,sans-serif;letter-spacing:.02em;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer;pointer-events:auto';
+    b.addEventListener('pointerdown', e => e.stopPropagation()); b.onclick = e => { e.stopPropagation(); this.saveNow(true); }; document.body.appendChild(b);
+  },
+};
+{
+  if (typeof NET_ERR !== 'undefined') NET_ERR.needacct = ACCTG.NEED;
+  // 손님: 혼자 플레이만
+  const sg0 = startGame; startGame = async function (mode, code) {
+    if (mode !== 'solo' && !ACCT.on) { const m = $('#lobbyMsg'); if (m) m.textContent = ACCTG.NEED; try { clearInterval(LOBBY.cd); LOBBY.cd = 0; } catch (e) { } toast('로그인해야 멀티플레이를 할 수 있어요', 3500); sfx && sfx('error'); const pw = $('#acctPw'); if (pw) pw.focus(); return; }
+    if (mode !== 'solo') { try { await Promise.race([ACCTG.getTix(), sleep(4000)]); } catch (e) { } }
+    const r = await sg0.apply(this, arguments); try { ACCTG.hud(); } catch (e) { } return r;
+  };
+  // 손님: 진행 상황 저장 안 함 (기기 저장도 안 함) · 손님 세상(땅·건물)도 저장 안 함
+  const sv0 = saveGame; saveGame = function () { if (!ACCT.on) return; return sv0.apply(this, arguments); };
+  const ld0 = loadSave; loadSave = function () { if (!ACCT.on) return null; return ld0.apply(this, arguments); };
+  const sp0 = savePlots; savePlots = function () { if (!ACCT.on && !NET.wsMode) return; return sp0.apply(this, arguments); };
+  const lp0 = loadPlots; loadPlots = function () { if (!ACCT.on && !(NET.wsMode && NET.wsSave)) return; return lp0.apply(this, arguments); };
+  // 로비 안내 · 로그인 상태가 바뀌면 다시 그림
+  const il0 = ACCT.initLobby; ACCT.initLobby = function () { const r = il0.apply(this, arguments); try { ACCTG.lobbyNote(); } catch (e) { } return r; };
+  const st0 = ACCT.set; ACCT.set = function () { const r = st0.apply(this, arguments); try { ACCTG.lobbyNote(); } catch (e) { } return r; };
+  const lo0 = ACCT.logout; ACCT.logout = async function () { const r = await lo0.apply(this, arguments); ACCTG.tix = ''; try { ACCTG.lobbyNote(); } catch (e) { } return r; };
+  { const st = document.createElement('style'); st.textContent = '.needAcct{opacity:.55;filter:saturate(.4)} .needAcct:hover{opacity:.7}'; document.head.appendChild(st); }
+  // 계정: 60초마다 자동 저장 (나갈 때는 원래 있던 마지막 저장 + 끝남 표시)
+  setInterval(() => { try { if (G.started && ACCT.on && !ACCT.offline) ACCTG.saveNow(false); } catch (e) { } }, 60000);
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S') && G.started && ACCT.on) { e.preventDefault(); ACCTG.saveNow(true); } });
+  setInterval(() => { try { if (G.started && G.online && ACCT.on) ACCTG.getTix(); } catch (e) { } }, 4 * 60000); // 방장이 바뀌어 다시 인사할 때를 위해 표를 새로 받아 둔다
+  // 방장(P2P): 참가표가 서버에서 확인된 사람만 받는다
+  const od = NET.onData; NET.onData = function (m, conn) {
+    if (G.isHost && conn && !NET.wsMode && !URLP.get('local') && NET.server() && !conn._acctOk) {
+      if (!m || m.t !== 'hello') return; // 확인 전에는 아무 메시지도 받지 않는다
+      if (conn._acctWait) return; conn._acctWait = 1;
+      ACCTG.verify(m.n, m.tix).then(ok => { conn._acctWait = 0; if (ok) { conn._acctOk = 1; NET.onData(m, conn); } else { try { conn.send({ t: 'nameNo', r: 'acct' }); } catch (e) { } setTimeout(() => { try { conn.close(); } catch (e) { } try { NET.onClose(conn); } catch (e) { } }, 600); } });
+      return;
+    }
+    if (m && m.t === 'nameNo' && m.r === 'acct' && !G.isHost && conn === NET.hostConn) { NET.kicked = true; NET.recovering = false; announce('로그인이 필요해요', '이 방은 로그인한 계정만 들어올 수 있어요'); setTimeout(() => location.replace(cleanUrl()), 2600); return; }
+    return od.apply(this, arguments);
+  };
+}
+if (window.__SBC) Object.assign(window.__SBC, { ACCT, ACCTG, NET });
 // ================= FIX27 끝 =================

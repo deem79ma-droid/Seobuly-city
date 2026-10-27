@@ -105,12 +105,14 @@ export default {
       if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'expected websocket' }, 426, O);
       if (await limited(env, req, 'ws', 20, 60)) return wsRefuse('slow', 4029); // 접속 폭주 차단
       // 계정이 있는 닉네임은 로그인한 본인만 쓸 수 있다
-      const key = acctKey(url.searchParams.get('n') || '');
-      if (key) { let j = {}; try { j = await (await acctCall(env, key, { op: 'check', tok: url.searchParams.get('tok') || '' })).json(); } catch (e) { } if (j.err === 'tok') return wsRefuse('namelock', 4003); }
+      // (g) 멀티플레이는 로그인한 계정만: 닉네임의 계정 + 유효한 로그인 토큰이 없으면 방에 못 들어온다
+      const key = acctKey(url.searchParams.get('n') || ''); const tok = url.searchParams.get('tok') || '';
+      if (!key || !tok) return wsRefuse('needacct', 4001);
+      { let j = {}; try { j = await (await acctCall(env, key, { op: 'check', tok })).json(); } catch (e) { j = { err: 'net' }; } if (j.err === 'noacct' || j.err === 'tok') return wsRefuse('needacct', 4001); if (!j.ok) return wsRefuse('slow', 4029); }
       // 서버 방의 손님(로그인 안 함) 진행 저장: 기기마다 손님 id + 비밀값 → 손님 저장소(DO) 하나. 방장은 남의 데이터를 저장하지 않는다
       const H = new Headers(req.headers); H.delete('X-Prof'); H.delete('X-IPH'); // 밖에서 붙여 온 값은 버린다
       const gid = url.searchParams.get('gid') || '', gk = url.searchParams.get('gk') || '';
-      if (!url.searchParams.get('tok') && GID_RE.test(gid) && GK_RE.test(gk)) { const r = await profCall(env, 'gst:' + gid, { op: 'gauth', gk }); if (r.ok) H.set('X-Prof', 'gst:' + gid); }
+      void gid; void gk; // (g) 손님 서버 저장은 끔: 손님은 멀티에 못 들어오고, 진행 상황도 저장하지 않는다
       H.set('X-IPH', (await sha('imp:' + (req.headers.get('CF-Connecting-IP') || 'local'))).slice(0, 24));
       return env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('room:' + room)).fetch(new Request(req.url, { method: req.method, headers: H }));
     }
@@ -353,9 +355,12 @@ export class GameRoom {
       const live = await S.get('live');
       return json({ ok: 1, tok: await newTok(), nick: a.nick, data: (await S.get('data')) || null, busy: !!(live && now - live.t < 45000) });
     }
+    // (g) P2P 참가표: 로그인한 사람이 받은 10분짜리 표를 방장이 서버에 물어 확인한다 (토큰은 방장에게 보이지 않는다)
+    if (op === 'tixok') { const L = (await S.get('tix')) || []; return json(typeof b.tix === 'string' && /^[0-9a-f]{32}$/.test(b.tix) && L.some(x => safeEq(x.t, b.tix) && now < x.exp) ? { ok: 1 } : { err: 'tix' }); }
     const toks = (await S.get('toks')) || [];
     if (typeof b.tok !== 'string' || !toks.some(x => safeEq(x.t, b.tok) && now - x.ts < TOK_DAYS * 864e5)) return json({ err: 'tok' });
     if (op === 'check') return json({ ok: 1 });
+    if (op === 'tix') { const t = rndHex(16); const L = ((await S.get('tix')) || []).filter(x => now < x.exp).slice(-3); L.push({ t, exp: now + 10 * 60000 }); await S.put('tix', L); return json({ ok: 1, tix: t }); }
     if (op === 'load') { const live = await S.get('live'); return json({ ok: 1, nick: a.nick, data: (await S.get('data')) || null, busy: !!(live && live.sid !== b.sid && now - live.t < 45000) }); }
     if (op === 'save') {
       const live = await S.get('live'); const sid = String(b.sid || '').slice(0, 20);
