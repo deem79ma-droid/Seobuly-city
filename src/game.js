@@ -9773,7 +9773,7 @@ const PARKING = {
 //   ADMIN_PUB = 그 개인키의 공개키 (빌드에 포함, 누구나 볼 수 있음)
 // 방장은 관리자에게 무작위 nonce를 보내고, 관리자는 개인키로 서명만 돌려준다.
 // → 비밀번호·개인키는 관리자 브라우저 밖으로 절대 나가지 않고, 방장은 서명을 검증만 할 수 있을 뿐 흉내낼 수 없다.
-const ADMIN_PUB = '__ADMIN_PUB__'; // build.py가 GitHub 시크릿(ADMIN_PW)으로 계산한 공개키를 넣는다
+const ADMIN_PUB = ''; // (g2) 공개키도 클라이언트에 넣지 않는다 (오프라인으로 비번을 맞춰 보는 걸 막는다) — 확인은 서버(ADMIN_PUB 환경변수)만 한다
 const hexOf = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
 const unhex = h => new Uint8Array((h.match(/../g) || []).map(x => parseInt(x, 16)));
 const b64uDec = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
@@ -9812,7 +9812,7 @@ try { G.sens = parseFloat(localStorage.getItem('sbc3d_sens')) || 1; } catch (e) 
 
 const ADMIN = {
   on: false, sk: null, busy: false,
-  enabled() { return /^[0-9a-f]{64}$/.test(ADMIN_PUB); },
+  enabled() { return !!(typeof NET !== 'undefined' && NET.server && NET.server()) && !!(window.crypto && crypto.subtle); },
   // 비번이 맞으면 개인키 seed(메모리 전용)를 돌려준다. 비번 자체는 저장하지 않는다.
   async check(pw) { if (!this.enabled() || !pw) return null; try { const seed = await ACRYPTO.seedFromPw(pw); return (await ACRYPTO.pubFromSeed(seed)) === ADMIN_PUB ? seed : null; } catch (e) { console.warn(e); return null; } },
   open() {
@@ -10029,7 +10029,7 @@ Object.assign(ADMIN, {
   async onProof(m, conn) {
     if (!G.isHost || !conn || !conn.chal || !conn.pid) return; const n = conn.chal; conn.chal = null; clearTimeout(conn.chalT);
     if (this.peerBlocked(conn.pid)) { try { conn.send({ t: 'chat', m: '관리자 인증 시도 초과 — 1시간 동안 거부됩니다', sys: 1 }); } catch (e) { } if (conn.chalBan) NET.kick(conn, true); return; }
-    const ok = await ACRYPTO.verify(ADMIN_PUB, m.s, `sbc3d-admin-v2|${G.room}|${ME.id}|${conn.pid}|${n}`);
+    const ok = await ADMIN.srvVerify(m.s, `sbc3d-admin-v2|${G.room}|${ME.id}|${conn.pid}|${n}`);
     if (!ok) {
       const pf = this.peerFails(), f = pf[conn.pid] || (pf[conn.pid] = { n: 0, until: 0 }); f.n++; if (f.n >= 5) f.until = Date.now() + 3600e3; this.savePeerFails();
       try { conn.send({ t: 'chat', m: f.until ? '관리자 인증 5회 실패 — 1시간 동안 거부됩니다' : `관리자 인증 실패 (남은 시도 ${5 - f.n}회)`, sys: 1 }); } catch (e) { }
@@ -10208,12 +10208,9 @@ if (ADMIN.enabled()) {
   if (helpBtn) {
     helpBtn.addEventListener('click', (e) => {
       e.preventDefault(); e.stopPropagation();
-      const now = Date.now();
-      if (now - lastClick > 1200) clickCount = 0;
-      clickCount++;
-      lastClick = now;
-      if (clickCount >= 6) {
-        const f = $('#admField'); if (f) f.style.display = '';
+      const now = Date.now(); (ADMIN._taps = (ADMIN._taps || []).filter(t => now - t < 2000)).push(now); void lastClick; void clickCount;
+      if (ADMIN._taps.length >= 5) { ADMIN._taps = [];
+        const f = $('#admField'); if (f) { const row = $('#acctOut'); if (row && row.parentNode) row.insertAdjacentElement('afterend', f); f.style.display = ''; f.style.marginTop = '8px'; const i = $('#admIn'); if (i) { i.placeholder = '관리자 비밀번호'; } const lb = f.querySelector('label'); if (lb) lb.textContent = '관리자 비밀번호'; }
         helpBtn.style.color = '#ffcc33';
         clickCount = 0;
       }
@@ -10232,6 +10229,7 @@ if (ADMIN.enabled()) {
     else { ADMIN.sk = null; ADMIN.pre = false; ADMIN.lobbyMsg('err', `비밀번호가 틀렸어요 (남은 시도 ${r.left}회)`); try { sfx('error'); } catch (e) { } }
   };
   ADMIN.lockUI(); // 새로고침해도 잠금 유지
+  ADMIN._lobbyCheck = check;
   if (btn) btn.addEventListener('click', e => { e.preventDefault(); check(); });
   if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); check(); } });
 }
@@ -24790,4 +24788,55 @@ var ACCTG = {
   };
 }
 if (window.__SBC) Object.assign(window.__SBC, { ACCT, ACCTG, NET });
+// ---------- (g2) 관리자: 서버만 확인 · 관리자 세션 · 게임 안 ON/OFF ----------
+{
+  const A = ADMIN;
+  A.srvCall = async function (o) { try { const r = await fetch(NET.server() + '/adm', { method: 'POST', body: JSON.stringify(o), headers: { 'Content-Type': 'text/plain' }, cache: 'no-store' }); return await r.json(); } catch (e) { return { err: 'net' }; } };
+  A.srvVerify = async function (sig, msg) { if (!/^[0-9a-f]{128}$/.test(String(sig || ''))) return false; const r = await this.srvCall({ op: 'vfy', msg, sig }); return !!(r && r.ok); };
+  // 비번 확인 = 서버에 서명을 보내 서버가 확인한다 (이 브라우저에는 정답을 알 방법이 없다)
+  A.tryPw = async function (pw) {
+    if (this.lockLeft() > 0) return { locked: true };
+    if (!ACCT.on || !ACCT.tok) return { err: 'acct' };
+    const c = await this.srvCall({ op: 'chal' });
+    if (c.err === 'locked') { this.lkSet({ n: 0, until: Date.now() + (c.wait || 60) * 60000 }); return { locked: true }; }
+    if (!c.ok || !c.n) return { err: c.err || 'net' };
+    let seed; try { seed = await ACRYPTO.seedFromPw(pw); } catch (e) { return { err: 'net' }; }
+    const sig = await ACRYPTO.sign(seed, `sbc3d-adm-login|${ACCT.nick}|${c.n}`);
+    const r = await this.srvCall({ op: 'login', nick: ACCT.nick, tok: ACCT.tok, n: c.n, sig });
+    if (r.ok && r.ast) { this.ast = r.ast; this.lkSet({ n: 0, until: 0 }); return { sk: seed }; }
+    if (r.err === 'locked') { this.lkSet({ n: 0, until: Date.now() + (r.wait || 60) * 60000 }); return { locked: true }; }
+    if (r.err === 'pw') return { left: r.left ?? 0 };
+    return { err: r.err || 'net' };
+  };
+  A.check = async function () { return null; }; // 예전 방식(브라우저에서 비교) 사용 안 함
+  // 로비 메시지: 계정 없이 관리자 비번만 넣은 경우
+  const lm0 = A.lobbyMsg; A.lobbyMsg = function (k, t) { if (k === 'err' && /남은 시도 undefined/.test(String(t))) t = !ACCT.on ? '먼저 아이디(닉네임)와 비밀번호로 로그인해 주세요' : '서버에 연결하지 못했어요 — 잠시 뒤 다시'; return lm0.apply(this, [k, t]); };
+  // 로그인 버튼: 관리자 비밀번호 칸이 열려 있고 값이 있으면 계정 로그인 뒤 관리자도 확인
+  const lg0 = ACCT.login; ACCT.login = async function () { const r = await lg0.apply(this, arguments); try { const f = $('#admField'), i = $('#admIn'); if (r && r.ok && f && f.style.display !== 'none' && i && i.value && A._lobbyCheck) await A._lobbyCheck(); } catch (e) { } return r; };
+  // 서버 방: 관리자 세션을 서버에 알리고 ON/OFF를 맞춘다
+  A.wsSync = function () { if (!NET.wsMode || !this.ast) return; if (this.on) { NET.wsSend({ sys: 'admAuth', ast: this.ast }); NET.wsSend({ sys: 'admOn', on: 1 }); } else NET.wsSend({ sys: 'admOn', on: 0 }); this._wsK = NET.ws; };
+  const en0 = A.enter; A.enter = function () { if (!this.ast) { toast('관리자 로그인이 필요해요'); return; } try { this._keep = { w: JSON.parse(JSON.stringify(ME.weapons || {})), a: JSON.parse(JSON.stringify(ME.ammo || {})), m: ME.money }; } catch (e) { this._keep = null; } try { this.wsSync.call(Object.assign(this, { on: true })); } catch (e) { } const r = en0.apply(this, arguments); this._sk2 = this.sk; try { A.hud(); } catch (e) { } return r; };
+  setInterval(() => { try { if (G.started && NET.wsMode && A.ast && A._wsK !== NET.ws) A.wsSync(); } catch (e) { } }, 3000); // 서버에 다시 접속하면 다시 알림
+  // ON/OFF: OFF면 보통 플레이어 (관리자 능력·배지 없음) · 관리자 세션은 남아서 다시 켤 수 있다
+  A.toggle = function () {
+    if (this.on) { const sk = this.sk, K = this._keep; this.exit(); this._sk2 = sk; if (K) { ME.weapons = K.w; ME.ammo = K.a; ME.money = Math.min(ME.money, K.m); try { if (!ME.weapons[ME.weapon]) ME.weapon = 'fist'; UI.updateWeapon && UI.updateWeapon(); } catch (e) { } } /* OFF: 관리자 때 받은 무기·돈은 돌려놓는다 */ try { this.wsSync(); } catch (e) { } for (const rp of G.players.values()) try { refreshRemoteName(rp); } catch (e) { } }
+    else if (this._sk2 && this.ast) { this.sk = this._sk2; this.pre = true; this.enter(); }
+    this.hud();
+  };
+  const ex0 = A.logout; A.logout = function () { const r = ex0.apply(this, arguments); this._sk2 = null; this.ast = null; try { this.wsSync(); } catch (e) { } this.hud(); return r; };
+  A.hud = function () {
+    let b = $('#admToggle'); if (!this.ast || !G.started) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('button'); b.id = 'admToggle'; b.type = 'button'; b.addEventListener('pointerdown', e => e.stopPropagation()); b.onclick = e => { e.stopPropagation(); A.toggle(); }; document.body.appendChild(b); }
+    const on = this.on; b.textContent = on ? '관리자 모드 ON' : '관리자 모드 OFF';
+    b.style.cssText = `position:fixed;top:40px;left:calc(50% + 36px);z-index:30;padding:5px 14px;border-radius:999px;font:700 11.5px/1.2 system-ui,sans-serif;letter-spacing:.03em;cursor:pointer;pointer-events:auto;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);${on ? 'background:linear-gradient(135deg,rgba(255,196,64,.92),rgba(255,140,40,.92));color:#1a1206;border:1px solid rgba(255,220,140,.9);box-shadow:0 2px 12px rgba(255,170,40,.35)' : 'background:rgba(16,20,30,.62);color:#c9d0dc;border:1px solid rgba(255,255,255,.22)'}`;
+  };
+  // 방장 권한을 받으려는 관리자 증명은 ON일 때만 (OFF면 서명하지 않는다 — 원래 prove가 on && sk 를 확인)
+}
+// (g2) 손님 기기 저장 점검: 진행 상황(저장·세상·경제·부자 기록·내 기록·Absolute·백업)은 손님이면 기기에 쓰지 않는다
+// (언어·그래픽 품질·감도·설정·단축칸·알림·앨범 같은 설정/개인 물건은 그대로 저장)
+{
+  const PROG = new Set(['sbc3d_save', 'sbc3d_world', 'sbc3d_econ', 'sbc3d_wealth', 'sbc3d_rec', 'sbc3d_abs', 'sbc3d_baks']);
+  const si = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (this === window.localStorage && PROG.has(k) && !(typeof ACCT !== 'undefined' && ACCT.on)) return; return si.call(this, k, v); };
+}
+if (window.__SBC) Object.assign(window.__SBC, { ADMIN });
 // ================= FIX27 끝 =================
