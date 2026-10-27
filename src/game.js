@@ -23780,4 +23780,48 @@ const OCC = {
 };
 { const tk4 = METRO.tick; METRO.tick = function () { const r = tk4.apply(this, arguments); try { OCC.tick(); } catch (e) { if (!OCC._e) { OCC._e = 1; console.warn('occ', e); } OCC.hid.length = 0; } return r; }; }
 if (window.__SBC) Object.assign(window.__SBC, { OCC });
+// ---- (c2) 성능: 도시 전체에 퍼진 인스턴스(가로등 · 신호등 · 벤치 등)를 200m 칸으로 나눈다 → 화면 밖 · 그림자 밖 칸은 안 그린다 (모양 · 개수 그대로) ----
+const INSPLIT = {
+  done: false, list: [], CH: 200,
+  run() {
+    if (this.done || !G.started || typeof scene === 'undefined') return; this.done = true; const mtx = new THREE.Matrix4(), col = new THREE.Color();
+    for (const o of scene.children.slice()) {
+      if (!o.isInstancedMesh || o.frustumCulled === false || o.count < 100 || (o.userData && o.userData.metro)) continue;
+      if (o.instanceMatrix.usage !== THREE.StaticDrawUsage) continue;
+      const a = o.instanceMatrix.array; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < o.count; i++) { const x = a[i * 16 + 12], z = a[i * 16 + 14]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+      if (Math.max(x1 - x0, z1 - z0) < 500) continue;
+      const by = new Map(); for (let i = 0; i < o.count; i++) { const k = Math.floor(a[i * 16 + 12] / this.CH) + ',' + Math.floor(a[i * 16 + 14] / this.CH); let L = by.get(k); if (!L) by.set(k, (L = [])); L.push(i); }
+      const parts = []; for (const [, idx] of by) {
+        const m = new THREE.InstancedMesh(o.geometry, o.material, idx.length); m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow; m.renderOrder = o.renderOrder; m.userData.split = true;
+        idx.forEach((i, j) => { o.getMatrixAt(i, mtx); m.setMatrixAt(j, mtx); if (o.instanceColor) { o.getColorAt(i, col); m.setColorAt(j, col); } });
+        m.computeBoundingSphere(); m.computeBoundingBox && m.computeBoundingBox(); scene.add(m); parts.push({ m, idx });
+      }
+      o.layers.set(31); // 원본은 그리지 않는다 (다른 코드가 원본을 고치면 아래 sync가 따라 고친다)
+      this.list.push({ o, parts, mv: o.instanceMatrix.version, cv: o.instanceColor ? o.instanceColor.version : -1, vis: o.visible });
+    }
+  },
+  sync() {
+    const mtx = new THREE.Matrix4(), col = new THREE.Color();
+    for (const e of this.list) {
+      const o = e.o; if (o.visible !== e.vis) { e.vis = o.visible; for (const p of e.parts) p.m.visible = o.visible; }
+      if (o.instanceMatrix.version !== e.mv) { e.mv = o.instanceMatrix.version; for (const p of e.parts) { p.idx.forEach((i, j) => { o.getMatrixAt(i, mtx); p.m.setMatrixAt(j, mtx); }); p.m.instanceMatrix.needsUpdate = true; p.m.computeBoundingSphere(); } }
+      if (o.instanceColor && o.instanceColor.version !== e.cv) { e.cv = o.instanceColor.version; for (const p of e.parts) { p.idx.forEach((i, j) => { o.getColorAt(i, col); p.m.setColorAt(j, col); }); if (p.m.instanceColor) p.m.instanceColor.needsUpdate = true; } }
+    }
+  },
+};
+// ---- (c2) 성능: 안개에 완전히 묻힌 먼 것(남는 색 0.2% 미만 = 화면 값 1 미만)은 그리지 않는다 ----
+const FARCULL = {
+  _bb: new WeakMap(), _t: 0, D: 0,
+  dist(o, c) {
+    let b = this._bb.get(o); if (b === undefined) { try { const B = new THREE.Box3().setFromObject(o); b = B.isEmpty() ? null : B; } catch (e) { b = null; } this._bb.set(o, b); }
+    return b ? b.distanceToPoint(c) : 0;
+  },
+  add(H) {
+    const f = scene.fog; if (!f || !f.isFogExp2 || !(f.density > 0)) return; const D = this.D = 2.5 / f.density; const c = camera.position;
+    for (const o of scene.children) { if (!o.visible || o.matrixAutoUpdate !== false || !(o.isMesh || o.isGroup) || o.isInstancedMesh || (o.material && (o.material.isShaderMaterial || o.material.fog === false)) || (o.userData && o.userData.metro)) continue; if (this.dist(o, c) > D && !H.includes(o)) H.push(o); }
+  },
+};
+{ const ou = OCC.update; OCC.update = function () { ou.apply(this, arguments); try { if (this.active()) { FARCULL.add(this.hid); this.n = this.hid.length; } } catch (e) { } };
+  const ot = OCC.tick; OCC.tick = function () { try { INSPLIT.run(); INSPLIT.sync(); } catch (e) { if (!INSPLIT._e) { INSPLIT._e = 1; console.warn('insplit', e); } } return ot.apply(this, arguments); }; }
+if (window.__SBC) Object.assign(window.__SBC, { INSPLIT, FARCULL });
 // ================= FIX27 끝 =================
