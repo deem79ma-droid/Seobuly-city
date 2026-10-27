@@ -23750,7 +23750,7 @@ const OCC = {
     const H = this.hid; H.length = 0; if (!this.active()) { this.n = 0; return; }
     const c = camera.position, cx = c.x, cy = c.y, cz = c.z; this.pickOcc(cx, cz);
     // 카메라가 들어가 있는 상자는 가리개로 안 쓴다
-    for (let i = this.occ.length - 1; i >= 0; i--) { const o = this.occ[i]; if (cx > o[0] - 0.5 && cx < o[3] + 0.5 && cz > o[2] - 0.5 && cz < o[5] + 0.5 && cy < o[4] + 0.5) this.occ.splice(i, 1); }
+    for (let i = this.occ.length - 1; i >= 0; i--) { const o = this.occ[i]; if (cx > o[0] - 3.5 && cx < o[3] + 3.5 && cz > o[2] - 3.5 && cz < o[5] + 3.5 && cy < o[4] + 3) this.occ.splice(i, 1); }
     if (!this.occ.length) { this.n = 0; return; }
     const me = ME.char && ME.char.root, mv = ME.vehicle && ME.vehicle.mesh;
     for (const o of scene.children) {
