@@ -110,11 +110,22 @@ export default {
       if (!key || !tok) return wsRefuse('needacct', 4001);
       { let j = {}; try { j = await (await acctCall(env, key, { op: 'check', tok })).json(); } catch (e) { j = { err: 'net' }; } if (j.err === 'noacct' || j.err === 'tok') return wsRefuse('needacct', 4001); if (!j.ok) return wsRefuse('slow', 4029); }
       // 서버 방의 손님(로그인 안 함) 진행 저장: 기기마다 손님 id + 비밀값 → 손님 저장소(DO) 하나. 방장은 남의 데이터를 저장하지 않는다
-      const H = new Headers(req.headers); H.delete('X-Prof'); H.delete('X-IPH'); // 밖에서 붙여 온 값은 버린다
+      const H = new Headers(req.headers); H.delete('X-Prof'); H.delete('X-IPH'); H.delete('X-Adm');
+      { const ast = url.searchParams.get('ast') || ''; if (/^[0-9a-f]{48}$/.test(ast)) { let j = {}; try { j = await (await env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('__admin__')).fetch(new Request('https://adm/adm', { method: 'POST', body: JSON.stringify({ op: 'chk', ast, nick: (url.searchParams.get('n') || '').normalize('NFC').trim() }) }))).json(); } catch (e) { } if (j.ok) H.set('X-Adm', '1'); } } // 관리자 세션이 맞을 때만 이 접속을 관리자로 표시 // 밖에서 붙여 온 값은 버린다
       const gid = url.searchParams.get('gid') || '', gk = url.searchParams.get('gk') || '';
       void gid; void gk; // (g) 손님 서버 저장은 끔: 손님은 멀티에 못 들어오고, 진행 상황도 저장하지 않는다
       H.set('X-IPH', (await sha('imp:' + (req.headers.get('CF-Connecting-IP') || 'local'))).slice(0, 24));
       return env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('room:' + room)).fetch(new Request(req.url, { method: req.method, headers: H }));
+    }
+    // (g2) 관리자 로그인: 서버만 확인한다 (클라이언트에는 공개키도 비번 해시도 없다)
+    if (url.pathname === '/adm' && req.method === 'POST') {
+      const txt = await req.text(); if (txt.length > 4000) return json({ err: 'big' }, 413, O);
+      let b; try { b = JSON.parse(txt); } catch (e) { return json({ err: 'bad' }, 400, O); } if (!b || typeof b.op !== 'string') return json({ err: 'bad' }, 400, O);
+      if (await limited(env, req, 'adm', b.op === 'vfy' ? 40 : 15, 600)) return json({ err: 'slow' }, 429, O);
+      const ipH = (await sha('admip:' + (req.headers.get('CF-Connecting-IP') || 'local'))).slice(0, 24);
+      if (b.op === 'login') { const key = acctKey(b.nick); if (!key) return json({ err: 'acct' }, 200, O); let j = {}; try { j = await (await acctCall(env, key, { op: 'check', tok: String(b.tok || '') })).json(); } catch (e) { } if (!j.ok) return json({ err: 'acct' }, 200, O); b.nick = b.nick.normalize('NFC').trim(); }
+      b.ip = ipH; const r = await env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('__admin__')).fetch(new Request('https://adm/adm', { method: 'POST', body: JSON.stringify(b) }));
+      return new Response(await r.text(), { status: r.status, headers: corsH(O) });
     }
     if (url.pathname === '/acct' && req.method === 'POST') {
       if (Number(req.headers.get('content-length') || 0) > 120000) return json({ err: 'big' }, 413, O);
@@ -309,6 +320,7 @@ export class GameRoom {
     }
     // ---- 계정 (Durable Object 하나 = 계정 하나) ----
     if (url.pathname === '/acct') { let b = {}; try { b = await req.json(); } catch (e) { } return this.acct(b || {}); }
+    if (url.pathname === '/adm') { let b = {}; try { b = await req.json(); } catch (e) { } return this.adm(b || {}); }
     if (url.pathname === '/gst') { let b = {}; try { b = await req.json(); } catch (e) { } return this.gst(b || {}); }
     // ---- 게임 방 접속 ----
     const id = (url.searchParams.get('id') || '').slice(0, 40); const room = (url.searchParams.get('room') || '').toUpperCase(); const sk = (url.searchParams.get('sk') || '').slice(0, 64);
@@ -325,7 +337,8 @@ export class GameRoom {
     }
     if (peers.size >= MAX_PLAYERS) { this.send(server, { sys: 'full' }); try { server.close(4001, 'full'); } catch (e) { } return new Response(null, { status: 101, webSocket: client }); }
     const pf = /^gst:[0-9a-f]{24}$/.test(req.headers.get('X-Prof') || '') ? req.headers.get('X-Prof') : null, ps = (await sha('ps:' + sk)).slice(0, 16);
-    server.serializeAttachment({ id, t: Date.now(), sk, pf, ps, ih: String(req.headers.get('X-IPH') || '').slice(0, 24) });
+    const adm = req.headers.get('X-Adm') === '1' ? 1 : 0;
+    server.serializeAttachment({ id, t: Date.now(), sk, pf, ps, ih: String(req.headers.get('X-IPH') || '').slice(0, 24), adm, admOn: adm });
     if (!this.host || !peers.has(this.host)) { this.host = id; await this.ctx.storage.put('host', id); }
     const save = (await this.ctx.storage.get('save')) || null;
     let P = null; if (pf) { const r = await profCall(this.env, pf, { op: 'gload', sid: ps }); if (r.ok) P = r; }
@@ -375,6 +388,30 @@ export class GameRoom {
       return json({ ok: 1, money: data.money, card: data.card });
     }
     if (op === 'logout') { await S.put('toks', toks.filter(x => !safeEq(x.t, b.tok))); return json({ ok: 1 }); }
+    return json({ err: 'op' });
+  }
+  // ---- (g2) 관리자: 일회용 문제(nonce) → 관리자 비번으로 만든 키의 서명을 서버가 ADMIN_PUB로 확인 → 관리자 세션(12시간) ----
+  // 틀리면: 같은 IP 5번 → 1시간 잠금 · 전체 20번/시간 → 15분 전체 잠금
+  async adm(b) {
+    const S = this.ctx.storage, now = Date.now(), op = b.op, ip = String(b.ip || 'x').slice(0, 24);
+    if (op === 'chk') { const L = (await S.get('ses')) || []; return json(L.some(x => safeEq(x.t, String(b.ast || '')) && x.nick === b.nick && now < x.exp) ? { ok: 1 } : { err: 'ses' }); }
+    if (op === 'vfy') { const m = String(b.msg || ''); if (!/^sbc3d-admin-v2\|/.test(m) || m.length > 300) return json({ err: 'bad' }); return json((await cbVerify(this.env, m, b.sig)) ? { ok: 1 } : { err: 'sig' }); }
+    const F = (await S.get('fails')) || {}, Gl = (await S.get('gfail')) || { n: 0, t: now, until: 0 }; const f = F[ip] || { n: 0, until: 0 };
+    const locked = () => f.until > now ? Math.ceil((f.until - now) / 60000) : Gl.until > now ? Math.ceil((Gl.until - now) / 60000) : 0;
+    if (op === 'chal') { if (locked()) return json({ err: 'locked', wait: locked() }); const n = rndHex(16); const C = ((await S.get('chal')) || []).filter(x => now < x.exp).slice(-30); C.push({ n, exp: now + 120000 }); await S.put('chal', C); return json({ ok: 1, n }); }
+    if (op === 'login') {
+      if (locked()) return json({ err: 'locked', wait: locked() });
+      const C = (await S.get('chal')) || []; const i = C.findIndex(x => safeEq(x.n, String(b.n || '')) && now < x.exp); if (i < 0) return json({ err: 'chal' }); C.splice(i, 1); await S.put('chal', C);
+      const ok = typeof b.nick === 'string' && await cbVerify(this.env, `sbc3d-adm-login|${b.nick}|${b.n}`, b.sig);
+      if (!ok) {
+        f.n++; if (f.n >= 5) { f.n = 0; f.until = now + 3600e3; } F[ip] = f; for (const k in F) if (!F[k].n && F[k].until < now) delete F[k]; await S.put('fails', F);
+        if (now - Gl.t > 3600e3) { Gl.n = 0; Gl.t = now; } Gl.n++; if (Gl.n >= 20) { Gl.n = 0; Gl.t = now; Gl.until = now + 900e3; } await S.put('gfail', Gl);
+        return json(f.until > now ? { err: 'locked', wait: 60 } : { err: 'pw', left: 5 - f.n });
+      }
+      delete F[ip]; await S.put('fails', F);
+      const t = rndHex(24); const L = ((await S.get('ses')) || []).filter(x => now < x.exp).slice(-9); L.push({ t, nick: b.nick, exp: now + 12 * 3600e3 }); await S.put('ses', L);
+      return json({ ok: 1, ast: t });
+    }
     return json({ err: 'op' });
   }
   // ---- 서버 방 손님 진행 저장 ----
@@ -508,6 +545,7 @@ export class GameRoom {
     if (m.t === 'shot') { const A = m.a, B = m.b; if (!Array.isArray(A) || !Array.isArray(B)) return false; if (Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]) > (m.n ? 809 : mx)) return false; if (m.n) return true; const q = P && P.get(sid); if (q && Number.isFinite(A[0]) && Math.hypot(q.x - A[0], q.z - A[2]) > 60) return false; return true; }
     return true;
   }
+  admOk(id) { const w = this.peers().get(id); if (!w) return false; let a = null; try { a = w.deserializeAttachment(); } catch (e) { } return !!(a && a.adm && a.admOn); }
   async webSocketMessage(ws, msg) {
     let a = null; try { a = ws.deserializeAttachment(); } catch (e) { } if (!a || !a.id) return; const from = a.id; const isHost = from === this.host;
     if (typeof msg !== 'string' || msg.length > (isHost ? 400000 : msg.startsWith('{"sys":"p') ? 110000 : 64000)) return; // 내 진행 저장(psave·pimport)은 100KB까지
@@ -519,6 +557,8 @@ export class GameRoom {
       if (d.sys === 'save' && isHost && d.v && typeof d.v === 'object' && !Array.isArray(d.v)) { const v = this.cleanWorld(d.v); if (v) await this.ctx.storage.put('save', v); } // 방 상태 저장 (방장만 · 모양 검사)
       else if (d.sys === 'psave' && a.pf && d.v && typeof d.v === 'object' && !Array.isArray(d.v)) { if (msg.length > 110000) return; this.pq(a).v = d.v; await this.pflush(ws, a, !!d.end); } // 내 진행 저장 → 서버(손님 저장소)
       else if (d.sys === 'pimport' && a.pf) await this.pimport(ws, a, d.v);
+      else if (d.sys === 'admOn') { if (a.adm) { a.admOn = d.on ? 1 : 0; ws.serializeAttachment(a); } }
+      else if (d.sys === 'sethost' && isHost && !this.admOk(d.id)) { /* (g2) 관리자 세션이 켜진 사람에게만 방장을 넘긴다 */ }
       else if (d.sys === 'sethost' && isHost) { const peers = this.peers(); if (peers.has(d.id)) { this.host = d.id; await this.ctx.storage.put('host', d.id); for (const w of peers.values()) this.send(w, { sys: 'host', id: d.id }); } } // 관리자에게 방장 넘기기
       return;
     }
@@ -530,6 +570,7 @@ export class GameRoom {
     if ((d.m.t === 'absGift' || d.m.t === 'absGiftOk') && !this.absOk(from, isHost, d.m, a)) return; // Absolute 돈 보내기: 금액·빈도·잔액 검사 + 방장 중계는 표가 있어야
     if ((d.m.t === 'nade' || d.m.t === 'c4det') && !this.nadeOk(from, isHost, d.m)) return; // 폭발물: 빈도 · 종류 · 던진 사람 위치 검사
     if ((d.m.t === 'dmg' || d.m.t === 'shot') && !this.gunOk(from, isHost, d.m)) return; // 총 사거리: 서버에서도 검사
+    if (d.m.t === 'admin' && d.m.aid && !this.admOk(d.m.aid)) return; // (g2) 관리자 표시는 서버가 확인한 관리자(모드 ON)에게만
     if (d.m.t === 'adf' && !isHost) return; // 군부대 방공: 방장만 // 돌발 사건: 방장만 · 보상 상한·받는 사람별 한도 // 거래: 보관 표 검사
     // 방장이 묶어 보낸 위치(pb, 7명 이상 방): 안의 위치마다 서버 위치 기억을 갱신하고, 받는 사람마다 먼 사람 것은 덜 자주 넣는다 (p 와 같은 규칙)
     if (d.m.t === 'pb') { if (!isHost || !Array.isArray(d.m.a) || d.to !== '*') return; this.pbSend(from, d.m); return; }
