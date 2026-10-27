@@ -7820,8 +7820,8 @@ const INTERIOR = {
     const staffItem = (lx, lz, label, role, fn, r = 2.4, sz, ly = 0) => { staffAt(lx, lz, role, sz, ly); item(lx, lz, `${role} · ${label}`, () => STAFF.talk(role, fn), r, ly); };
     const facItem = (lx, lz, label, sz) => { if (fac) staffItem(lx, lz, label || `${fac.icon} ${fac.name} 이용하기`, STAFF_ROLE[fac.type] || '직원', () => UI.openFacility(fac), 2.4, sz); };
     const desk = (lx, lz, col = 0x8a6a4a, mon = true) => { box(lx, 0, lz, 1.6, 0.76, 0.8, col, true); if (mon) { box(lx, 0.76, lz - 0.2, 0.6, 0.42, 0.06, 0x111418); box(lx, 0.8, lz - 0.18, 0.54, 0.34, 0.02, 0x3a7ad8); } box(lx, 0, lz + 0.75, 0.5, 0.45, 0.5, 0x2a2a30); box(lx, 0.45, lz + 0.98, 0.5, 0.55, 0.06, 0x2a2a30); };
-    const chair = (lx, lz, col = 0x6a4a2a, face = 1) => { if (furn && inRes(lx, lz, 0.45, 0.45)) return; box(lx, 0, lz, 0.45, 0.45, 0.45, col); box(lx, 0.45, lz + face * 0.2, 0.45, 0.5, 0.06, col); const seat = { x: X(lx), z: Z(lz), yaw: face > 0 ? Math.PI : 0, y: O.y }; items.push({ x: seat.x, z: seat.z, y: O.y, label: '의자에 앉기', r: 0.85, fn: () => { ME.sitBench = seat; ME.dance = -1; } }); };
-    const table4 = (lx, lz, col = 0xa07850, round = false) => { if (round) { cyl(lx, 0, lz, 0.08, 0.72, 0x444444, 6); cyl(lx, 0.72, lz, 0.55, 0.05, col, 14); cols.push(addCollider(X(lx) - 0.5, Z(lz) - 0.5, X(lx) + 0.5, Z(lz) + 0.5, O.y + 0.77, 'int', null, O.y - 0.3)); } else box(lx, 0, lz, 1.2, 0.75, 1.2, col, true); chair(lx - 0.95, lz, 0x5a3a22, 0); chair(lx + 0.95, lz, 0x5a3a22, 0); chair(lx, lz - 0.95, 0x5a3a22, -1); chair(lx, lz + 0.95, 0x5a3a22, 1); };
+    const chair = (lx, lz, col = 0x6a4a2a, face = 1) => { if (furn && inRes(lx, lz, 0.45, 0.45)) return; box(lx, 0, lz, 0.45, 0.45, 0.45, col); const sideC = Math.abs(face) === 2; if (sideC) box(lx - Math.sign(face) * 0.2, 0.45, lz, 0.06, 0.5, 0.45, col); else box(lx, 0.45, lz + face * 0.2, 0.45, 0.5, 0.06, col); const seat = { x: X(lx), z: Z(lz), yaw: sideC ? (face > 0 ? Math.PI / 2 : -Math.PI / 2) : face > 0 ? Math.PI : 0, y: O.y, top: 0.45, back: 0.17 }; if (INTERIOR._seatAcc) INTERIOR._seatAcc.push(seat); items.push({ x: seat.x, z: seat.z, y: O.y, label: '의자에 앉기', r: 0.85, fn: () => { ME.sitBench = seat; ME.dance = -1; } }); };
+    const table4 = (lx, lz, col = 0xa07850, round = false) => { if (round) { cyl(lx, 0, lz, 0.08, 0.72, 0x444444, 6); cyl(lx, 0.72, lz, 0.55, 0.05, col, 14); cols.push(addCollider(X(lx) - 0.5, Z(lz) - 0.5, X(lx) + 0.5, Z(lz) + 0.5, O.y + 0.77, 'int', null, O.y - 0.3)); } else box(lx, 0, lz, 1.2, 0.75, 1.2, col, true); chair(lx - 0.95, lz, 0x5a3a22, 2); chair(lx + 0.95, lz, 0x5a3a22, -2); chair(lx, lz - 0.95, 0x5a3a22, -1); chair(lx, lz + 0.95, 0x5a3a22, 1); };
     const shelf = (lx, lz, len, ax = 'x', h = 1.9) => { const w = ax === 'x' ? len : 0.6, d = ax === 'x' ? 0.6 : len; box(lx, 0, lz, w, h, d, 0xd8d8d8, true); for (let k = 0.35; k < h; k += 0.45) { const n = Math.floor(len / 0.4); for (let i = 0; i < n; i++) { const o = -len / 2 + 0.2 + i * 0.4; box(lx + (ax === 'x' ? o : 0), k, lz + (ax === 'x' ? 0 : o), ax === 'x' ? 0.3 : 0.62, 0.32, ax === 'x' ? 0.62 : 0.3, C(RP([0xe84a3a, 0x3a8ae8, 0xf2c23a, 0x4ac86a, 0xf08a2a, 0xffffff, 0x9a5ae8]))); } } };
     const counter = (lx, lz, len, col = 0xb89a7a) => { box(lx, 0, lz, len, 1.05, 0.8, col, true); box(lx, 1.05, lz, len + 0.1, 0.06, 0.9, 0xe8e4dc); };
     const bed = (lx, lz, col = 0x5a7ab8, ly = 0) => { box(lx, ly, lz, 1.5, 0.45, 2.1, 0x6a4a2a, true); box(lx, ly + 0.45, lz, 1.45, 0.18, 2.0, 0xf4f0e8); box(lx, ly + 0.5, lz + 0.35, 1.47, 0.16, 1.3, col); box(lx, ly + 0.6, lz - 0.75, 1.2, 0.14, 0.4, 0xffffff); };
@@ -11159,7 +11159,7 @@ function frame(dt, noRender) {
     else if (!v.driver && !v.ai && (Math.abs(v.speed) > 0.05 || v.y > (v.groundY ?? v.y) + 0.05 || v.burnT > 0 || v.vy > 0.1)) v.drive(dt, { throttle: 0, steer: 0, brake: 1 });
     const d2 = dist2(v.x, v.z, _cam.x, _cam.z); let vis = d2 < view2; if (v.isTraffic && v.ai && v.ai.parked) vis = false; if (v.isTraffic && !v.ai && v.x === 0 && v.z < -2000) vis = false;
     v.mesh.visible = vis; if (vis && v.small) { const far = d2 > lod2; if (far !== v.lodFar) { v.lodFar = far; for (const m of v.small) m.visible = !far; } }
-    if (vis) { v.visual(dt); if (v.npcDriver && v.npcDriver.root.visible && d2 < 80 * 80) v.npcDriver.update(dt, { state: 'drive', steer: v.steer / (v.M.steer || 0.5), speed: 0 }); }
+    if (vis) { v.visual(dt); if (v.npcDriver && v.npcDriver.root.visible && d2 < 80 * 80) v.npcDriver.update(dt, { state: v.kind === 'bike' ? 'bike' : 'drive', steer: v.steer / (v.M.steer || 0.5), speed: 0 }); }
   }; });
   _guard(17, () => { renderPeds(dt, _cam); renderAnimals(dt, _cam); renderRemotes(dt); });
   _guard(18, () => { updateConstruction(dt, _cam); updateFalling(dt); });
@@ -19564,7 +19564,7 @@ Object.assign(BUS2, {
       const P = (a, b) => [cx + rx * a + fx * b, cz + rz * a + fz * b]; // a: 길 따라 · b: 길 쪽(+)
       const Bx = (m, a, b, yy, la, lb, h, c) => { const p = P(a, b), w = Math.abs(rx) * la + Math.abs(fx) * lb, d = Math.abs(rz) * la + Math.abs(fz) * lb; m.box(p[0], y + yy, p[1], w, h, d, C(c)); };
       const dsg = RD[regionAt(st.x, st.z)] ?? 0; const lines = this.lines.filter(L => L.S.includes(st));
-      const bench = (a, c) => { Bx(mb, a, -0.25, 0.42, 1.8, 0.45, 0.06, c); Bx(mb, a, -0.48, 0.48, 1.8, 0.06, 0.4, c); for (const s of [-0.8, 0.8]) Bx(mb, a + s, -0.25, 0, 0.06, 0.4, 0.42, 0x5a5e66); const p = P(a, -0.2); BENCHES.push({ x: p[0], z: p[1], yaw: Math.atan2(fx, fz), y }); };
+      const bench = (a, c) => { Bx(mb, a, -0.25, 0.42, 1.8, 0.45, 0.06, c); Bx(mb, a, -0.48, 0.48, 1.8, 0.06, 0.4, c); for (const s of [-0.8, 0.8]) Bx(mb, a + s, -0.25, 0, 0.06, 0.4, 0.42, 0x5a5e66); const p = P(a, -0.2); BENCHES.push({ x: p[0], z: p[1], yaw: Math.atan2(fx, fz), y, top: 0.48, back: 0.25 }); };
       if (dsg === 0) { for (const a of [-2, 2]) Bx(mb, a, -0.6, 0, 0.1, 0.1, 2.6, 0x3a3e46); Bx(mb, 0, 0, 2.6, 4.6, 1.7, 0.1, 0x2a2e36); Bx(gl, 0, 0.82, 2.62, 4.4, 0.04, 0.03, 0x6ad8ff); Bx(gs, 0, -0.62, 0.3, 3.9, 0.03, 2.2, 0xbfe4f4); Bx(gs, 2.05, -0.1, 0.3, 0.03, 1.0, 2.2, 0xbfe4f4); bench(-0.4, 0x8a9098); Bx(mb, 1.6, -0.58, 0.4, 0.8, 0.06, 1.8, 0x1a2a3a); Bx(gl, 1.6, -0.55, 0.6, 0.66, 0.02, 1.4, 0xd8f0ff); }
       else if (dsg === 1) { for (const a of [-3, 3]) for (const b of [-0.7, 0.7]) Bx(mb, a, b, 0, 0.12, 0.12, 2.8, 0x5a3ad0); Bx(mb, 0, 0, 2.8, 6.8, 2.0, 0.12, 0xf2f4f6); Bx(gl, 0, 0, 2.78, 6.4, 1.6, 0.02, 0xfff0c0); bench(-1.5, 0xd8a050); bench(1.5, 0xd8a050); Bx(gs, 0, -0.75, 0.4, 6.4, 0.03, 2.0, 0xd8d0f0); }
       else if (dsg === 2) { for (const a of [-2.1, 2.1]) { Bx(mb, a, -0.6, 0, 0.16, 0.16, 2.7, 0x8a8c90); Bx(mb, a, 0.5, 0, 0.12, 0.12, 2.5, 0x8a8c90); } Bx(mb, 0, 0, 2.6, 4.6, 1.6, 0.06, 0x6a6e74); for (let a = -2; a <= 2; a += 0.5) Bx(mb, a, 0, 2.66, 0.04, 1.6, 0.06, 0x50545a); Bx(mb, 0, -0.62, 0.2, 4.2, 0.06, 2.2, 0xa8aaa0); Bx(mb, 0, -0.58, 1.9, 4.2, 0.02, 0.12, 0xf2c23a); bench(0, 0x6a6e74); }
@@ -21389,7 +21389,7 @@ const METRO = {
       for (const [z, ry, sd] of [[TS - 2.3, 0, 'S'], [TN + 2.3, Math.PI, 'N']]) { const to = sd === lv.fwd ? lv.L.S[lv.li + 1] : lv.L.S[lv.li - 1]; for (const x of [-22, 2, 26]) sign([s.n, to ? `→ ${to.n}` : '종착역'], 3.8, 0.9, x, Y + 3.4, z, ry, '#ffffff', '#1c2a3a', LCSS); }
       // 기둥 · 의자 · 휴지통 · 소화기 · 시계
       for (const x of [-44, -36, -28, -4, 4, 28, 36, 44]) { if (inBand(x)) continue; B(x, Y, ZC, 0.8, 5.75, 0.8, 0xc3c8cf, true); B(x, Y, ZC, 0.9, 0.3, 0.9, DARK); B(x, Y + 2.4, ZC, 0.84, 0.22, 0.84, LC); Lt(x, Y + 2.62, ZC, 0.85, 0.04, 0.85, LG); }
-      for (const x of [-32, 32, -12, 12]) if (!inBand(x)) { B(x, Y, ZC, 2.4, 0.45, 0.6, 0x3a6ad0); B(x, Y + 0.45, ZC - 0.25, 2.4, 0.45, 0.08, 0x3a6ad0); B(x, Y + 0.45, ZC + 0.25, 2.4, 0.45, 0.08, 0x3a6ad0); }
+      for (const x of [-32, 32, -12, 12]) if (!inBand(x)) { B(x, Y, ZC, 2.4, 0.45, 1.04, 0x3a6ad0); B(x, Y + 0.45, ZC, 2.4, 0.5, 0.08, 0x3a6ad0); B(x, Y + 0.95, ZC, 2.44, 0.04, 0.12, 0x2a4a9a); }
       for (const x of [-24, 24]) if (!inBand(x)) CY(x, Y, ZC, 0.22, 0.8, 0x6a7078, 10);
       for (const x of [-46, 46]) B(x, Y + 0.8, PZ1 - 0.6, 0.75, 0.95, 0.08, 0xc8201a);
       for (const x of [-2, 2]) { B(x * 10, Y + 2.9, ZC, 0.1, 2.8, 0.1, 0x555a62); CY(x * 10, Y + 2.5, ZC, 0.3, 0.4, 0xf4f4f4, 16); }
@@ -21662,8 +21662,8 @@ const METRO = {
   // 역 의자 (대합실 · 승강장) 자리 목록
   const b0 = METRO.build; METRO.build = function (s) {
     const r = b0.apply(this, arguments); const b = s.b; if (!b) return r; const O = s.O; b.seats = [];
-    for (const [x, z] of [[-16, 3], [16, 3], [-12, -15.5], [12, -15.5]]) for (const dx of [-0.6, 0.6]) b.seats.push({ x: O.x + x + dx, z: O.z + z, yaw: z > 0 ? Math.PI : 0, y: O.y + this.B1 });
-    for (const lv of s.lv) { const inBand = (x) => [lv, ...s.lv.filter(c => c.from === lv)].some(q => Math.abs(x) > q.xt - 1.2 && Math.abs(x) < q.xb + 1.2); for (const x of [-32, 32, -12, 12]) if (!inBand(x)) for (const dx of [-0.6, 0.6]) for (const sd of [-1, 1]) b.seats.push({ x: O.x + x + dx, z: O.z + this.ZC + sd * 0.12, yaw: sd < 0 ? Math.PI : 0, y: O.y + lv.PY }); }
+    for (const [x, z] of [[-16, 3], [16, 3], [-12, -15.5], [12, -15.5]]) for (const dx of [-0.6, 0.6]) b.seats.push({ x: O.x + x + dx, z: O.z + z, yaw: z > 0 ? Math.PI : 0, y: O.y + this.B1, top: 0.45, back: 0.21 });
+    for (const lv of s.lv) { const inBand = (x) => [lv, ...s.lv.filter(c => c.from === lv)].some(q => Math.abs(x) > q.xt - 1.2 && Math.abs(x) < q.xb + 1.2); for (const x of [-32, 32, -12, 12]) if (!inBand(x)) for (const dx of [-0.6, 0.6]) for (const sd of [-1, 1]) b.seats.push({ x: O.x + x + dx, z: O.z + this.ZC + sd * 0.27, yaw: sd < 0 ? Math.PI : 0, y: O.y + lv.PY, top: 0.45, back: 0.23, plat: lv }); }
     return r;
   };
   const SEATX = [-7.9, -5.4, -3.3, -1.0, 1.0, 3.3, 5.4, 7.9];
@@ -23946,7 +23946,7 @@ MNPC = {
   const ct0 = M.crowdTick; M.crowdTick = function (dt) { const r = ct0.apply(this, arguments); for (const v of this.crowd) if (v.delaySay && !(v.delay > 0)) { v.delaySay = 0; v.ch.say(pick(['갈아타야지', '환승 통로가 어디였더라', '이쪽이 2호선인가']), 3); } return r; };
   const tk1 = M.tick; M.tick = function (dt) { const r = tk1.apply(this, arguments); try { MNPC.tick(dt); } catch (e) { } return r; };
   // 객차 승객: 앉거나 서서 몇 정거장 가다가 내린다 · 역마다 새로 탄다
-  const SEATX = [-7.2, -5.8, -4.35, -2.9, -0.1, 1.3, 2.9, 4.35, 5.8, 7.2];
+  const SEATX = [-8.15, -7.7, -5.3, -4.8, -4.3, -3.8, -3.35, -1.0, -0.5, 0, 0.5, 1.0, 3.35, 3.8, 4.3, 4.8, 5.3, 7.7, 8.15];
   const freeSeat = (R) => { const used = new Set(R.pax.filter(p => p.sit || p.seat != null).map(p => p.seat)); const opts = []; for (let i = 0; i < SEATX.length; i++) for (const sz of [-1, 1]) { const k = i * 2 + (sz > 0 ? 1 : 0); if (!used.has(k)) opts.push({ k, x: SEATX[i], z: sz * 1.15 }); } return opts.length ? pick(opts) : null; };
   const ap0 = M.addPax; M.addPax = function (c) {
     const R = this.ride; const n0 = R ? R.pax.length : 0; const r = ap0.apply(this, arguments); if (!R) return r;
@@ -23954,13 +23954,13 @@ MNPC = {
     for (const p of R.pax.slice(n0)) if (Math.random() > RIDE.f() * 0.9) { p.car.g.remove(p.ch.root); if (p.ch.nameTag) { disposeSprite(p.ch.nameTag); p.ch.nameTag = null; } Character.all.delete(p.ch); R.pax.splice(R.pax.indexOf(p), 1); } // 새벽엔 빈 열차, 출퇴근엔 붐빈다
     for (const p of R.pax.slice(n0)) { MNPC.reg(p, true); const pos = p.ch.root.position; p.stops = 1 + Math.floor(Math.random() * 4); p.spd = rnd(1.1, 1.5);
       if (Math.random() < 0.3) { p.sit = false; p.seat = null; pos.z = rnd(-0.4, 0.4); p.ch.root.rotation.y = Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2; }
-      else { p.sit = true; let bi = 0, bd = 1e9; for (let i = 0; i < SEATX.length; i++) { const d = Math.abs(SEATX[i] - pos.x); if (d < bd) { bd = d; bi = i; } } p.seat = bi * 2 + (pos.z > 0 ? 1 : 0); pos.x = SEATX[bi]; } }
+      else { p.sit = true; const sd = pos.z > 0 ? 1 : 0, used = new Set(R.pax.filter(q => q !== p && q.seat != null).map(q => q.seat)); let bi = -1, bd = 1e9; for (let i = 0; i < SEATX.length; i++) { const d = Math.abs(SEATX[i] - pos.x); if (d < bd && !used.has(i * 2 + sd)) { bd = d; bi = i; } } if (bi < 0) { p.sit = false; p.seat = null; pos.z = rnd(-0.4, 0.4); } else { p.seat = bi * 2 + sd; pos.x = SEATX[bi]; } } }
     return r;
   };
   const boardPax = (R, car, side, n) => {
     for (let i = 0; i < n; i++) { const ch = new Character(randomOutfit(mulberry32((Math.random() * 1e9) | 0), 'civ'), { shadow: false }); if (ch.nameTag) ch.nameTag.visible = false; const dx = pick(M.DOFF);
       ch.root.position.set(dx, 0, side * 1.6); car.g.add(ch.root); const p = { ch, car, stops: 1 + Math.floor(Math.random() * 4), spd: rnd(1.1, 1.5), sit: false, seat: null, delay: i * 0.7 + rnd(0.2, 1.2) }; ch.root.visible = false;
-      const s = Math.random() < 0.7 ? freeSeat(R) : null; if (s) { p.seat = s.k; p.tg = [{ x: dx, z: 0 }, { x: s.x, z: 0 }, { x: s.x, z: s.z }]; p.goSit = true; } else p.tg = [{ x: dx, z: side * 0.6 }, { x: dx + rnd(-1.5, 1.5), z: rnd(-0.4, 0.4) }];
+      const s = Math.random() < 0.7 ? freeSeat(R) : null; if (s) { p.seat = s.k; p.tg = [{ x: dx, z: 0 }, { x: s.x, z: 0 }, { x: s.x, z: s.z * 0.62 }]; p.goSit = true; } else p.tg = [{ x: dx, z: side * 0.6 }, { x: dx + rnd(-1.5, 1.5), z: rnd(-0.4, 0.4) }];
       MNPC.reg(p, true); R.pax.push(p); }
   };
   const rt0 = M.rideTick; M.rideTick = function (dt) {
@@ -24245,7 +24245,7 @@ if (window.__SBC) Object.assign(window.__SBC, { GLASS, GRANGE, KNOCK, raycastWor
 {
   const od3 = NET.onData; NET.onData = function (m, conn) {
     if (m && m.t === 'glassSt') { // 방장만 보낼 수 있다 (HOST_ONLY)
-      if (!G.isHost && Array.isArray(m.a) && m.a.length <= 600) for (const e of m.a) { if (!Array.isArray(e) || !GLASS.keyOk(e[0])) continue; const left = clamp(+e[1] || 0, 0, GLASS.RESPAWN); if (left <= 0) continue; GLASS.st.set(e[0], G.t + left); const p = GLASS.find(e[0]); if (p) GLASS.breakLocal(p, true); }
+      if (!G.isHost && conn === NET.hostConn && (!m.f || m.f === G.hostId) && Array.isArray(m.a) && m.a.length <= 600) for (const e of m.a) { if (!Array.isArray(e) || !GLASS.keyOk(e[0])) continue; const left = clamp(+e[1] || 0, 0, GLASS.RESPAWN); if (left <= 0) continue; GLASS.st.set(e[0], G.t + left); const p = GLASS.find(e[0]); if (p) GLASS.breakLocal(p, true); }
       return;
     }
     const r = od3.apply(this, arguments);
@@ -24341,4 +24341,366 @@ var NCHAT = {
   const tk = METRO.tick; METRO.tick = function (dt) { const r = tk.apply(this, arguments); try { NCHAT.tick(dt); } catch (e) { if (!NCHAT._e) { NCHAT._e = 1; console.warn('nchat', e); } } return r; };
 }
 if (window.__SBC) Object.assign(window.__SBC, { NCHAT, RIDE, MNPC, dealDamage });
+// ---------- (f2) 정확히 앉기 · 문 열고 들어가기 · 엘리베이터 함께 보기 · 자기 차·오토바이 ----------
+// 앉기: 의자마다 '앉는 면 높이(top)'와 '등받이까지 거리(back)'를 알고, 사람 다리 길이에 맞춰 무릎·발목을 굽혀(2관절)
+// 엉덩이는 방석 위, 등은 등받이, 발바닥은 바닥에 닿게 한다. 앉을 때·일어설 때는 0.5초 동안 부드럽게 옮겨 간다.
+var SEATFIT = {
+  _a: null, _b: null, _c: null, _d: null,
+  v3() { if (!this._a) { this._a = new THREE.Vector3(); this._b = new THREE.Vector3(); this._c = new THREE.Vector3(); this._d = new THREE.Vector3(); } },
+  legs(c) {
+    this.v3(); const P = c.P; c.root.updateMatrixWorld(true); const a = P.hipL.getWorldPosition(this._a), b = P.knL.getWorldPosition(this._b), d = P.anL.getWorldPosition(this._c);
+    const Lt = a.distanceTo(b), Ls = b.distanceTo(d); return { k: P.hipL, Lt: Lt > 0.15 && Lt < 0.8 ? Lt : 0.43, Ls: Ls > 0.15 && Ls < 0.8 ? Ls : 0.41 };
+  },
+  post(c, dt) {
+    const src = c._seat, r = c.root.position;
+    if (!src) {
+      if (c._sfPrev) { c._sfPrev = null; c._sfIn = null; const L = c._sfLast; if (L && !c._sfNoBlend) c._sfOut = { x: L.x, y: L.y, z: L.z, yaw: L.yaw, t: 0 }; }
+      const o = c._sfOut; if (o) { o.t += dt; const k = Math.min(1, o.t / 0.5), e = k * k * (3 - 2 * k); r.x = o.x + (r.x - o.x) * e; r.y = o.y + (r.y - o.y) * e; r.z = o.z + (r.z - o.z) * e; c.root.rotation.y = o.yaw + angDiff(o.yaw, c.root.rotation.y) * e; if (k >= 1) c._sfOut = null; }
+      return;
+    }
+    const P = c.P; if (!P || !P.hipL || !P.knL || !P.anL || !P.hipR) return;
+    const sx = src.x, sz = src.z, sy = Number.isFinite(src.y) ? src.y : groundHeight(src.x, src.z), yaw = src.yaw || 0, top = src.top ?? 0.49, back = src.back ?? 0.2;
+    if (c._sfPrev !== src) { c._sfPrev = src; c._sfOut = null; c._sfIn = { x: r.x, y: r.y, z: r.z, yaw: c.root.rotation.y, t: 0 }; c._sfOff = null; c._sfN = 0; }
+    let L = c._sfL; if (!L || L.k !== P.hipL) L = c._sfL = this.legs(c);
+    const k = L.Lt / 0.43, rT = 0.07 * k, sole = 0.085 * k, D = top + rT - sole;
+    let phi = 0.14, sth = (D - L.Ls * Math.cos(phi)) / L.Lt, th;
+    if (sth < -0.42) { th = -Math.asin(0.42); phi = Math.acos(clamp((D - L.Lt * Math.sin(th)) / L.Ls, -1, 1)); } // 다리가 길다: 무릎이 올라가고 발이 앞으로
+    else th = Math.asin(Math.min(0.4, sth)); // 다리가 짧다(어린이): 발이 살짝 뜬다
+    const hx = -(Math.PI / 2 - th), kx = Math.PI / 2 - th - phi;
+    P.hipL.rotation.x = hx; P.hipR.rotation.x = hx; P.knL.rotation.x = kx; P.knR.rotation.x = kx; P.anL.rotation.x = phi; P.anR.rotation.x = phi;
+    P.hipL.rotation.z = Math.max(P.hipL.rotation.z, 0.06); P.hipR.rotation.z = Math.min(P.hipR.rotation.z, -0.06);
+    const fx = Math.sin(yaw), fz = Math.cos(yaw); c.root.rotation.y = yaw;
+    let off = c._sfOff || (c._sfOff = { x: 0, y: top - 0.45, z: 0 });
+    r.set(sx + off.x, sy + off.y, sz + off.z);
+    if ((c._sfT = (c._sfT || 0) - dt) <= 0 || c._sfN < 2) { // 몸 위치 맞추기 (자세가 자리 잡는 동안은 자주, 그 뒤엔 가끔)
+      this.v3(); c._sfN++; c._sfT = c._sfN < 8 ? 0.08 : 0.8;
+      c.root.updateMatrixWorld(true); const a = P.hipL.getWorldPosition(this._a), b = P.hipR.getWorldPosition(this._b); a.add(b).multiplyScalar(0.5);
+      const par = c.root.parent; if (par && par !== scene && !par.isScene) par.worldToLocal(a);
+      const bp = 0.11 * k, Dx = sx + fx * (-back + bp), Dz = sz + fz * (-back + bp), Dy = sy + top + rT;
+      const df = (Dx - a.x) * fx + (Dz - a.z) * fz; off.x += fx * df; off.z += fz * df; off.y += Dy - a.y;
+      r.set(sx + off.x, sy + off.y, sz + off.z);
+    }
+    const I = c._sfIn; if (I) { I.t += dt; const q = Math.min(1, I.t / 0.55), e = q * q * (3 - 2 * q); r.x = I.x + (r.x - I.x) * e; r.y = I.y + (r.y - I.y) * e; r.z = I.z + (r.z - I.z) * e; c.root.rotation.y = I.yaw + angDiff(I.yaw, yaw) * e; if (q >= 1) c._sfIn = null; }
+    const S = c._sfLast || (c._sfLast = {}); S.x = r.x; S.y = r.y; S.z = r.z; S.yaw = c.root.rotation.y;
+  },
+  // 다른 코드가 update 뒤에 몸 높이를 다시 덮어쓰면 (내 캐릭터 · 다른 플레이어) 맞춘 자리로 되돌린다
+  reapply(c) { if (!c || !c._seat || !c._sfLast) return; const S = c._sfLast; c.root.position.set(S.x, S.y, S.z); c.root.rotation.y = S.yaw; },
+  // 위치로 의자 찾기 (손님 화면의 NPC · 다른 플레이어)
+  grid: null, gridN: 0,
+  near(x, y, z, r = 0.75) {
+    if (!this.grid || this.gridN !== BENCHES.length) { this.grid = new Map(); this.gridN = BENCHES.length; for (const b of BENCHES) { if (!Number.isFinite(b.y)) continue; const k = Math.floor(b.x / 16) * 100000 + Math.floor(b.z / 16); let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(b); } }
+    let best = null, bd = r; const cx = Math.floor(x / 16), cz = Math.floor(z / 16);
+    for (let i = cx - 1; i <= cx + 1; i++) for (let j = cz - 1; j <= cz + 1; j++) { const a = this.grid.get(i * 100000 + j); if (a) for (const b of a) { const d = Math.hypot(b.x - x, b.z - z); if (d < bd && Math.abs(b.y - y) < 1.2) { bd = d; best = b; } } }
+    const more = []; try { if (METRO.ready && METRO.cur && METRO.cur.b && METRO.cur.b.seats) more.push(...METRO.cur.b.seats); if (INTERIOR.cur && INTERIOR.cur.seats) more.push(...INTERIOR.cur.seats); } catch (e) { }
+    for (const b of more) { const d = Math.hypot(b.x - x, b.z - z); if (d < bd && Math.abs(b.y - y) < 1.2) { bd = d; best = b; } }
+    return best;
+  },
+  pedSeat(p) {
+    const b = p.seatRef; if (b && Math.hypot(b.x - p.x, b.z - p.z) < 0.9) return b;
+    if (p._srK !== ((p.x * 4) | 0) + ':' + ((p.z * 4) | 0)) { p._srK = ((p.x * 4) | 0) + ':' + ((p.z * 4) | 0); p._sr = this.near(p.x, p.y, p.z); } return p._sr;
+  },
+};
+{
+  const U0 = Character.prototype.update;
+  Character.prototype.update = function (dt, s) { if (this._seat && s) { s.state = 'sit'; s.speed = 0; s.dance = -1; s.work = false; } const r = U0.apply(this, arguments); try { SEATFIT.post(this, dt || 0.016); } catch (e) { if (!SEATFIT._e) { SEATFIT._e = 1; console.warn('seatfit', e); } } return r; };
+  // 투명 벤치(모양이 안 그려진 자리)에는 앉지 않는다
+  const noMesh = () => { for (const b of BENCHES) if (!Number.isFinite(b.y)) b.taken = 1e12; };
+  // 거리 NPC: 벤치에 도착하면 그 벤치를 기억 · 일어설 땐 벤치 앞으로 한 걸음
+  pedGoto = (o => function (p, dt) { const g = p.goal; const r = o.apply(this, arguments); if (g && g.act === 'sit' && p.state === 'sit') p.seatRef = g.b; return r; })(pedGoto);
+  hostUpdatePeds = (o => function (dt) {
+    if (!SEATFIT._nm && BENCHES.length) { SEATFIT._nm = 1; noMesh(); }
+    const was = []; for (const p of PEDS) if (p.state === 'sit') was.push(p);
+    const r = o.apply(this, arguments);
+    for (const p of was) if (p.state !== 'sit') { const b = p.seatRef; if (b && p.state !== 'dead' && p.state !== 'knocked' && Math.hypot(b.x - p.x, b.z - p.z) < 1) { p.x = b.x + Math.sin(b.yaw) * 0.55; p.z = b.z + Math.cos(b.yaw) * 0.55; p.yaw = b.yaw; } p.seatRef = null; }
+    return r;
+  })(hostUpdatePeds);
+  renderPeds = (o => function (dt, cam) { for (const p of PEDS) if (p.char) p.char._seat = p.state === 'sit' ? SEATFIT.pedSeat(p) : null; return o.apply(this, arguments); })(renderPeds);
+  // 내 캐릭터
+  updatePlayer = (o => function (dt) {
+    const c = ME.char; const R = typeof METRO !== 'undefined' && METRO.ride; if (R && R.seat && R.seat.top == null) { R.seat.top = 0.45; R.seat.back = 0.38; }
+    if (c) c._seat = ME.sitBench && !ME.vehicle && !ME.dead ? ME.sitBench : null;
+    const r = o.apply(this, arguments); if (c && c._seat) SEATFIT.reapply(c); return r;
+  })(updatePlayer);
+  // 다른 플레이어
+  renderRemotes = (o => function (dt) {
+    for (const rp of G.players.values()) { const c = rp.char; if (!c) continue; c._seat = rp.st === 'sit' && !rp.dead && !rp.veh ? SEATFIT.near(rp.x, rp.y, rp.z, 0.8) : null; }
+    const r = o.apply(this, arguments); for (const rp of G.players.values()) if (rp.char && rp.char._seat) SEATFIT.reapply(rp.char); return r;
+  })(renderRemotes);
+  // 건물 안 의자 목록
+  const bd0 = INTERIOR.build; INTERIOR.build = function () { this._seatAcc = []; let I; try { I = bd0.apply(this, arguments); } finally { const a = this._seatAcc; this._seatAcc = null; if (I) I.seats = a; } return I; };
+}
+if (window.__SBC) Object.assign(window.__SBC, { SEATFIT });
+// 건물 안 사람: 가끔 의자에 앉았다가 일어난다
+{
+  const free = (s) => !s._by || !IVIS.list.includes(s._by) || s._by.seatT !== s;
+  const dc0 = IVIS.decide; IVIS.decide = function (I, v) {
+    if (I.seats && I.seats.length && Math.random() < 0.3) {
+      const y = this.fy(I, v.f); let best = null, bd = 16; for (const s of I.seats) { if (Math.abs(s.y - y) > 0.3 || !free(s)) continue; const d = Math.hypot(s.x - v.x, s.z - v.z); if (d < bd) { bd = d; best = s; } }
+      if (best) { best._by = v; v.seatT = best; v.path = [{ x: best.x + Math.sin(best.yaw) * 0.6, z: best.z + Math.cos(best.yaw) * 0.6 }]; v.st = 'path'; v.after = 'sit'; return; }
+    }
+    return dc0.apply(this, arguments);
+  };
+  const up0 = IVIS.update; IVIS.update = function (dt) {
+    for (const v of this.list) {
+      if (v.after === 'sit' && v.st === 'idle' && v.seatT) { v.after = null; v.st = 'sit'; v.t = rnd(8, 22); v.ch._seat = v.seatT; if (Math.random() < 0.3) v.ch.say(pick(['잠깐 앉아야지', '아이고 다리야', '여기 자리 있네']), 3); }
+      if (v.st === 'sit') { v.t -= dt; const s = v.seatT; if (!s || v.t <= 0) { v.ch._seat = null; if (s) { v.x = s.x + Math.sin(s.yaw) * 0.55; v.z = s.z + Math.cos(s.yaw) * 0.55; v.yaw = s.yaw; s._by = null; } v.seatT = null; v.st = 'idle'; v.t = rnd(1, 3); } }
+    }
+    return up0.apply(this, arguments);
+  };
+}
+// 지하철 승강장에서 기다리는 사람: 빈 의자가 가까우면 앉아서 기다리고, 열차가 오면 일어나 탄다
+{
+  const M = METRO;
+  const ct0 = M.crowdTick; M.crowdTick = function (dt) {
+    const s = this.cur, b = s && s.b;
+    if (b && b.seats) for (const v of this.crowd) {
+      const S = v.seatT;
+      if (S) {
+        const fx = S.x + Math.sin(S.yaw) * 0.5, fz = S.z + Math.cos(S.yaw) * 0.5;
+        if (v.dead || v.fleeing || v.boarding != null || (v.ch._seat && v.wait == null)) { v.ch._seat = null; if (S._by === v) S._by = null; v.seatT = null; continue; }
+        if (!v.ch._seat && v.wait != null) { if (Math.hypot(fx - v.x, fz - v.z) < 0.45) v.ch._seat = S; else { v.wait = null; v.path = [{ x: fx, z: fz }]; v.then = 'wait'; } }
+        continue;
+      }
+      if (v.wait != null && v.wait > 1.5 && !v._sitTried && !v.fleeing) { v._sitTried = 1; if (Math.random() < 0.55) { let best = null, bd = 9; for (const q of b.seats) { if (!q.plat || q.plat !== v.lv || (q._by && this.crowd.includes(q._by))) continue; if ((v.side === 'S') !== (q.yaw > 1)) continue; const d = Math.hypot(q.x - v.x, q.z - v.z); if (d < bd) { bd = d; best = q; } } if (best) { best._by = v; v.seatT = best; } } }
+    }
+    const r = ct0.apply(this, arguments);
+    return r;
+  };
+  const rm0 = M.rmNpc; M.rmNpc = function (v) { if (v && v.seatT && v.seatT._by === v) v.seatT._by = null; return rm0.apply(this, arguments); };
+  // 열차 안 승객: 의자 블록(높이 0.45 · 등받이 1.38) 기준으로 앉는다 · 일어서면 바닥 높이로
+  const TS = new Map(); const tseat = (k) => { let o = TS.get(k); if (!o) { const SX = [-8.15, -7.7, -5.3, -4.8, -4.3, -3.8, -3.35, -1.0, -0.5, 0, 0.5, 1.0, 3.35, 3.8, 4.3, 4.8, 5.3, 7.7, 8.15]; const sz = (k & 1) ? 1 : -1; o = { x: SX[k >> 1] ?? 0, z: sz * 1.15, y: 0, yaw: sz > 0 ? Math.PI : 0, top: 0.45, back: 0.23 }; TS.set(k, o); } return o; };
+  const rt2 = M.rideTick; M.rideTick = function (dt) {
+    const R = this.ride; if (R) for (const p of R.pax) { const c = p.ch; c._sfNoBlend = true; const want = p.sit && p.seat != null && !p.dead && !p.leave ? tseat(p.seat) : null; if (c._seat && !want) { c.root.position.y = 0; } c._seat = want; }
+    return rt2.apply(this, arguments);
+  };
+}
+// 건물 문: NPC가 들어가고 나올 때 유리 양문이 바깥쪽으로 열렸다 닫힌다 (방장이 정하고 모두에게 보낸다)
+// 열린 문 안쪽은 (e)의 가게 안 셰이더로 그린다 → 들어가는 사람은 문턱을 지나며 자연스럽게 가려진다
+var BDOOR = {
+  on: new Map(), geo: null, mats: null, _pv: new Map(),
+  pane(bid) { try { if (!GLASS._sb && BUILDINGS.length) GLASS.buildStreet(); return GLASS.byK.get('d' + bid) || null; } catch (e) { return null; } },
+  open(bid, hold = 2.2, net = true) {
+    const p = this.pane(bid); if (!p) return false; let d = this.on.get(bid);
+    if (!d) { d = { bid, p, k: 0, hold: 0, g: null }; this.on.set(bid, d); }
+    d.hold = Math.max(d.hold, hold);
+    if (net && G.isHost && G.online) NET.send({ t: 'bdoor', b: bid, h: +hold.toFixed(1) });
+    return true;
+  },
+  mk(d) {
+    const p = d.p; if (!this.geo) { this.geo = { leaf: new THREE.BoxGeometry(0.84, 2.33, 0.035).translate(0.42, 1.165, 0), bar: new THREE.BoxGeometry(0.06, 2.35, 0.05).translate(0.03, 1.175, 0), rail: new THREE.BoxGeometry(0.84, 0.08, 0.05).translate(0.42, 0.04, 0), h: new THREE.BoxGeometry(0.04, 0.5, 0.05).translate(0, 0.25, 0.035) };
+      this.mats = { glass: new THREE.MeshStandardMaterial({ color: 0x6a8aa0, roughness: 0.12, metalness: 0.35, transparent: true, opacity: 0.72 }), fr: new THREE.MeshStandardMaterial({ color: 0x2e2620, roughness: 0.6 }), hd: new THREE.MeshStandardMaterial({ color: 0xd8dce0, roughness: 0.25, metalness: 0.8 }) }; }
+    const g = new THREE.Group(); g.userData.metro = true; const th = Math.atan2(-p.az, p.ax); const ox = p.x + p.nx * 0.07, oz = p.z + p.nz * 0.07;
+    g.position.set(ox, p.y - 0.08, oz); g.rotation.y = th;
+    // 문 안쪽 (가게 안 셰이더 · 문 표시 = 계산대)
+    const W = p.half, y0 = p.y - 0.06, H = p.h + 0.56, pos = [], aL = [], aAx = [], aN = [], aP = []; const sd = mulberry32(hashStr('d' + d.bid))();
+    for (const [u, y] of [[-W, p.y], [W, p.y], [W, p.y + p.h], [-W, p.y], [W, p.y + p.h], [-W, p.y + p.h]]) { pos.push(p.x + p.ax * u + p.nx * 0.075, y, p.z + p.az * u + p.nz * 0.075); aL.push(u, y - y0, 1); aAx.push(p.ax, 0, p.az); aN.push(p.nx, 0, p.nz); aP.push(W + 0.02, H, 4, sd); }
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setAttribute('aL', new THREE.Float32BufferAttribute(aL, 3)); q.setAttribute('aAx', new THREE.Float32BufferAttribute(aAx, 3)); q.setAttribute('aN', new THREE.Float32BufferAttribute(aN, 3)); q.setAttribute('aP', new THREE.Float32BufferAttribute(aP, 4)); q.computeBoundingSphere();
+    const hole = new THREE.Mesh(q, GLASS._rm || (GLASS._rm = GLASS.roomMat())); hole.userData.metro = true; hole.renderOrder = 1; hole.frustumCulled = false;
+    // 양쪽 문짝 (바깥 모서리 경첩)
+    const leaf = (sgn) => { const h = new THREE.Group(); h.position.set(sgn * -0.85, 0, 0.02); const inner = new THREE.Group(); inner.scale.x = sgn > 0 ? 1 : -1; h.add(inner);
+      inner.add(new THREE.Mesh(this.geo.leaf, this.mats.glass)); for (const x of [0, 0.78]) { const m = new THREE.Mesh(this.geo.bar, this.mats.fr); m.position.x = x; inner.add(m); } for (const y of [0, 2.27]) { const m = new THREE.Mesh(this.geo.rail, this.mats.fr); m.position.y = y; inner.add(m); }
+      const hd = new THREE.Mesh(this.geo.h, this.mats.hd); hd.position.set(0.72, 0.85, 0); inner.add(hd); h.traverse(o => { o.castShadow = false; o.receiveShadow = false; }); g.add(h); return h; };
+    d.L = leaf(1); d.R = leaf(-1); d.hole = hole; d.g = g; scene.add(g); scene.add(hole);
+  },
+  rm(d) { if (d.g) { scene.remove(d.g); d.g = null; } if (d.hole) { scene.remove(d.hole); d.hole.geometry.dispose(); d.hole = null; } },
+  tick(dt) {
+    const cam = camera.position;
+    for (const d of [...this.on.values()]) {
+      d.hold -= dt; d.k = clamp(d.k + (d.hold > 0 ? dt / 0.45 : -dt / 0.6), 0, 1);
+      if (d.hold <= 0 && d.k <= 0) { this.rm(d); this.on.delete(d.bid); continue; }
+      const near = Math.hypot(d.p.x - cam.x, d.p.z - cam.z) < 70 && !d.p.broken;
+      if (near && !d.g) this.mk(d); else if (!near && d.g) this.rm(d);
+      if (d.g) { const e = d.k * d.k * (3 - 2 * d.k), a = e * 1.35; d.L.rotation.y = -a; d.R.rotation.y = a; d.hole.visible = d.k > 0.02; }
+    }
+    // 다른 플레이어가 건물에 들어가고 나올 때도 문이 열린다 (각자 화면에서)
+    for (const [id, rp] of G.players) { const b0 = this._pv.get(id), b1 = rp.bi ?? -1; if (b0 !== undefined && b0 !== b1) { const b = b1 >= 0 ? b1 : b0; if (b >= 0) this.open(b, 1.4, false); } this._pv.set(id, b1); }
+  },
+};
+// 방장: NPC가 문 앞에 오면 문을 열고 걸어 들어간다 · 건물에서 나오는 NPC는 안쪽에서 걸어 나온다
+var NPCDOOR = {
+  near(x, z) { for (const pl of playersList()) if (Math.hypot(pl.x - x, pl.z - z) < 90) return true; return false; },
+  begin(p, g) {
+    const b = getBuilding(g.b); if (!b || !b.door || !BDOOR.pane(b.id) || !this.near(b.door.x, b.door.z)) return false;
+    const D = b.door; p.state = 'enterDoor'; p.dg = { x: D.wx - D.sx * 0.9, z: D.wz - D.sz * 0.9, b: b.id, t: 0 }; p.goal = null; p.spd = 1.3; BDOOR.open(b.id, 2.4); sfx('door', D.wx, D.wz, 0.35); return true;
+  },
+  out(p, b) {
+    if (!b || !b.door || !BDOOR.pane(b.id) || !this.near(b.door.x, b.door.z)) return false; const D = b.door;
+    p.x = D.wx - D.sx * 0.7; p.z = D.wz - D.sz * 0.7; p.y = b.y0 ?? groundHeight(D.x, D.z); p.yaw = Math.atan2(D.sx, D.sz); p.state = 'exitDoor'; p.dg = { x: D.x + D.sx * 0.4, z: D.z + D.sz * 0.4, b: b.id, t: 0 }; p.spd = 1.3; p.fallGroundY = p.y; BDOOR.open(b.id, 2.4); sfx('door', D.wx, D.wz, 0.35); return true;
+  },
+  tick(dt) {
+    for (const p of PEDS) {
+      if (p.state !== 'enterDoor' && p.state !== 'exitDoor') continue; const g = p.dg; if (!g) { p.state = 'walk'; snapToNearestEdge(p); continue; }
+      g.t += dt; const dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz);
+      if (d < 0.15 || g.t > 6) {
+        p.dg = null; if (p.state === 'enterDoor') { if (typeof IVIS !== 'undefined') IVIS.fromOutside(p, g.b); p.state = 'parked'; p.nextTry = G.t + rnd(4, 12); } else { p.state = 'walk'; snapToNearestEdge(p); }
+        continue;
+      }
+      if (d < 1.2 && p.state === 'enterDoor') BDOOR.open(g.b, 1.0); if (p.state === 'exitDoor' && g.t < 1.5) BDOOR.open(g.b, 1.0);
+      p.yaw = dampAng(p.yaw, Math.atan2(dx, dz), 10, dt); const s = Math.min(p.spd * dt, d); p.x += dx / d * s; p.z += dz / d * s; p.spd = 1.3;
+    }
+  },
+};
+{
+  if (typeof PED_ANIM_STATES !== 'undefined') PED_ANIM_STATES.push('enterDoor', 'exitDoor');
+  pedGoto = (o => function (p, dt) { const g = p.goal; if (g && g.act === 'enter' && g.b != null && Math.hypot(g.x - p.x, g.z - p.z) < 0.7 && NPCDOOR.begin(p, g)) return; return o.apply(this, arguments); })(pedGoto);
+  pedStartRoutine = (o => function (p) {
+    const ox = p.x, oz = p.z, st0 = p.state; const r = o.apply(this, arguments);
+    try { if (st0 === 'walk' && p.state === 'walk' && (p.x !== ox || p.z !== oz)) { let best = null; for (const b of buildingsNear(p.x, p.z)) if (b.door && Math.abs(b.door.x - p.x) < 0.01 && Math.abs(b.door.z - p.z) < 0.01) { best = b; break; } if (best) NPCDOOR.out(p, best); } } catch (e) { }
+    return r;
+  })(pedStartRoutine);
+  hostUpdatePeds = (o => function (dt) { const r = o.apply(this, arguments); try { NPCDOOR.tick(dt); } catch (e) { if (!NPCDOOR._e) { NPCDOOR._e = 1; console.warn('npcdoor', e); } } return r; })(hostUpdatePeds);
+  const tk = METRO.tick; METRO.tick = function (dt) { const r = tk.apply(this, arguments); try { BDOOR.tick(dt); } catch (e) { if (!BDOOR._e) { BDOOR._e = 1; console.warn('bdoor', e); } } return r; };
+  if (typeof HOST_ONLY !== 'undefined') HOST_ONLY.add('bdoor');
+}
+if (window.__SBC) Object.assign(window.__SBC, { BDOOR, NPCDOOR, getBuilding, BUILDINGS });
+// 엘리베이터 · 건물 안 사람 함께 보기: 방장이 같은 건물 안에 있으면 방장 화면의 엘리베이터와 사람들을 손님도 그대로 본다
+// (손님이 누른 호출 버튼은 방장에게 보내 방장의 엘리베이터가 움직인다) · 방장이 없으면 각자 화면에서 따로 움직인다
+var IVSYNC = {
+  seq: 0, mir: null, PH: new Set(['idle', 'opening', 'open', 'closing', 'moving']),
+  on() { const M = this.mir; return !!(M && G.online && !G.isHost && G.t - M.t < 1.5 && INTERIOR.cur && INTERIOR.cur.b.id === M.b); },
+  hostTick(dt) {
+    if (!G.online || !G.isHost) return; const I = INTERIOR.cur; if (!I) return;
+    if ((this._t = (this._t || 0) - dt) > 0) return; this._t = 0.2;
+    let any = false; for (const rp of G.players.values()) if (rp.bi === I.b.id) any = true; if (!any) return;
+    const e = INTERIOR.el; const full = (this._ft = (this._ft || 0) - 0.2) <= 0; if (full) this._ft = 2;
+    const l = IVIS.list.slice(0, 16).map(v => { if (!v.mid) v.mid = ++this.seq; const a = [v.mid, +v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2), +v.yaw.toFixed(2), v.moving ? 1 : 0, v.ch._seat ? 1 : 0]; if (full || !v._sent) { v._sent = 1; a.push(v.ch.outfit || 0); } return a; });
+    NET.send({ t: 'ivis', b: I.b.id, e: e ? [+e.y.toFixed(3), e.at, +e.doors.toFixed(2), e.phase, e.target ?? -1] : 0, l });
+  },
+  clean(o) { if (!o || typeof o !== 'object' || Array.isArray(o)) return null; const r = {}; let n = 0; for (const k in o) { if (++n > 48) break; const v = o[k]; if ((typeof v === 'string' && v.length <= 32) || (typeof v === 'number' && Number.isFinite(v)) || typeof v === 'boolean') r[k] = v; } return safeOutfit(r); },
+  drop(M) { for (const v of M.map.values()) this.kill(v); M.map.clear(); },
+  kill(v) { const c = v.ch; scene.remove(c.root); if (c.nameTag) { disposeSprite(c.nameTag); c.nameTag = null; } if (c.bubble) { disposeSprite(c.bubble); c.bubble = null; } Character.all.delete(c); },
+  recv(m) {
+    const I = INTERIOR.cur; if (!I || I.b.id !== m.b || !Array.isArray(m.l) || G.isHost) return;
+    let M = this.mir; if (!M || M.b !== m.b) { if (M) this.drop(M); M = this.mir = { b: m.b, map: new Map() }; IVIS.clear(); }
+    M.t = G.t; const seen = new Set();
+    for (const a of m.l.slice(0, 16)) {
+      if (!Array.isArray(a)) continue; const id = a[0] | 0, x = +a[1], y = +a[2], z = +a[3], yaw = +a[4]; if (![x, y, z, yaw].every(Number.isFinite) || Math.abs(x - I.O.x) > I.W + 4 || Math.abs(z - I.O.z) > I.D + 4 || Math.abs(y - I.O.y) > I.NF * I.FH + 6) continue;
+      let v = M.map.get(id);
+      if (!v) { const o = this.clean(a[7]); if (!o) continue; let ch; try { ch = new Character(o, { shadow: false }); } catch (e) { continue; } ch.setWeapon && ch.setWeapon('fist'); ch.setName('NPC' + (100 + id % 900), '#cfd8e8'); ch.root.position.set(x, y, z); scene.add(ch.root); v = { ch, x, y, z, yaw }; M.map.set(id, v); }
+      v.tx = x; v.ty = y; v.tz = z; v.tyaw = yaw; v.mv = !!a[5]; v.sit = !!a[6]; seen.add(id);
+    }
+    for (const [id, v] of M.map) if (!seen.has(id)) { this.kill(v); M.map.delete(id); }
+    const E = m.e; if (Array.isArray(E) && INTERIOR.el && Number.isFinite(+E[0]) && this.PH.has(E[3])) M.E = { y: clamp(+E[0], -1, I.NF * I.FH + 2), at: E[1] | 0, doors: clamp(+E[2], 0, 1), phase: E[3], target: E[4] | 0 }; else M.E = null;
+  },
+  render(dt) {
+    const M = this.mir; if (!M) return; if (!this.on()) { this.drop(M); this.mir = null; return; }
+    const I = INTERIOR.cur;
+    for (const v of M.map.values()) {
+      v.x = damp(v.x, v.tx, 8, dt); v.y = damp(v.y, v.ty, 8, dt); v.z = damp(v.z, v.tz, 8, dt); v.yaw = dampAng(v.yaw, v.tyaw, 8, dt);
+      const vis = v.y > I.O.y + (I.lo - 0.5) * I.FH && v.y < I.O.y + (I.hi + 1) * I.FH; v.ch.root.visible = vis; if (!vis) continue;
+      v.ch._seat = v.sit ? (v._s && Math.hypot(v._s.x - v.tx, v._s.z - v.tz) < 0.9 ? v._s : (v._s = SEATFIT.near(v.tx, v.ty, v.tz, 0.9))) : null;
+      v.ch.root.position.set(v.x, v.y, v.z); v.ch.root.rotation.y = v.yaw; v.ch.setDetail && v.ch.setDetail(Math.hypot(ME.x - v.x, ME.z - v.z) < 22);
+      v.ch.update(dt, { speed: v.mv ? 1.35 : 0, grounded: true, state: 'normal', idleLook: 0.2 });
+    }
+  },
+  elev(dt) { const M = this.mir, e = INTERIOR.el; if (!M || !M.E || !e) return false; const E = M.E; e.y = Math.abs(e.y - E.y) > 3 ? E.y : damp(e.y, E.y, 10, dt); e.at = E.at; e.doors = damp(e.doors, E.doors, 12, dt); e.phase = E.phase; e.target = E.target >= 0 ? E.target : null; INTERIOR.elevSync(); return true; },
+};
+{
+  const iu = IVIS.update; IVIS.update = function (dt) { if (IVSYNC.on()) { IVSYNC.render(dt); return; } if (IVSYNC.mir) IVSYNC.render(dt); return iu.apply(this, arguments); };
+  const eu = INTERIOR.elevUpdate; INTERIOR.elevUpdate = function (dt) { if (IVSYNC.on() && IVSYNC.elev(dt)) return; return eu.apply(this, arguments); };
+  const ec = INTERIOR.call; INTERIOR.call = function (k) { if (IVSYNC.on() && IVSYNC.mir.E && this.cur) { if (NET.rate('elc', 6, 3)) NET.send({ t: 'elCall', b: this.cur.b.id, k: k | 0 }); return; } return ec.apply(this, arguments); };
+  const tk = METRO.tick; METRO.tick = function (dt) { const r = tk.apply(this, arguments); try { IVSYNC.hostTick(dt); } catch (e) { if (!IVSYNC._e) { IVSYNC._e = 1; console.warn('ivsync', e); } } return r; };
+  if (typeof HOST_ONLY !== 'undefined') HOST_ONLY.add('ivis');
+  if (typeof NO_RELAY !== 'undefined') NO_RELAY.add('elCall');
+}
+if (window.__SBC) Object.assign(window.__SBC, { IVSYNC, INTERIOR });
+// 자기 차 · 오토바이: 문을 열고 내리고 타고 · 오토바이는 옆에서 올라탄다 · 길가에 세워 둔 자기 차로 걸어가 타고 떠난다
+// 교통 AI 차(TRAFFIC)만 쓴다 → 플레이어 차는 절대 건드리지 않는다 · 동시에 최대 3대 · 플레이어 근처(170m)만
+var CDOOR = {
+  on: new Map(), geo: null,
+  open(v, side = 1, hold = 1.4) { if (!v || v.kind !== 'car' || !v.M || !v.mesh) return; let d = this.on.get(v.id); if (!d) { d = { v, side, k: 0, hold: 0, g: null }; this.on.set(v.id, d); } d.side = side; d.hold = Math.max(d.hold, hold); },
+  mk(d) {
+    const v = d.v, Mo = v.M, s = d.side, W = Mo.W, zF = Math.min(Mo.cabF - 0.12, Mo.roofF + 0.55), zB = (Mo.roofF + Mo.roofR) / 2 + 0.04, len = zF - zB, y0 = Mo.clear + 0.12, yb = Mo.hood + 0.04, yt = Mo.roof - 0.07; if (len < 0.5) return;
+    const g = new THREE.Group(); g.position.set(s * (W / 2 - 0.01), 0, zF); v.mesh.add(g);
+    const body = v.bodyMat || new THREE.MeshStandardMaterial({ color: 0x888888 }); const dk = this.dk || (this.dk = new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.7 })); const gl = this.gl || (this.gl = new THREE.MeshStandardMaterial({ color: 0x15202a, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.8 }));
+    const lo = new THREE.Mesh(new THREE.BoxGeometry(0.06, yb - y0, len), body); lo.position.set(0, (y0 + yb) / 2, -len / 2); g.add(lo);
+    const wn = new THREE.Mesh(new THREE.BoxGeometry(0.03, yt - yb - 0.04, len - 0.12), gl); wn.position.set(0, (yb + yt) / 2, -len / 2 - 0.02); g.add(wn);
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, len), body); fr.position.set(0, yt - 0.02, -len / 2); g.add(fr);
+    const ins = new THREE.Mesh(new THREE.BoxGeometry(0.02, yb - y0 - 0.08, len - 0.1), dk); ins.position.set(-s * 0.035, (y0 + yb) / 2, -len / 2); g.add(ins);
+    // 문 열린 자리: 차 안쪽(어두운 실내)
+    const hole = new THREE.Mesh(new THREE.BoxGeometry(0.02, yb - y0 - 0.02, len - 0.04), dk); hole.position.set(s * (W / 2 - 0.005), (y0 + yb) / 2, zF - len / 2); v.mesh.add(hole);
+    g.traverse(o => { o.castShadow = false; }); d.g = g; d.hole = hole;
+  },
+  rm(d) { if (d.g) { d.v.mesh.remove(d.g); d.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); d.g = null; } if (d.hole) { d.v.mesh.remove(d.hole); d.hole.geometry.dispose(); d.hole = null; } },
+  tick(dt) {
+    const cam = camera.position;
+    for (const d of [...this.on.values()]) {
+      const v = d.v; d.hold -= dt; d.k = clamp(d.k + (d.hold > 0 ? dt / 0.4 : -dt / 0.5), 0, 1);
+      if ((d.hold <= 0 && d.k <= 0) || v.dead || !v.mesh.visible) { this.rm(d); this.on.delete(v.id); continue; }
+      const near = Math.hypot(v.x - cam.x, v.z - cam.z) < 60; if (near && !d.g) this.mk(d); else if (!near && d.g) this.rm(d);
+      if (d.g) { const e = d.k * d.k * (3 - 2 * d.k); d.g.rotation.y = -d.side * e * 1.05; d.hole.visible = d.k > 0.03; }
+    }
+  },
+};
+var NPCCAR2 = {
+  MAX: 3, nextT: 0,
+  // 길가에 세워 둔 차로 걸어가는 시민 (보이지 않는 곳에 쉬던 교통 차를 그 사람 앞 길가에 세운다)
+  spawnOwn() {
+    const players = playersList(); if (!players.length || NPCCAR.busy() >= this.MAX) return null;
+    const peds = PEDS.filter(p => p.kind === 'civ' && p.state === 'walk' && !p.carOf && !p.raid && p.e != null && EDGES[p.e] && !EDGES[p.e].bridge);
+    for (let tries = 0; tries < 6 && peds.length; tries++) {
+      const p = pick(peds); const dpl = nearestPlayerDist(p.x, p.z); if (dpl < 12 || dpl > 140) continue;
+      const E = EDGES[p.e], dir = p.side, t0 = p.t + (p.dir || 1) * rnd(7, 12); if (t0 < 8 || t0 > E.len - 10) continue;
+      const v = TRAFFIC.find(q => q.ai && !q.ai.stop && !q.driver && !q.dead && !q.npcPaxOn && q.model !== 'taxi' && q.model !== 'police' && !q.taxiCab && q.kind !== 'heli' && (q.ai.parked || nearestPlayerDist(q.x, q.z) > 220)); if (!v) return null;
+      const keep = { x: v.x, z: v.z, vis: v.mesh.visible, ai: v.ai };
+      trafficPlace(v, p.e, t0, dir); if (!v.ai || v.ai.parked) { v.ai = keep.ai; continue; }
+      const cx = -Math.cos(v.yaw) * 0.95, cz = Math.sin(v.yaw) * 0.95; v.x += cx; v.z += cz; v.speed = 0; if (v.mesh) { v.mesh.position.x = v.x; v.mesh.position.z = v.z; }
+      let clash = false; for (const o of vehicles.values()) if (o !== v && Math.hypot(o.x - v.x, o.z - v.z) < 7.5) clash = true; for (const pl of players) if (Math.hypot(pl.x - v.x, pl.z - v.z) < 9) clash = true;
+      if (clash) { if (TAXI.parkTraffic) TAXI.parkTraffic(v); continue; }
+      if (v.npcDriver) { if (p.outfit) v.npcDriver.setOutfit(p.outfit); v.npcDriver.root.visible = false; }
+      v.ai.out = true; v.ai.stop = { ph: 'back', t: 0, ped: p.id, own: 1 }; p.carOf = v.id;
+      const d = NPCCAR.doorPos(v, 0.65); p.state = 'goto'; p.goal = { x: d.x, z: d.z, act: 'board', v: v.id }; p.gT = 0; p.job = 'home';
+      if (p.char && Math.random() < 0.5) p.char.say(pick(v.kind === 'bike' ? ['오토바이 타고 가야지', '헬멧 어디 뒀더라'] : ['차 여기 세워 뒀지', '이제 집에 가야지', '시동 걸자']), 3);
+      return v;
+    }
+    return null;
+  },
+  tick(dt) {
+    if (!G.isHost && G.online) return;
+    if (G.t > this.nextT) { this.nextT = G.t + rnd(18, 36); if (Math.random() < 0.6) this.spawnOwn(); }
+    for (const v of TRAFFIC) {
+      const S = v.ai && v.ai.stop; if (!S) continue;
+      // 내리기: 문 먼저 열고 → 내린다 (오토바이는 옆으로 내린다)
+      if (S.ph === 'out' && v.kind === 'car') { if (S.t >= 0.5 && !S._do) { S._do = G.t; CDOOR.open(v, 1, 1.5); } if (S._do && G.t - S._do < 0.45) S.t = Math.min(S.t, 0.5); }
+      if (S.ph === 'back') { const p = PEDS[S.ped]; if (p && p.state === 'goto' && p.goal && p.goal.act === 'board' && p.goal.v === v.id && Math.hypot(p.goal.x - p.x, p.goal.z - p.z) < 2.2) { if (v.kind === 'car') CDOOR.open(v, 1, 1.2); } }
+      if (S.ph === 'ready') { v.drive(dt, { throttle: 0, steer: 0, brake: 1 }); v.speed = 0; const k = Math.min(1, S.t / 0.6); if (v.npcDriver && v.seat) { const s = v.kind === 'bike' ? 0.5 : 0.45; v.npcDriver.root.position.set(v.seat.x + s * (1 - k) * (v.kind === 'bike' ? 1 : 1), v.seat.y - (v.kind === 'bike' ? 0.35 : 0.1) * (1 - k), v.seat.z); } if (S.t > (v.kind === 'bike' ? 0.9 : 1.4)) { if (v.npcDriver && v.seat) v.npcDriver.root.position.copy(v.seat); v.ai.stop = null; v.ai.stuck = 0; } }
+    }
+  },
+};
+{
+  if (!NPCCAR.MINE.includes('ready')) NPCCAR.MINE.push('ready');
+  NPCCAR.MAX = 3;
+  // 탄 뒤 바로 출발하지 않고: 문 닫히고(차) · 올라타고(오토바이) 잠깐 뒤 출발
+  const bo = NPCCAR.board; NPCCAR.board = function (v, p) { const S = v && v.ai && v.ai.stop; const r = bo.apply(this, arguments); if (p && v.ai && !v.driver && !v.dead) { v.ai.stop = { ph: 'ready', t: 0 }; if (v.kind === 'car') CDOOR.open(v, 1, 0.5); } return r; };
+  // 택시: 손님이 타고 내릴 때 오른쪽 문
+  const tb = NPCLIFE.taxiBoard; NPCLIFE.taxiBoard = function (v, p) { CDOOR.open(v, -1, 0.9); return tb.apply(this, arguments); };
+  const td = NPCLIFE.taxiDrop; NPCLIFE.taxiDrop = function (v) { CDOOR.open(v, -1, 1.1); return td.apply(this, arguments); };
+  const nt = NPCCAR.tick; NPCCAR.tick = function (dt) { try { NPCCAR2.tick(dt); } catch (e) { if (!NPCCAR2._e) { NPCCAR2._e = 1; console.warn('npccar2', e); } } return nt.apply(this, arguments); };
+  const tk = METRO.tick; METRO.tick = function (dt) { const r = tk.apply(this, arguments); try { CDOOR.tick(dt); } catch (e) { if (!CDOOR._e) { CDOOR._e = 1; console.warn('cdoor', e); } } return r; };
+  // 손님 화면: 운전자 보임 · 문 열림을 방장 화면과 같게 (교통 차 상태 끝에 두 칸 덧붙임)
+  const wm = NET.worldMsg; NET.worldMsg = function () { const m = wm.apply(this, arguments); try { for (const s of m.vs || []) { const v = vehicles.get(s[0]); if (!v || !v.isTraffic) continue; const d = CDOOR.on.get(v.id); s[13] = v.npcDriver && v.npcDriver.root.visible ? 1 : 0; s[14] = d && d.hold > 0 ? d.side : 0; } } catch (e) { } return m; };
+}
+// 탈 때: 문 앞에 서서 문이 다 열린 걸 보고 탄다 (차) · 오토바이는 바로 옆에서 올라탄다
+pedGoto = (o => function (p, dt) {
+  const g = p.goal; if (g && g.act === 'board' && Math.hypot(g.x - p.x, g.z - p.z) < 1.0) { const v = vehicles.get(g.v);
+    if (v && v.kind === 'car' && v.ai && v.ai.stop && !v.driver && !v.dead && v.mesh && v.mesh.visible && Math.hypot(v.x - camera.position.x, v.z - camera.position.z) < 60) {
+      const d = CDOOR.on.get(v.id); if (!d || d.k < 0.9) { CDOOR.open(v, 1, 1.2); p.spd = 0; p.yaw = dampAng(p.yaw, Math.atan2(v.x - p.x, v.z - p.z), 8, dt); if ((p._dw = (p._dw || 0) + dt) < 2.5) return; } }
+    p._dw = 0; }
+  return o.apply(this, arguments);
+})(pedGoto);
+if (window.__SBC) Object.assign(window.__SBC, { CDOOR, NPCCAR, NPCCAR2, TRAFFIC, vehicles, PEDS });
+// 받기: 건물 문 · 건물 안 사람/엘리베이터 · 엘리베이터 호출 · 교통 차 운전자/문
+{
+  const od = NET.onData; NET.onData = function (m, conn) {
+    const fromHost = () => !G.isHost && conn === NET.hostConn && (!m.f || m.f === G.hostId);
+    try {
+      if (m && m.t === 'bdoor') { if (fromHost() && Number.isInteger(m.b) && m.b >= 0 && m.b < BUILDINGS.length) BDOOR.open(m.b, clamp(+m.h || 2, 0.3, 4), false); return; }
+      if (m && m.t === 'ivis') { if (fromHost()) IVSYNC.recv(m); return; }
+      if (m && m.t === 'elCall') { if (G.isHost) { const f = (conn && conn.pid && !NET.wsMode) ? conn.pid : m.f; const rp = f && G.players.get(f); const I = INTERIOR.cur; if (rp && I && rp.bi === I.b.id && m.b === I.b.id && Number.isInteger(m.k) && m.k >= 0 && m.k < I.NF && NET.rate('elc' + f, 8, 4)) INTERIOR.call(m.k); } return; }
+    } catch (e) { return; }
+    const r = od.apply(this, arguments);
+    try { if (m && m.t === 'w' && fromHost() && Array.isArray(m.vs)) for (const s of m.vs) { if (!Array.isArray(s) || s.length < 15) continue; const v = vehicles.get(s[0]); if (!v || !v.isTraffic || v.driver === ME.id) continue; if (v.npcDriver && s[12]) v.npcDriver.root.visible = !!s[13]; if (s[14] === 1 || s[14] === -1) CDOOR.open(v, s[14], 0.5); } } catch (e) { }
+    return r;
+  };
+}
 // ================= FIX27 끝 =================
