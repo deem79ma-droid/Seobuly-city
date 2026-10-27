@@ -24018,7 +24018,7 @@ MNPC = {
 // · 총알 · 도끼/방망이(들고 치는 무기) · 폭발로 깨진다 → 조각이 튀고 소리가 나고, 같은 방 모두에게 깨진다 (방장이 거리·빈도 검사)
 // · 90초 뒤 새 유리로 바뀐다 · 사람이 보는 데서 깨면 '기물 파손'(경범죄) · 안전지대에서는 안 깨진다
 // · 땅 위 유리는 원래 그림(외벽 무늬) 그대로 두고, 깨진 장만 '구멍 + 깨진 테두리'를 따로 그린다 → 멀쩡할 때는 화면·비용이 그대로
-var __SHOPF, __DOORG; var MNPC; const grnd = (r, a, b) => a + (b - a) * r(); // MNPC: 지하철 NPC (다음 패치에서 채움)
+var __SHOPF, __DOORG; var MNPC; // MNPC: 지하철 NPC (다음 패치에서 채움)
 if (typeof CRIMES !== 'undefined' && !CRIMES.vandal) CRIMES.vandal = { name: '기물 파손', s: 20, f: 6000, c: 1 };
 var GLASS = {
   RESPAWN: 90, st: new Map(), panes: new Map(), shards: null, sh: [], _cur: null,
@@ -24095,48 +24095,59 @@ var GLASS = {
       this.sh.push({ x, y: p.y + rnd(0.2, p.h), z, vx, vy: rnd(-0.5, 2), vz, rx: rnd(0, 6), ry: rnd(0, 6), wr: rnd(-8, 8), t: rnd(1.6, 2.6), fy: floorAt(x + (p.nx || 0) * 0.6, z + (p.nz || 0) * 0.6, p.y + 0.3) });
     }
   },
-  // 깨진 땅 위 유리: 그 자리만 '가게 안'이 보인다 (뒷벽·조명·진열대/계산대·바닥) + 테두리에 남은 뾰족한 유리
-  // · 구멍 판(색은 안 그림)이 그 자리의 깊이만 지워서, 건물 벽 뒤에 만든 작은 방이 구멍으로만 보인다
+  // 깨진 땅 위 유리: 그 자리에 '가게 안'이 보인다 (뒷벽·천장 조명·진열대 또는 계산대·바닥 타일) + 테두리에 남은 뾰족한 유리
+  // · 구멍 판 하나에 '안쪽 방' 그림을 시점에 맞춰 계산해서 그린다(인테리어 매핑) → 판 하나·셰이더 하나라 싸다 · 보는 각도에 따라 깊이감이 있다
   // · 깨진 장이 있을 때만 만든다 → 멀쩡한 유리는 비용 0
+  roomMat() {
+    if (this._rm) return this._rm;
+    this._rm = new THREE.ShaderMaterial({
+      vertexShader: `attribute vec3 aL; attribute vec3 aAx; attribute vec3 aN; attribute vec4 aP; varying vec3 vW; varying vec3 vL; varying vec3 vAx; varying vec3 vN; varying vec4 vP;
+        void main(){ vL = aL; vAx = aAx; vN = aN; vP = aP; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `varying vec3 vW; varying vec3 vL; varying vec3 vAx; varying vec3 vN; varying vec4 vP; uniform float uLit;
+        float h1(float n){ return fract(sin(n) * 43758.5453); }
+        vec3 pal(float s){ float k = floor(s * 5.0); return k < 1.0 ? vec3(0.93,0.89,0.83) : k < 2.0 ? vec3(0.88,0.92,0.94) : k < 3.0 ? vec3(0.95,0.90,0.85) : k < 4.0 ? vec3(0.91,0.88,0.94) : vec3(0.95,0.94,0.90); }
+        vec3 prod(float n){ float k = floor(h1(n) * 7.0); return k < 1.0 ? vec3(0.85,0.29,0.23) : k < 2.0 ? vec3(0.23,0.48,0.85) : k < 3.0 ? vec3(0.95,0.76,0.19) : k < 4.0 ? vec3(0.25,0.68,0.35) : k < 5.0 ? vec3(0.88,0.48,0.72) : k < 6.0 ? vec3(0.94,0.54,0.16) : vec3(0.96,0.96,0.96); }
+        void main(){
+          float W = vP.x, H = vP.y, D = vP.z, sd = vP.w; vec3 rd = normalize(vW - cameraPosition);
+          float du = dot(rd, vAx), dy = rd.y, dd = -dot(rd, vN); dd = max(dd, 1e-3);
+          float u0 = vL.x, y0 = vL.y; float tx = abs(du) < 1e-4 ? 1e9 : ((du > 0.0 ? W : -W) - u0) / du; float ty = abs(dy) < 1e-4 ? 1e9 : ((dy > 0.0 ? H : 0.0) - y0) / dy; float tz = D / dd;
+          float t = min(tx, min(ty, tz)); float u = u0 + du * t, y = y0 + dy * t, z = dd * t; vec3 wall = pal(sd); vec3 c;
+          if (t == tz) { // 뒷벽: 선반 3단 + 물건 (문 뒤는 계산대 띠)
+            c = wall * (0.86 + 0.14 * y / H);
+            if (vL.z > 0.5) { if (y < 1.0) c = vec3(0.48,0.33,0.21) * (y > 0.95 ? 1.3 : 1.0); if (y > 1.5 && y < 2.1 && abs(u) < W * 0.7) c = vec3(0.30,0.32,0.36); }
+            else { for (int k = 0; k < 3; k++) { float sy = 0.45 + float(k) * 0.6; if (y > sy - 0.04 && y < sy) c = vec3(0.78); float cell = floor((u + W) / 0.21); float n = cell * 7.13 + float(k) * 3.7 + sd * 91.0; float bh = 0.16 + 0.22 * h1(n + 1.0); float cx = fract((u + W) / 0.21);
+              if (y > sy && y < sy + bh && cx > 0.1 && cx < 0.9 && h1(n + 2.0) > 0.12) c = prod(n) * (0.8 + 0.2 * (y - sy) / bh); } if (y < 0.45) c = vec3(0.55); }
+          } else if (t == ty) { if (dy < 0.0) { // 바닥 타일 + 불빛 반사
+              float ch = mod(floor(u / 0.5) + floor(z / 0.5), 2.0); c = mix(vec3(0.60,0.57,0.52), vec3(0.70,0.67,0.62), ch) * (0.8 + 0.25 * smoothstep(D, 0.0, abs(z - D * 0.5) * 2.0));
+            } else { c = vec3(0.90,0.89,0.86); vec2 q = vec2(u, z - D * 0.5); if (abs(q.x) < min(W, 0.9) && abs(mod(z, D * 0.5) - D * 0.25) < 0.25) c = vec3(1.35,1.30,1.15); } // 천장 등
+          } else { c = wall * 0.78 * (0.85 + 0.15 * z / D); if (vL.z < 0.5 && y > 0.6 && y < 1.8 && z > 0.6 && z < D - 0.4) { float n = floor(z / 0.25) * 5.1 + sd * 33.0 + sign(u) * 2.0; if (h1(n) > 0.3) c = prod(n) * 0.75; } } // 옆벽: 옆 진열
+          c *= mix(0.55, 1.0, uLit) * (1.0 - 0.25 * smoothstep(0.0, D, z));
+          gl_FragColor = vec4(c, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      uniforms: { uLit: { value: 1 } }, side: THREE.FrontSide,
+    });
+    return this._rm;
+  },
   rebuildHoles() {
     this._dirty = false; const L = this.sp.filter(p => p.broken);
     for (const m of this._hm3 || []) { scene.remove(m); m.geometry.dispose(); } this._hm3 = []; this.holeMesh = null;
-    if (!L.length) return; const clr = new MB(), room = new MB(), edg = new MB(); const FR = C(0xa8c4d4), FR2 = C(0x7f9aac), U = [0.004, 0.996];
-    const WALL = [0xeee4d4, 0xe2ebf0, 0xf2e6d8, 0xe8e0f0, 0xf3efe6], FLOOR = [0x9b8f80, 0xbdb5a8, 0x8c8f94, 0xa89a86], PROD = [0xd94a3a, 0x3a7bd9, 0xf2c230, 0x3fae5a, 0xe07ab8, 0xf08a2a, 0xffffff, 0x6a4fc8];
+    if (!L.length) return; const edg = new MB(); const FR = C(0xa8c4d4), FR2 = C(0x7f9aac), U = [0.004, 0.996];
+    const pos = [], aL = [], aAx = [], aN = [], aP = [];
     for (const p of L) {
       const r = mulberry32(hashStr(p.k)), W = p.half; const P = (u, y, o) => [p.x + p.ax * u + p.nx * o, y, p.z + p.az * u + p.nz * o];
-      const Q = (mb, u0, u1, y0, y1, o, col) => mb.quad(P(u0, y0, o), P(u1, y0, o), P(u1, y1, o), P(u0, y1, o), col, 0.004, 0.996, 0.004, 0.996);
-      const B = (u, y, o, lw, h, ld, col) => { const c = P(u, y, o); room.box(c[0], y, c[2], Math.abs(p.ax) * lw + Math.abs(p.nx) * ld, h, Math.abs(p.az) * lw + Math.abs(p.nz) * ld, col); };
-      Q(clr, -W, W, p.y, p.y + p.h, 0.02, FR);
-      // 방: 구멍 폭 그대로 · 깊이 3.2m(문 4m) · 바닥은 유리 아래 · 천장은 유리 위
-      const D = p.door ? 4 : 3.2, X = W + 0.02, y0 = p.y - 0.06, y1 = p.y + p.h + 0.5; const wc = C(WALL[(r() * WALL.length) | 0]), fc = C(FLOOR[(r() * FLOOR.length) | 0]);
-      const Pd = (u, y, o) => P(u, y, -o);
-      room.quad(Pd(-X, y0, 0), Pd(X, y0, 0), Pd(X, y0, D), Pd(-X, y0, D), fc, 0.004, 0.996, 0.004, 0.996); // 바닥
-      room.quad(Pd(-X, y0, D), Pd(X, y0, D), Pd(X, y1, D), Pd(-X, y1, D), wc, 0.004, 0.996, 0.004, 0.996); // 뒷벽
-      room.quad(Pd(-X, y0 + 1.1, D - 0.01), Pd(X, y0 + 1.1, D - 0.01), Pd(X, y1, D - 0.01), Pd(-X, y1, D - 0.01), C(wc.getHex(), 1.06), 0.004, 0.996, 0.004, 0.996); // 위쪽은 조명에 밝게
-      for (const s of [-1, 1]) room.quad(Pd(s * X, y0, 0), Pd(s * X, y0, D), Pd(s * X, y1, D), Pd(s * X, y1, 0), C(wc.getHex(), 0.82), 0.004, 0.996, 0.004, 0.996); // 옆벽
-      room.quad(Pd(-X, y1, 0), Pd(X, y1, 0), Pd(X, y1, D), Pd(-X, y1, D), C(0xf2f0ec, 0.92), 0.004, 0.996, 0.004, 0.996); // 천장
-      for (const o of [D * 0.3, D * 0.7]) room.quad(Pd(-Math.min(X, 0.9), y1 - 0.02, o - 0.25), Pd(Math.min(X, 0.9), y1 - 0.02, o - 0.25), Pd(Math.min(X, 0.9), y1 - 0.02, o + 0.25), Pd(-Math.min(X, 0.9), y1 - 0.02, o + 0.25), C(0xfff6dc, 1.25), 0.004, 0.996, 0.004, 0.996); // 천장 등
-      room.quad(Pd(-X, y0 + 0.01, D * 0.35), Pd(X, y0 + 0.01, D * 0.35), Pd(X, y0 + 0.01, D * 0.75), Pd(-X, y0 + 0.01, D * 0.75), C(fc.getHex(), 1.18), 0.004, 0.996, 0.004, 0.996); // 바닥에 비친 불빛
-      if (p.door || r() < 0.3) { // 계산대 + 뒤 선반
-        B(grnd(r, -0.3, 0.3) * W, y0, -(D - 1.5), Math.min(1.6, 2 * W - 0.2), 1.0, 0.6, C(0x7a5536)); B(0, y0 + 1.0, -(D - 1.5), Math.min(1.7, 2 * W - 0.1), 0.05, 0.7, C(0xd9d2c6));
-        B(0, y0 + 1.3, -(D - 0.12), 2 * W - 0.2, 0.05, 0.22, C(0x8a8a8a)); for (let i = 0; i < 5; i++) B(-W + 0.3 + (2 * W - 0.6) * i / 4, y0 + 1.35, -(D - 0.14), 0.18, 0.22 + r() * 0.12, 0.14, C(PROD[(r() * PROD.length) | 0]));
-      } else { // 진열대: 뒷벽 선반 3단 + 가운데 낮은 진열대
-        const sw = 2 * W - 0.25; for (let k = 0; k < 3; k++) { const sy = y0 + 0.45 + k * 0.6; B(0, sy, -(D - 0.25), sw, 0.04, 0.45, C(0xcfcfcf)); for (let i = 0; i < Math.max(3, Math.round(sw * 3)); i++) { const w = 0.14 + r() * 0.12; B(-sw / 2 + 0.12 + (sw - 0.24) * r(), sy + 0.04, -(D - 0.25 + grnd(r, -0.1, 0.1)), w, 0.16 + r() * 0.2, 0.14, C(PROD[(r() * PROD.length) | 0])); } }
-        B(0, y0, -(D - 0.25), sw, 0.45, 0.45, C(0x9a9a9a)); B(0, y0, -D * 0.45, Math.min(1.4, sw * 0.6), 0.8, 0.7, C(0xb8b0a4)); for (let i = 0; i < 4; i++) B(grnd(r, -0.5, 0.5) * Math.min(1.2, sw * 0.5), y0 + 0.8, -D * 0.45 + grnd(r, -0.2, 0.2), 0.16, 0.14 + r() * 0.1, 0.14, C(PROD[(r() * PROD.length) | 0]));
-      }
+      const y0 = p.y - 0.06, H = p.h + 0.56, D = p.door ? 4 : 3.2, sd = r();
+      for (const [u, y] of [[-W, p.y], [W, p.y], [W, p.y + p.h], [-W, p.y], [W, p.y + p.h], [-W, p.y + p.h]]) { pos.push(...P(u, y, 0.02)); aL.push(u, y - y0, p.door ? 1 : 0); aAx.push(p.ax, 0, p.az); aN.push(p.nx, 0, p.nz); aP.push(W + 0.02, H, D, sd); }
       const o2 = 0.025; const edge = (a0, n, inward) => { for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, tm = (t0 + t1) / 2 + (r() - 0.5) * 0.3 / n, len = 0.06 + r() * (r() < 0.25 ? 0.42 : 0.18); const A = a0(t0), Bq = a0(t1), Mx = a0(tm), T = inward(Mx, len); edg.tri(P(A[0], A[1], o2), P(Bq[0], Bq[1], o2), P(T[0], T[1], o2), r() < 0.5 ? FR : FR2, U, U, U); } };
       const nU = Math.max(3, Math.round(W * 3)), nV = Math.max(3, Math.round(p.h * 1.6));
       edge(t => [-W + 2 * W * t, p.y], nU, (m, l) => [m[0], m[1] + l]); edge(t => [W - 2 * W * t, p.y + p.h], nU, (m, l) => [m[0], m[1] - l]);
       edge(t => [-W, p.y + p.h * t], nV, (m, l) => [m[0] + l, m[1]]); edge(t => [W, p.y + p.h - p.h * t], nV, (m, l) => [m[0] - l, m[1]]);
     }
-    if (!this._mats) this._mats = {
-      clr: new THREE.ShaderMaterial({ vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'void main(){ gl_FragColor = vec4(0.0); gl_FragDepth = 1.0; }', colorWrite: false, depthWrite: true, depthTest: true }),
-      room: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
-      edge: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.15, side: THREE.DoubleSide }),
-    };
-    const add = (mb, mat, ro) => { const m = new THREE.Mesh(mb.geo(), mat); m.renderOrder = ro; m.castShadow = false; m.receiveShadow = false; m.matrixAutoUpdate = false; m.updateMatrix(); m.userData.metro = true; m.userData.glassHoles = 1; scene.add(m); this._hm3.push(m); return m; };
-    add(clr, this._mats.clr, 10); this.holeMesh = add(room, this._mats.room, 11); add(edg, this._mats.edge, 12);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aL', new THREE.Float32BufferAttribute(aL, 3)); g.setAttribute('aAx', new THREE.Float32BufferAttribute(aAx, 3)); g.setAttribute('aN', new THREE.Float32BufferAttribute(aN, 3)); g.setAttribute('aP', new THREE.Float32BufferAttribute(aP, 4)); g.computeBoundingSphere();
+    if (!this._em) this._em = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.15, side: THREE.DoubleSide });
+    const add = (geo, mat, ro) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = ro; m.castShadow = false; m.receiveShadow = false; m.matrixAutoUpdate = false; m.updateMatrix(); m.userData.metro = true; m.userData.glassHoles = 1; scene.add(m); this._hm3.push(m); return m; };
+    this.holeMesh = add(g, this.roomMat(), 1); add(edg.geo(), this._em, 2);
   },
   tick(dt) {
     if (!this._sb && typeof BUILDINGS !== 'undefined' && BUILDINGS.length) this.buildStreet();
