@@ -7148,7 +7148,7 @@ function updatePlayer(dt) {
   ME.swim = !!water; ME.waterY = pool && water ? pool.wy : 0;
   let sprint = (KEYS['shift'] || KEYS['ShiftLeft'] || INP.touchRun || (G.opt.autoRun && mag > 0.1) || (IS_TOUCH && INP.joyMag > 0.92)) && ME.stamina > 1 && !ME.aiming;
   let speed = ME.swim ? (sprint ? 3.6 : 2.4) : ME.aiming ? 2.8 : sprint ? 9.2 + ME.skills.fit * 0.35 : (IS_TOUCH && INP.joyMag > 0.05 ? lerp(1.7, 4.8, clamp((mag - 0.15) / 0.6, 0, 1)) : 4.8); // 터치: 조이스틱을 민 만큼 부드럽게 빨라진다 (걷기↔뛰기가 뚝 바뀌지 않게)
-  const BM = bodyMove(ME.outfit); const LD = typeof INVM !== 'undefined' ? INVM.mul() : 1; if (!ME.swim) speed *= BM.spd * LD; // 몸무게 · 들고 있는 짐 무게에 따라 걷기·뛰기 속도가 다르다
+  const BM = bodyMove(ME.outfit); const LD = typeof INVM !== 'undefined' ? INVM.mul() : 1; if (!ME.swim) speed *= BM.spd * LD * (ME.aiming ? 1 : 1.12); // (걷기·뛰기 12% 빠르게) 몸무게 · 들고 있는 짐 무게에 따라 걷기·뛰기 속도가 다르다
   speed *= (ME.speedMul || 1) * (ME.needMul || 1); if (ME.drowsyT > 0) speed *= 0.4; // 마취 중엔 다리에 힘이 풀린다
   const SL = slopeWalk(dx, dz); speed *= SL.mul; if (mag > 0.1 && SL.stam) ME.stamina = Math.max(0, ME.stamina - SL.stam * dt * (sprint ? 1.6 : 0.6)); // 오르막은 느리고 힘들다
   if (ME.drunk > 0.4) { dx += Math.sin(G.t * 1.3) * 0.4 * ME.drunk; dz += Math.cos(G.t * 1.1) * 0.4 * ME.drunk; }
@@ -23481,9 +23481,12 @@ setInterval(() => { try { const el = WEALTH.el; if (!el || !G.started || IS_TOUC
   const st = document.createElement('style'); st.textContent = `#hb .kg{left:-8px!important;top:50%!important;transform:translate(-100%,-50%)!important;background:rgba(10,12,20,.55);padding:3px 6px;border-radius:6px}
 #lobby .card>div:first-child{padding-top:30px}
 @media (max-height:520px),(max-width:600px){#lobby .card>div:first-child{padding-top:44px}}
-#lobby .card .lobbyGo{position:sticky;bottom:-1px;z-index:3;margin-top:8px;padding:8px 0 4px;background:linear-gradient(180deg,rgba(6,7,12,0),rgba(6,7,12,.96) 18%)}`;
+#lobby .card .lobbyGo{position:sticky;bottom:-1px;z-index:3;margin-top:8px;padding:8px 0 4px;background:linear-gradient(180deg,rgba(6,7,12,0),rgba(6,7,12,.96) 18%)}
+#lobby .card .lobbyGo.lobbyGoTop{position:static;background:none;padding:0;margin:2px 0 12px}`;
   document.head.appendChild(st);
-  const mark = () => { const q = document.getElementById('quickBtn'); if (q && q.parentElement) q.parentElement.classList.add('lobbyGo'); };
+  // 폰 가로(낮은 화면): 고정 버튼이 비공개방 줄을 덮지 않게, 버튼 줄을 그래픽 품질 바로 아래로 옮긴다 (고정 안 함)
+  const mark = () => { const q = document.getElementById('quickBtn'); if (!q || !q.parentElement) return; const row = q.parentElement; row.classList.add('lobbyGo');
+    try { if (matchMedia('(max-height:520px)').matches) { const h = document.getElementById('hostBtn'); const f = h && h.closest('.field'); if (f && f.parentElement) { f.parentElement.insertBefore(row, f); row.classList.add('lobbyGoTop'); } } } catch (e) { } };
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', mark); else mark();
 }
 // ---- 4) 큰 지도: 글씨가 겹치면 먼저 그린 것(지역 > 산 > 구역 > 동 > 그 밖)만 남긴다 ----
@@ -23530,4 +23533,35 @@ try {
   const won = (n) => { n = Math.round(n); return n >= 1e9 ? (n / 1e9).toFixed(n % 1e9 ? 1 : 0) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(n % 1e6 ? 1 : 0) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n % 1e3 ? 1 : 0) + 'K' : '' + n; };
   I18N.RX.unshift([/다음 (.+?)까지 (₩[\d.,]+[만억]?)/g, 'Next: $1 — $2 to go'], [/₩([\d.]+)억/g, (m, n) => '₩' + won(+n * 1e8)], [/₩([\d.]+)만/g, (m, n) => '₩' + won(+n * 1e4)], [/내 의석/g, 'my seats'], [/([A-Z])동(?![가-힣])/g, 'Blk $1'], [/방 (\d+)위/g, 'room #$1']);
 } catch (e) { }
+// ---------- 성능: 보이지 않는 것은 그리지 않는다 (화질은 그대로) ----------
+// 1) 지하 2·3층(승강장·열차 안)에 있으면 땅 위 건물·나무·차·사람은 어차피 안 보인다 → 그 프레임에만 빼고 그린다
+//    (각 시스템이 정한 보이기 값은 건드리지 않고, 그리는 동안만 잠깐 끈다)
+const UGCULL = {
+  on: false, list: [], _t: 0, _bb: new WeakMap(), hidden: 0, _box: null,
+  // 승강장·열차 안: 항상 / 지하 1층 대합실: 출구 계단(땅 위가 보이는 유일한 틈)에서 16m 넘게 떨어져 있을 때만
+  deep() {
+    const M = typeof METRO !== 'undefined' ? METRO : null; if (!(M && M.ready && M.isUnder) || !camera || camera.position.y > LAND - 3) return false;
+    if (M.ride || ME.y < LAND + M.B1 - 1.5) return true;
+    const s = M.cur; if (!s || !s.exits || !s.O) return false; const cx = camera.position.x, cz = camera.position.z;
+    for (const e of s.exits) { if (!Number.isFinite(e.ox)) return false; for (const bb of [0, -1.8]) { const a = M.EX(e, -2, bb), c = M.EX(e, 18, bb); const ax = s.O.x + a.x, az = s.O.z + a.z, dx = c.x - a.x, dz = c.z - a.z; const L2 = dx * dx + dz * dz || 1; const t = clamp(((cx - ax) * dx + (cz - az) * dz) / L2, 0, 1); if (Math.hypot(cx - ax - dx * t, cz - az - dz * t) < 16) return false; } }
+    return true;
+  },
+  minY(o) {
+    if (o.isGroup && o.position.lengthSq() > 1) return o.position.y; // 움직이는 것(사람·차): 뿌리 위치
+    let v = this._bb.get(o); if (v === undefined) { try { this._box = this._box || new THREE.Box3(); this._box.setFromObject(o); v = Number.isFinite(this._box.min.y) ? this._box.min.y : -1e9; } catch (e) { v = -1e9; } this._bb.set(o, v); } return v;
+  },
+  pick() { const L = this.list; L.length = 0; const me = ME.char && ME.char.root; for (const o of scene.children) { if (!o.visible || o === me || o.isLight || o.isCamera || (o.userData && o.userData.metro)) continue; if (!(o.isMesh || o.isGroup || o.isPoints || o.isLine || o.isSprite)) continue; if (this.minY(o) >= LAND - 1.5) L.push(o); } },
+  wrap() {
+    if (typeof renderer === 'undefined' || !renderer || renderer._ugW) return; renderer._ugW = true;
+    const r0 = renderer.render.bind(renderer); const self = this;
+    renderer.render = function (sc, cam) {
+      if (sc !== scene || !self.on) return r0(sc, cam);
+      const L = self.list, prev = self._prev || (self._prev = []); prev.length = 0; for (let i = 0; i < L.length; i++) { prev.push(L[i].visible); L[i].visible = false; }
+      try { return r0(sc, cam); } finally { for (let i = 0; i < L.length; i++) L[i].visible = prev[i]; }
+    };
+  },
+  tick(dt) { this.wrap(); const d = this.deep(); if (d && (!this.on || (this._t -= dt) <= 0)) { this._t = 0.5; this.pick(); } this.on = d; this.hidden = d ? this.list.length : 0; },
+};
+{ const tk3 = METRO.tick; METRO.tick = function (dt) { const r = tk3.apply(this, arguments); try { UGCULL.tick(dt); } catch (e) { if (!UGCULL._e) { UGCULL._e = 1; console.warn('ugcull', e); } } return r; }; }
+if (window.__SBC) Object.assign(window.__SBC, { UGCULL });
 // ================= FIX27 끝 =================
