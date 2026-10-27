@@ -7148,7 +7148,7 @@ function updatePlayer(dt) {
   ME.swim = !!water; ME.waterY = pool && water ? pool.wy : 0;
   let sprint = (KEYS['shift'] || KEYS['ShiftLeft'] || INP.touchRun || (G.opt.autoRun && mag > 0.1) || (IS_TOUCH && INP.joyMag > 0.92)) && ME.stamina > 1 && !ME.aiming;
   let speed = ME.swim ? (sprint ? 3.6 : 2.4) : ME.aiming ? 2.8 : sprint ? 9.2 + ME.skills.fit * 0.35 : (IS_TOUCH && INP.joyMag > 0.05 ? lerp(1.7, 4.8, clamp((mag - 0.15) / 0.6, 0, 1)) : 4.8); // 터치: 조이스틱을 민 만큼 부드럽게 빨라진다 (걷기↔뛰기가 뚝 바뀌지 않게)
-  const BM = bodyMove(ME.outfit); const LD = typeof INVM !== 'undefined' ? INVM.mul() : 1; if (!ME.swim) speed *= BM.spd * LD; // 몸무게 · 들고 있는 짐 무게에 따라 걷기·뛰기 속도가 다르다
+  const BM = bodyMove(ME.outfit); const LD = typeof INVM !== 'undefined' ? INVM.mul() : 1; if (!ME.swim) speed *= BM.spd * LD * (ME.aiming ? 1 : 1.12); // (걷기·뛰기 12% 빠르게) 몸무게 · 들고 있는 짐 무게에 따라 걷기·뛰기 속도가 다르다
   speed *= (ME.speedMul || 1) * (ME.needMul || 1); if (ME.drowsyT > 0) speed *= 0.4; // 마취 중엔 다리에 힘이 풀린다
   const SL = slopeWalk(dx, dz); speed *= SL.mul; if (mag > 0.1 && SL.stam) ME.stamina = Math.max(0, ME.stamina - SL.stam * dt * (sprint ? 1.6 : 0.6)); // 오르막은 느리고 힘들다
   if (ME.drunk > 0.4) { dx += Math.sin(G.t * 1.3) * 0.4 * ME.drunk; dz += Math.cos(G.t * 1.1) * 0.4 * ME.drunk; }
