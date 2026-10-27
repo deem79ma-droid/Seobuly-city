@@ -23480,6 +23480,7 @@ setInterval(() => { try { const el = WEALTH.el; if (!el || !G.started || IS_TOUC
 {
   const st = document.createElement('style'); st.textContent = `#hb .kg{left:-8px!important;top:50%!important;transform:translate(-100%,-50%)!important;background:rgba(10,12,20,.55);padding:3px 6px;border-radius:6px}
 #lobby .card>div:first-child{padding-top:30px}
+@media (max-height:520px),(max-width:600px){#lobby .card>div:first-child{padding-top:44px}}
 #lobby .card .lobbyGo{position:sticky;bottom:-1px;z-index:3;margin-top:8px;padding:8px 0 4px;background:linear-gradient(180deg,rgba(6,7,12,0),rgba(6,7,12,.96) 18%)}`;
   document.head.appendChild(st);
   const mark = () => { const q = document.getElementById('quickBtn'); if (q && q.parentElement) q.parentElement.classList.add('lobbyGo'); };
@@ -23491,9 +23492,16 @@ setInterval(() => { try { const el = WEALTH.el; if (!el || !G.started || IS_TOUC
     const cv = $('#bigmapC'); const x = cv && cv.getContext('2d'); if (!x) return dbm.apply(this, arguments);
     const boxes = [], dec = new Map(), F = x.fillText, S = x.strokeText;
     const ok = (t, px, py) => { t = String(t); const k = t + '|' + Math.round(px) + '|' + Math.round(py); if (dec.has(k)) return dec.get(k); const fs = +(/(\d+(?:\.\d+)?)px/.exec(x.font) || [0, 12])[1]; const w = x.measureText(t).width; const al = x.textAlign; const x0 = al === 'center' ? px - w / 2 : al === 'right' || al === 'end' ? px - w : px; const y0 = x.textBaseline === 'top' ? py : x.textBaseline === 'bottom' ? py - fs : py - fs / 2; const b = [x0 - 2, y0 - 1, x0 + w + 2, y0 + fs + 1]; let r = true; if (t.length > 2) for (const o of boxes) if (b[0] < o[2] && o[0] < b[2] && b[1] < o[3] && o[1] < b[3]) { r = false; break; } if (r) boxes.push(b); dec.set(k, r); return r; };
-    x.fillText = function (t, px, py, mw) { if (ok(t, px, py)) return mw === undefined ? F.call(this, t, px, py) : F.call(this, t, px, py, mw); };
-    x.strokeText = function (t, px, py, mw) { if (ok(t, px, py)) return mw === undefined ? S.call(this, t, px, py) : S.call(this, t, px, py, mw); };
-    try { return dbm.apply(this, arguments); } finally { delete x.fillText; delete x.strokeText; }
+    // 큰 이름(지역·구역)은 맨 나중에 다시 그려서 아이콘에 덮이지 않게 한다
+    const later = []; const big = (t) => String(t).length > 2 && +(/(\d+(?:\.\d+)?)px/.exec(x.font) || [0, 12])[1] >= 13;
+    const snap = () => ({ font: x.font, fillStyle: x.fillStyle, strokeStyle: x.strokeStyle, lineWidth: x.lineWidth, textAlign: x.textAlign, textBaseline: x.textBaseline, globalAlpha: x.globalAlpha, lineJoin: x.lineJoin, shadowBlur: x.shadowBlur, shadowColor: x.shadowColor, tf: x.getTransform() });
+    const EN = typeof I18N !== 'undefined' && I18N.lang === 'en'; const tr = (t) => EN && typeof t === 'string' ? t.replace(/^([A-Z])동$/, 'Blk $1') : t;
+    x.fillText = function (t, px, py, mw) { t = tr(t); if (!ok(t, px, py)) return; if (big(t)) { later.push(['f', snap(), t, px, py, mw]); return; } return mw === undefined ? F.call(this, t, px, py) : F.call(this, t, px, py, mw); };
+    x.strokeText = function (t, px, py, mw) { t = tr(t); if (!ok(t, px, py)) return; if (big(t)) { later.push(['s', snap(), t, px, py, mw]); return; } return mw === undefined ? S.call(this, t, px, py) : S.call(this, t, px, py, mw); };
+    try { return dbm.apply(this, arguments); } finally {
+      delete x.fillText; delete x.strokeText;
+      if (later.length) { x.save(); try { for (const [k, st, t, px, py, mw] of later) { const { tf, ...o } = st; Object.assign(x, o); x.setTransform(tf); const fn = k === 'f' ? F : S; if (mw === undefined) fn.call(x, t, px, py); else fn.call(x, t, px, py, mw); } } catch (e) { } x.restore(); }
+    }
   };
 }
 // ---- 5) 한국어 화면에서는 지명을 한국어로 (영어 화면은 그대로 영어) ----
@@ -23513,9 +23521,13 @@ const KONAME = {
     for (const P of [CanvasRenderingContext2D.prototype, typeof OffscreenCanvasRenderingContext2D !== 'undefined' ? OffscreenCanvasRenderingContext2D.prototype : null]) { if (!P) continue; for (const k of ['fillText', 'strokeText', 'measureText']) { const o = P[k]; P[k] = function (t, ...a) { return o.call(this, typeof t === 'string' ? T(t) : t, ...a); }; } }
     const node = (n) => { if (n.nodeType === 3) { const v = n.nodeValue; if (v && v.length > 3 && /[A-Z]/.test(v)) { const r = T(v); if (r !== v) n.nodeValue = r; } return; } if (n.nodeType !== 1 || /^(INPUT|TEXTAREA|SCRIPT|STYLE)$/.test(n.tagName) || n.id === 'chatLog' || n.id === 'chatIn') return; for (const c of n.childNodes) node(c); };
     node(document.body); new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') node(m.target); else for (const n of m.addedNodes) node(n); } }).observe(document.body, { childList: true, subtree: true, characterData: true });
-    try { for (const R of Object.values(REGIONS)) R.name = T(R.name); for (const D of DISTRICTS) D.name = T(D.name); for (const k in CITY_NAME) CITY_NAME[k] = T(CITY_NAME[k]); if (typeof METRO !== 'undefined') for (const k in METRO.NAMES) METRO.NAMES[k] = T(METRO.NAMES[k]); } catch (e) { }
   },
   tr(s) { if (!this.on || !this.rx || s.length < 4 || !/[A-Z]/.test(s)) return s; let r = this.cache.get(s); if (r === undefined) { this.rx.lastIndex = 0; r = s.replace(this.rx, m => this.M.get(m) || m); if (this.cache.size > 4000) this.cache.clear(); this.cache.set(s, r); } return r; },
 };
 try { KONAME.init(); } catch (e) { console.warn('koname', e); }
+// ---- 5b) 영어 화면: 재산 상자 등에 남던 한국어 조각 ----
+try {
+  const won = (n) => { n = Math.round(n); return n >= 1e9 ? (n / 1e9).toFixed(n % 1e9 ? 1 : 0) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(n % 1e6 ? 1 : 0) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n % 1e3 ? 1 : 0) + 'K' : '' + n; };
+  I18N.RX.unshift([/다음 (.+?)까지 (₩[\d.,]+[만억]?)/g, 'Next: $1 — $2 to go'], [/₩([\d.]+)억/g, (m, n) => '₩' + won(+n * 1e8)], [/₩([\d.]+)만/g, (m, n) => '₩' + won(+n * 1e4)], [/내 의석/g, 'my seats'], [/([A-Z])동(?![가-힣])/g, 'Blk $1'], [/방 (\d+)위/g, 'room #$1']);
+} catch (e) { }
 // ================= FIX27 끝 =================
