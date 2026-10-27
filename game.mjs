@@ -6866,7 +6866,7 @@ function raycastWorld(o, d, maxD, opt = {}) {
   for (const v of vehicles.values()) { if (v === opt.ignoreVeh || !v.mesh.visible || !near(v.x, v.z)) continue; for (const [cx, cz] of v.circles()) test(raySphere(o, d, cx, v.y + (v.kind === 'car' ? 0.8 : 0.9), cz, v.radius + 0.2), 'veh', v); }
   const rc = rayColliders(o.x, o.y, o.z, d.x, d.y, d.z, best.t); if (rc.c && rc.t < best.t) best = { t: rc.t, kind: rc.c.type === 'tree' ? 'tree' : 'world', ref: rc.c };
   const tt = rayTerrain(o.x, o.y, o.z, d.x, d.y, d.z, Math.min(best.t, 400)); if (tt !== null && tt < best.t) best = { t: tt, kind: 'terrain' };
-  if (o.y + d.y * best.t < -0.2 && d.y < 0) { const tw = (-0.2 - o.y) / d.y; if (tw < best.t) best = { t: tw, kind: 'water' }; }
+  if (o.y + d.y * best.t < -0.2 && d.y < 0) { const tw = (-0.2 - o.y) / d.y; if (tw >= 0 && tw < best.t) best = { t: tw, kind: 'water' }; } // 땅 밑(해수면 아래)에서 쏘면 물에 '뒤로' 맞던 문제
   best.p = new THREE.Vector3(o.x + d.x * best.t, o.y + d.y * best.t, o.z + d.z * best.t); return best;
 }
 // 고정 전투 피해: 권총 머리 50, 샷건 머리 즉사, SMG 70, 저격 100, 기타 총격 30.
