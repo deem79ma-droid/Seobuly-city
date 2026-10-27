@@ -24717,7 +24717,7 @@ if (window.__SBC) Object.assign(window.__SBC, { CDOOR, NPCCAR, NPCCAR2, TRAFFIC,
         const dx = S.x - p.x, dz = S.z - p.z, d = Math.hypot(dx, dz);
         if (d < 1.3) { if (d > 0.08) { const st = Math.min(1.1 * dt, d); p.x += dx / d * st; p.z += dz / d * st; p.yaw = dampAng(p.yaw, Math.atan2(dx, dz), 10, dt); p.spd = 1.1; p._dw = 0; return; }
           p.spd = 0; p.yaw = dampAng(p.yaw, S.yaw, 10, dt); CDOOR.open(v, side, 1.2, taxi); const dd = CDOOR.on.get(v.id); const far = Math.hypot(v.x - camera.position.x, v.z - camera.position.z) > 60;
-          if (!far && (!dd || dd.k < 0.95 || Math.abs(angDiff(p.yaw, S.yaw)) > 0.3) && (p._dw = (p._dw || 0) + dt) < 3) return; p._dw = 0; p.x = S.x; p.z = S.z; } } }
+          const open = dd && dd.k >= 0.95 && Math.abs(angDiff(p.yaw, S.yaw)) < 0.3; p._dk = open ? (p._dk || 0) + dt : 0; if (!far && (!open || p._dk < 0.45) && (p._dw = (p._dw || 0) + dt) < 3.5) return; p._dw = 0; p._dk = 0; p.x = S.x; p.z = S.z; } } }
     return o.apply(this, arguments);
   })(pedGoto);
 }
