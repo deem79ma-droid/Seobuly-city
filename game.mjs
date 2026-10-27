@@ -6238,7 +6238,7 @@ function pedFight(p, dt) {
   const useGun = ranged && !(p.kind === 'police' && !polLethal(p.target) && p.target.kind !== 'ped'); // 경찰 실탄은 살인 5회 이상인 사람에게만
   if (p.fireT <= 0 && nl && !POLRX.stunned(p) && d < 13 && d > 2.2) { const mode = POLRX.mode(p); POLRX.shootNL(p, mode === 'gun' ? 'tranq' : mode, tp, d); }
   else if (p.fireT <= 0) {
-    if (useGun && d < 70) {
+    if (useGun && d < Math.min(70, W.range || 70)) { // 총마다 최대 사거리 안에서만 쏜다
       p.fireT = W.rate * (W.auto ? rnd(1, 3) : rnd(2.5, 5)); p.act = 'shoot'; p.actT = 0;
       // LOS
       _v1.set(p.x, p.y + 1.45, p.z); _v2.set(tp.x - p.x, (tp.y + 1.2) - (p.y + 1.45), tp.z - p.z); const L = _v2.length(); _v2.divideScalar(L);
