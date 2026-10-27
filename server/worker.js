@@ -494,6 +494,15 @@ export class GameRoom {
     const q = this.pos && this.pos.get(sid); if (q && (Math.abs(q.x - o.x) > 60 || Math.abs(q.z - o.z) > 60)) return false;
     return true;
   }
+  // 총 사거리 서버 검사: 총격 피해(dmg·k=gun)는 쏜 사람과 맞은 사람의 마지막 위치가 그 총 최대 사거리(+여유) 안이어야 · 총알 궤적(shot)은 쏜 사람 근처에서 시작해 최대 사거리 안에서 끝나야
+  // (방장이 중계하는 남의 것은 방장 쪽에서 이미 검사 · 방장이 대신 보내는 NPC 총소리(n)는 그대로)
+  gunOk(from, isHost, m) {
+    const MAXR = { pistol: 60, smg: 90, shotgun: 30, rifle: 250, sniper: 700 }; const P = this.pos; const mx = (MAXR[m.w] || 700) * 1.12 + 25;
+    const sid = isHost && typeof m.f === 'string' ? m.f : from; if (isHost && sid !== from) return true;
+    if (m.t === 'dmg') { if (m.k !== 'gun' || !P) return true; const a = P.get(sid), b = P.get(m.to); if (a && b && Math.hypot(a.x - b.x, a.z - b.z) > mx) return false; return true; }
+    if (m.t === 'shot') { const A = m.a, B = m.b; if (!Array.isArray(A) || !Array.isArray(B)) return false; if (Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]) > (m.n ? 809 : mx)) return false; if (m.n) return true; const q = P && P.get(sid); if (q && Number.isFinite(A[0]) && Math.hypot(q.x - A[0], q.z - A[2]) > 60) return false; return true; }
+    return true;
+  }
   async webSocketMessage(ws, msg) {
     let a = null; try { a = ws.deserializeAttachment(); } catch (e) { } if (!a || !a.id) return; const from = a.id; const isHost = from === this.host;
     if (typeof msg !== 'string' || msg.length > (isHost ? 400000 : msg.startsWith('{"sys":"p') ? 110000 : 64000)) return; // 내 진행 저장(psave·pimport)은 100KB까지
@@ -515,6 +524,7 @@ export class GameRoom {
     if (d.m.t === 'ev2' && !this.evOk(isHost, d.m)) return;
     if ((d.m.t === 'absGift' || d.m.t === 'absGiftOk') && !this.absOk(from, isHost, d.m, a)) return; // Absolute 돈 보내기: 금액·빈도·잔액 검사 + 방장 중계는 표가 있어야
     if ((d.m.t === 'nade' || d.m.t === 'c4det') && !this.nadeOk(from, isHost, d.m)) return; // 폭발물: 빈도 · 종류 · 던진 사람 위치 검사
+    if ((d.m.t === 'dmg' || d.m.t === 'shot') && !this.gunOk(from, isHost, d.m)) return; // 총 사거리: 서버에서도 검사
     if (d.m.t === 'adf' && !isHost) return; // 군부대 방공: 방장만 // 돌발 사건: 방장만 · 보상 상한·받는 사람별 한도 // 거래: 보관 표 검사
     // 방장이 묶어 보낸 위치(pb, 7명 이상 방): 안의 위치마다 서버 위치 기억을 갱신하고, 받는 사람마다 먼 사람 것은 덜 자주 넣는다 (p 와 같은 규칙)
     if (d.m.t === 'pb') { if (!isHost || !Array.isArray(d.m.a) || d.to !== '*') return; this.pbSend(from, d.m); return; }

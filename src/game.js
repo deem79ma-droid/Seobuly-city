@@ -790,7 +790,7 @@ function regBuilding(kind, x, z, w, d, top, side, extra = {}) {
   b.door = { x: door.x, z: door.z, wx, wz, sx, sz }; b.y0 = extra.y0 ?? groundHeight(door.x, door.z);
   BUILDINGS.push(b); bldInsert(b);
   if (!extra.noDoorMesh) { // 문짝 (벽에 살짝 붙인 판)
-    const m = mbAt('plain', wx, wz); const y = b.y0 - 0.05;
+    const m = mbAt('plain', wx, wz); const y = b.y0 - 0.05; if (!extra.small) (__DOORG = __DOORG || []).push([b.id, wx, wz, sx, sz, y]); // 유리문 (깨지는 유리 목록용)
     m.box(wx + sx * 0.06, y, wz + sz * 0.06, sx ? 0.14 : 1.9, 2.6, sz ? 0.14 : 1.9, C(0x2e2620));
     m.box(wx + sx * 0.1, y + 2.6, wz + sz * 0.1, sx ? 0.2 : 2.3, 0.25, sz ? 0.2 : 2.3, C(0xd8c890));
     if (G.quality >= 1 && !extra.small) { // 유리 양문 + 손잡이 + 캐노피 + 벽등
@@ -910,7 +910,7 @@ const PALETTE = {
 };
 function addBuildingBox(x, z, w, d, h, style, col, opts = {}) {
   const y0 = opts.y0 ?? LAND - 0.2; const cityShop = opts.shop;
-  if (cityShop) { mbAt('shop', x, z).box(x, y0, z, w + 0.4, 4.4, d + 0.4, C(0xffffff), BAY.shop, { noTop: true, uoff: Math.floor(wr(0, 4)) / 4 }); }
+  if (cityShop) { mbAt('shop', x, z).box(x, y0, z, w + 0.4, 4.4, d + 0.4, C(0xffffff), BAY.shop, { noTop: true, uoff: Math.floor(wr(0, 4)) / 4 }); if (!GEN_DRY) (__SHOPF = __SHOPF || []).push([x, z, w + 0.4, d + 0.4, y0]); } // 1층 상가 유리 (깨지는 유리 목록용)
   const yb = cityShop ? y0 + 4.4 : y0;
   mbAt(style, x, z).box(x, yb, z, w, h - (yb - y0), d, col, BAY[style], { topCol: col.clone().multiplyScalar(0.55) });
   if (!GEN_DRY) FACADES.push({ x, z, w, d, y0: yb, h: h - (yb - y0), style, col }); // 외벽 디테일용 (16_detail)
@@ -6238,7 +6238,7 @@ function pedFight(p, dt) {
   const useGun = ranged && !(p.kind === 'police' && !polLethal(p.target) && p.target.kind !== 'ped'); // 경찰 실탄은 살인 5회 이상인 사람에게만
   if (p.fireT <= 0 && nl && !POLRX.stunned(p) && d < 13 && d > 2.2) { const mode = POLRX.mode(p); POLRX.shootNL(p, mode === 'gun' ? 'tranq' : mode, tp, d); }
   else if (p.fireT <= 0) {
-    if (useGun && d < 70) {
+    if (useGun && d < Math.min(70, W.range || 70)) { // 총마다 최대 사거리 안에서만 쏜다
       p.fireT = W.rate * (W.auto ? rnd(1, 3) : rnd(2.5, 5)); p.act = 'shoot'; p.actT = 0;
       // LOS
       _v1.set(p.x, p.y + 1.45, p.z); _v2.set(tp.x - p.x, (tp.y + 1.2) - (p.y + 1.45), tp.z - p.z); const L = _v2.length(); _v2.divideScalar(L);
@@ -6865,8 +6865,9 @@ function raycastWorld(o, d, maxD, opt = {}) {
   if (opt.self) { test(raySphere(o, d, ME.x, ME.y + 1.2, ME.z, 0.35), 'me', ME); }
   for (const v of vehicles.values()) { if (v === opt.ignoreVeh || !v.mesh.visible || !near(v.x, v.z)) continue; for (const [cx, cz] of v.circles()) test(raySphere(o, d, cx, v.y + (v.kind === 'car' ? 0.8 : 0.9), cz, v.radius + 0.2), 'veh', v); }
   const rc = rayColliders(o.x, o.y, o.z, d.x, d.y, d.z, best.t); if (rc.c && rc.t < best.t) best = { t: rc.t, kind: rc.c.type === 'tree' ? 'tree' : 'world', ref: rc.c };
-  const tt = rayTerrain(o.x, o.y, o.z, d.x, d.y, d.z, Math.min(best.t, 400)); if (tt !== null && tt < best.t) best = { t: tt, kind: 'terrain' };
-  if (o.y + d.y * best.t < -0.2 && d.y < 0) { const tw = (-0.2 - o.y) / d.y; if (tw < best.t) best = { t: tw, kind: 'water' }; }
+  const under = o.y < groundHeight(o.x, o.z) - 1.5; // 땅 밑(지하철역)에서 쏜 총알: 지면·물 판정은 건너뛴다 (예전엔 0m에서 땅에 맞아 지하 총알이 바로 멈췄다)
+  const tt = under ? null : rayTerrain(o.x, o.y, o.z, d.x, d.y, d.z, Math.min(best.t, 400)); if (tt !== null && tt < best.t) best = { t: tt, kind: 'terrain' };
+  if (!under && o.y + d.y * best.t < -0.2 && d.y < 0) { const tw = (-0.2 - o.y) / d.y; if (tw >= 0 && tw < best.t) best = { t: tw, kind: 'water' }; } // 땅 밑(해수면 아래)에서 쏘면 물에 '뒤로' 맞던 문제
   best.p = new THREE.Vector3(o.x + d.x * best.t, o.y + d.y * best.t, o.z + d.z * best.t); return best;
 }
 // 고정 전투 피해: 권총 머리 50, 샷건 머리 즉사, SMG 70, 저격 100, 기타 총격 30.
@@ -6877,10 +6878,10 @@ function shotDamage(w, head) {
 // ----- damage routing -----
 function dealDamage(tg, amt, from, opts = {}) {
   if (!tg) return;
-  if (opts.kind === 'gun') amt = shotDamage(opts.w || 'pistol', !!opts.head);
+  if (opts.kind === 'gun') amt = typeof GRANGE !== 'undefined' ? GRANGE.dmg(opts.w || 'pistol', !!opts.head, opts.dist ?? GRANGE.distOf(tg, from)) : shotDamage(opts.w || 'pistol', !!opts.head); // 거리에 따라 약해진다
   if (opts.kind === 'melee' && opts.w === 'fist') amt = 3;
   if (tg.kind === 'me') {
-    if (from === ME.id) return; const hb = ME.hp; ME.takeDamage(amt, from, opts.w);
+    if (from === ME.id) return; const hb = ME.hp; ME.takeDamage(amt, from, opts.w); if (typeof KNOCK !== 'undefined' && hb > ME.hp) KNOCK.me(from, opts.kind, opts.w, amt);
     if (G.isHost && /^n\d+$/.test(String(from))) POLICE.hostSelfHit(String(from), opts.w, opts.kind, hb - Math.max(0, ME.hp)); // 방장 화면의 NPC가 방장을 때림 → 사건 기록
     return;
   }
@@ -6891,7 +6892,7 @@ function dealDamage(tg, amt, from, opts = {}) {
     const w = opts.w || (opts.kind === 'car' ? 'car' : opts.kind === 'boom' ? 'boom' : from === ME.id ? ME.weapon : '');
     sendDmg({ t: 'dmg', to: tg.id, amt: Math.round(amt * 10) / 10, from, k: opts.kind, w, head: !!opts.head }); return;
   }
-  if (tg.kind === 'ped') { if (G.isHost) pedDamage(PEDS[tg.id], amt, from, opts); else { NET.send({ t: 'pdmg', id: tg.id, amt, from, k: opts.kind }); const p = PEDS[tg.id]; if (p) { p.act = 'hit'; p.actT = 0; } } return; }
+  if (tg.kind === 'ped') { if (G.isHost) pedDamage(PEDS[tg.id], amt, from, opts); else { NET.send({ t: 'pdmg', id: tg.id, amt, from, k: opts.kind, w: opts.w }); const p = PEDS[tg.id]; if (p) { p.act = 'hit'; p.actT = 0; } } return; }
   if (tg.kind === 'animal') { if (G.isHost) animalDamage(ANIMALS[tg.id], amt, from, opts); else NET.send({ t: 'admg', id: tg.id, amt, from }); return; }
   if (tg.kind === 'veh') { const v = vehicles.get(tg.id); if (v) v.damage(amt, from); }
 }
@@ -9046,13 +9047,14 @@ const NET = {
         if (m.to !== ME.id || !f || f === ME.id || m.from === ME.id) break;
         if (!NET.rate('d' + f, 40, 1)) break; // 피해 메시지 횟수 상한
         const src = G.isHost && conn && conn.pid ? conn.pid : f; const from = G.isHost ? src : String(m.from || f); const w = W_SEV[m.w] || WILD_DEATH[m.w] ? m.w : ''; // 방장: 실제로 보낸 연결이 가해자
-        const cap = f === G.hostId ? 999 : 200; const amount = m.k === 'gun' ? shotDamage(w, !!m.head) : m.k === 'melee' && w === 'fist' ? 3 : Math.max(0, Math.min(cap, +m.amt || 0)); const before = ME.hp; ME.takeDamage(amount, from, w); const d = Math.max(0, Math.round(before - Math.max(0, ME.hp)));
+        const cap = f === G.hostId ? 999 : 200; const gr = m.k === 'gun' && typeof GRANGE !== 'undefined' ? GRANGE.victim(m, from, w) : null; if (gr && gr.no) break; // 사거리 밖 총격은 버린다
+        const amount = m.k === 'gun' ? (gr ? gr.amt : shotDamage(w, !!m.head)) : m.k === 'melee' && w === 'fist' ? 3 : Math.max(0, Math.min(cap, +m.amt || 0)); const before = ME.hp; ME.takeDamage(amount, from, w); const d = Math.max(0, Math.round(before - Math.max(0, ME.hp))); if (typeof KNOCK !== 'undefined' && d > 0) KNOCK.me(from, m.k, w, amount);
         if (G.isHost) POLICE.hostSelfHit(src, w, m.k, d);
         if (f !== 'n' && G.players.has(f)) this.send({ t: 'hitAck', to: f, a: from, d, hp: Math.max(0, Math.round(ME.hp)), dead: ME.dead ? 1 : 0, k: m.k });
         break;
       }
       case 'hitAck': { if (m.to !== ME.id || (m.a && m.a !== ME.id)) break; const rp = G.players.get(f); UI.hitMarker(); if (rp) { rp.act = 'hit'; rp.actT = 0; VOICE.pain(rp.char, rp.x, rp.z, !!m.dead); rp.hp = m.hp; if (m.d > 0) FX.emoji('', rp.x, rp.y + 2.1, rp.z); } ME.lastHit = { id: f, d: m.d, hp: m.hp, t: G.t }; if (m.dead && rp) toast(`${rp.name} 쓰러뜨렸다!`); break; }
-      case 'pdmg': if (G.isHost) pedDamage(PEDS[m.id], m.amt, m.f, { kind: m.k }); break;
+      case 'pdmg': if (G.isHost) { const a = typeof GRANGE !== 'undefined' ? GRANGE.pdmg(m, f) : m.amt; if (a !== null) pedDamage(PEDS[m.id], a, m.f, { kind: m.k, w: typeof m.w === 'string' ? m.w : undefined }); } break;
       case 'admg': if (G.isHost) animalDamage(ANIMALS[m.id], m.amt, m.f); break;
       case 'stun': case 'wanted': case 'robRes': case 'pedTip': case 'grudge': case 'kill': case 'meat': case 'petDead': case 'adopted': case 'bounty': if (m.to === ME.id) handlePersonal(m); break;
       case 'plotFail': if (m.to === ME.id) { ME.money += Math.max(0, Math.floor(+m.amt || 0)); toast('' + m.msg + ' (환불)'); } break;
@@ -21260,7 +21262,7 @@ const METRO = {
     const addC = (x0, z0, x1, z1, y1, y0) => { const c = addCollider(x0, z0, x1, z1, y1, 'int', null, y0); c.metro = true; return c; };
     const B = (x, y, z, w, h, d, c, solid, bo) => { mb.box(O.x + x, O.y + y, O.z + z, w, h, d, C(c), null, bo ? { bottom: true } : undefined); if (solid) cols.push(addC(O.x + x - w / 2, O.z + z - d / 2, O.x + x + w / 2, O.z + z + d / 2, O.y + y + h, O.y + y - 0.3)); };
     const Lt = (x, y, z, w, h, d, c) => gl.box(O.x + x, O.y + y, O.z + z, w, h, d, C(c));
-    const GLS = (x, y, z, w, h, d, c = 0xbfe4f4) => gs.box(O.x + x, O.y + y, O.z + z, w, h, d, C(c));
+    const GLS = (x, y, z, w, h, d, c = 0xbfe4f4) => { const a = gs.p.length; gs.box(O.x + x, O.y + y, O.z + z, w, h, d, C(c)); if (typeof GLASS !== 'undefined') GLASS.rec(s, a, gs.p.length, O.x + x, O.y + y, O.z + z, w, h, d); };
     const CY = (x, y, z, r, h, c, seg = 12) => mb.cyl(O.x + x, O.y + y, O.z + z, r, h, C(c), seg, r);
     const col = (x0, z0, x1, z1, y0, y1) => cols.push(addC(O.x + Math.min(x0, x1), O.z + Math.min(z0, z1), O.x + Math.max(x0, x1), O.z + Math.max(z0, z1), O.y + y1, O.y + y0));
     const plat = (x0, x1, z0, z1, y) => plats.push({ x0: O.x + x0, x1: O.x + x1, z0: O.z + z0, z1: O.z + z1, y: O.y + y });
@@ -21419,7 +21421,7 @@ const METRO = {
     // ===== 계단 위 천장 · 계단 사이 =====
     const g = mb.geo(); const nor = g.attributes.normal, cl = g.attributes.color; for (let i = 0; i < cl.count; i++) { const ny = nor.getY(i), f = ny > 0.5 ? 1.0 : ny < -0.5 ? 0.8 : 0.86 + nor.getX(i) * 0.05 + nor.getZ(i) * 0.03; cl.setXYZ(i, cl.getX(i) * f, cl.getY(i) * f, cl.getZ(i) * f); }
     group.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true })), new THREE.Mesh(gl.geo(), MAT.glow));
-    const gm = new THREE.Mesh(gs.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false })); gm.renderOrder = 2; group.add(gm);
+    const gm = new THREE.Mesh(gs.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false })); gm.renderOrder = 2; group.add(gm); if (typeof GLASS !== 'undefined') GLASS.bind(s, gm);
     const slat = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.03, 1), new THREE.MeshBasicMaterial({ color: 0xd8c050 }), 220); slat.frustumCulled = false; group.add(slat);
     const staff = new Character(randomOutfit(mulberry32(hashStr('metro' + s.i)), 'civ'), { shadow: false }); staff.setName('역무원', '#ffe9a8'); staff.root.position.set(O.x + 25.5, O.y + B1, O.z + 14.0); staff.root.rotation.y = Math.PI; group.add(staff.root);
     scene.add(group);
@@ -23870,4 +23872,196 @@ const SHCULL = {
   },
 };
 if (window.__SBC) Object.assign(window.__SBC, { SHCULL });
+// ---------- (e) 깨지는 유리 · 총 사거리 · 맞으면 밀려나기 ----------
+// 깨지는 유리: 지하철역 유리(스크린도어·매점·난간·개찰구) + 땅 위 1층 상가 진열창 · 건물 유리문
+// · 총알 · 도끼/방망이(들고 치는 무기) · 폭발로 깨진다 → 조각이 튀고 소리가 나고, 같은 방 모두에게 깨진다 (방장이 거리·빈도 검사)
+// · 90초 뒤 새 유리로 바뀐다 · 사람이 보는 데서 깨면 '기물 파손'(경범죄) · 안전지대에서는 안 깨진다
+// · 땅 위 유리는 원래 그림(외벽 무늬) 그대로 두고, 깨진 장만 '구멍 + 깨진 테두리'를 따로 그린다 → 멀쩡할 때는 화면·비용이 그대로
+var __SHOPF, __DOORG; var MNPC; // MNPC: 지하철 NPC (다음 패치에서 채움)
+if (typeof CRIMES !== 'undefined' && !CRIMES.vandal) CRIMES.vandal = { name: '기물 파손', s: 20, f: 6000, c: 1 };
+var GLASS = {
+  RESPAWN: 90, st: new Map(), panes: new Map(), shards: null, sh: [], _cur: null,
+  sp: [], byK: new Map(), grid: new Map(), CELL: 24, holeMesh: null, _dirty: false, _sb: 0,
+  rec(s, a, b, x, y, z, w, h, d) { if (this._cur !== s) { this._cur = s; this.panes.set(s.i, []); } const L = this.panes.get(s.i); L.push({ k: s.i + ':' + L.length, a, b, x, y, z, w, h, d, s, broken: false }); },
+  bind(s, gm) { this._cur = null; const L = this.panes.get(s.i) || []; const arr = gm.geometry.attributes.position.array; for (const p of L) { p.mesh = gm; p.orig = arr.slice(p.a, p.b); const u = this.st.get(p.k); if (u && u > G.t) this.breakLocal(p, true); } },
+  list() { const M = typeof METRO !== 'undefined' ? METRO : null; if (!M || !M.ready) return []; const out = []; for (const s of M.S) { if (!s.b) continue; const L = this.panes.get(s.i); if (L && Math.hypot(s.O.x - ME.x, s.O.z - ME.z) < 260) out.push(L); } return out; },
+  // ---- 땅 위 유리 목록 (세계 생성 순서대로 → 모든 사람이 같은 번호) ----
+  buildStreet() {
+    if (this._sb) return; this._sb = 1; const F = __SHOPF || [], D = __DOORG || [];
+    const doors = D.map(([id, wx, wz, sx, sz, y]) => ({ id, wx, wz, sx, sz, y }));
+    const ins = (p) => { this.byK.set(p.k, p); const C = this.CELL; const r = p.half + 0.2; for (let i = Math.floor((p.x - r) / C); i <= Math.floor((p.x + r) / C); i++) for (let j = Math.floor((p.z - r) / C); j <= Math.floor((p.z + r) / C); j++) { const k = i * 100000 + j; let a = this.grid.get(k); if (!a) { a = []; this.grid.set(k, a); } a.push(p); } };
+    const mk = (k, sx0, sz0, ax, az, nx, nz, u0, u1, y0, y1, off) => { const um = (u0 + u1) / 2, W = u1 - u0; const p = { k, x: sx0 + ax * um + nx * off, z: sz0 + az * um + nz * off, y: y0, h: y1 - y0, half: W / 2, ax, az, nx, nz, w: nx ? 0.1 : W, d: nz ? 0.1 : W, street: 1, broken: false }; this.sp.push(p); ins(p); return p; };
+    // 1층 상가: 5m 칸마다 가운데 문살을 두고 좌우 두 장 (외벽 무늬 shop 과 같은 자리)
+    const PANE = [[0.156, 2.42], [2.58, 4.844]];
+    for (const [x, z, w, d, y0] of F) {
+      const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2;
+      const faces = [[x0, z1, 1, 0, 0, 1, w], [x1, z0, -1, 0, 0, -1, w], [x1, z1, 0, -1, 1, 0, d], [x0, z0, 0, 1, -1, 0, d]];
+      for (const [sx0, sz0, ax, az, nx, nz, L] of faces) {
+        const dc = []; for (const q of doors) { if (q.sx !== nx || q.sz !== nz) continue; if (Math.abs((q.wx - sx0) * nx + (q.wz - sz0) * nz) > 0.6) continue; const u = (q.wx - sx0) * ax + (q.wz - sz0) * az; if (u > -2 && u < L + 2) dc.push(u); }
+        for (let c = 0; c * 5 < L; c++) for (const [o0, o1] of PANE) {
+          const u0 = c * 5 + o0, u1 = Math.min(c * 5 + o1, L - 0.05); if (u1 - u0 < 0.6) continue;
+          if (dc.some(u => u1 > u - 1.2 && u0 < u + 1.2)) continue; // 문 자리는 문 유리가 따로
+          mk('s' + this.sp.length, sx0, sz0, ax, az, nx, nz, u0, u1, y0 + 0.088, y0 + 3.256, 0.03);
+        }
+      }
+    }
+    // 건물 유리문 (문짝 앞 유리 양문)
+    for (const q of doors) { const ax = q.sz, az = -q.sx; /* 바깥을 볼 때 왼→오 */ const p = mk('d' + q.id, q.wx, q.wz, ax, az, q.sx, q.sz, -0.85, 0.85, q.y + 0.08, q.y + 2.43, 0.165); p.door = 1; }
+    this.nStreet = this.sp.length;
+  },
+  cellsNear(x, z, r, fn) { const C = this.CELL; for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) { const a = this.grid.get(i * 100000 + j); if (a) for (const p of a) fn(p); } },
+  // 그 유리 뒤에 진짜 벽이 있는지 (건물이 없어진 자리의 유리는 깨지지 않는다)
+  wallBehind(p) { for (const c of collidersNear(p.x - p.nx * 0.4, p.z - p.nz * 0.4, 0.6)) { if (c.circle || c.type === 'tree' || c.type === 'rock') continue; if (p.x - p.nx * 0.4 >= c.x0 - 0.5 && p.x - p.nx * 0.4 <= c.x1 + 0.5 && p.z - p.nz * 0.4 >= c.z0 - 0.5 && p.z - p.nz * 0.4 <= c.z1 + 0.5 && c.y1 > p.y + 1) return true; } return false; },
+  breakLocal(p, silent) {
+    if (p.broken) return; if (p.street) { p.broken = true; this._dirty = true; if (!silent) { this.burst(p); this.snd(p.x, p.z); } return; }
+    if (!p.mesh) return; p.broken = true; const A = p.mesh.geometry.attributes.position, arr = A.array, cy = p.y + p.h / 2;
+    for (let i = p.a; i < p.b; i += 3) { arr[i] = p.x; arr[i + 1] = cy; arr[i + 2] = p.z; } A.needsUpdate = true;
+    if (!silent) { this.burst(p); this.snd(p.x, p.z); }
+  },
+  restore(p) { if (!p.broken) return; if (p.street) { p.broken = false; this._dirty = true; return; } if (!p.mesh) return; p.broken = false; const A = p.mesh.geometry.attributes.position; A.array.set(p.orig, p.a); A.needsUpdate = true; },
+  hit(p, by) {
+    if (!p || p.broken) return false; try { if (typeof BLAST !== 'undefined' && BLAST.safeAt && BLAST.safeAt(p.x, p.z) && !(typeof ADMIN !== 'undefined' && ADMIN.on)) return false; } catch (e) { }
+    this.breakLocal(p); this.st.set(p.k, G.t + this.RESPAWN); this.nBroke = (this.nBroke || 0) + 1; NET.send({ t: 'glass', k: p.k });
+    if (by === ME.id) {
+      let seen = false;
+      try { if (typeof MNPC !== 'undefined') for (const v of MNPC.list()) { const P = MNPC.pos(v); if (Math.hypot(P.x - p.x, P.z - p.z) < 25 && Math.abs(P.y - p.y) < 5) { seen = true; if (!v.fleeing && Math.random() < 0.5) v.ch.say(pick(['유리 깨졌어!', '뭐야, 미쳤나 봐!', '역무원 불러요!']), 2.5); MNPC.flee(v, P); } } } catch (e) { }
+      if (p.street) try { for (const q of PEDS) { if (q.state === 'dead' || q.state === 'parked' || q.kind === 'gangA' || q.kind === 'gangB') continue; if (Math.abs(q.x - p.x) > 25 || Math.abs(q.z - p.z) > 25 || Math.abs(q.y - p.y) > 6) continue; seen = true; if (q.char && G.t > (q._glT || 0) && Math.random() < 0.4) { q._glT = G.t + 8; q.char.say(pick(['유리 깨졌어!', '뭐야, 미쳤나 봐!', '경찰 불러요!', '가게 유리를 왜 깨!']), 2.5); } } } catch (e) { }
+      if (seen && G.t > (this._cT || 0)) { this._cT = G.t + 20; try { JOBS.crime('vandal', true); toast('목격자가 기물 파손을 신고했다', 2500); } catch (e) { } }
+    }
+    return true;
+  },
+  // 총알: 지하 유리는 뚫고 계속 간다 · 땅 위 유리는 벽에 붙어 있어서 총알은 벽에서 멈춘다
+  ray(o, d, maxT, by) { let n = 0; for (const L of this.list()) for (const p of L) { if (p.broken) continue; const t = rayBox(o.x, o.y, o.z, d.x, d.y, d.z, p.x - p.w / 2, p.y, p.z - p.d / 2, p.x + p.w / 2, p.y + p.h, p.z + p.d / 2); if (t !== null && t >= 0 && t < maxT) { if (this.hit(p, by)) n++; } } return n; },
+  rayStreet(o, d, best, by) {
+    if (!this.sp.length || best.kind !== 'world') return null; const T = best.t + 1.2; let bp = null, bt = 1e9; const seen = this._seen || (this._seen = new Set()); seen.clear();
+    const step = 4, n = Math.ceil(T / step); for (let i = 0; i <= n; i++) { const t = Math.min(T, i * step); this.cellsNear(o.x + d.x * t, o.z + d.z * t, 1, (p) => {
+      if (p.broken || seen.has(p)) return; seen.add(p); const den = d.x * p.nx + d.z * p.nz; if (den > -0.05) return; // 바깥에서 안쪽으로 쏜 것만
+      const tp = ((p.x - o.x) * p.nx + (p.z - o.z) * p.nz) / den; if (tp < 0 || tp > T || tp >= bt || Math.abs(best.t - tp) > 1.2) return;
+      const hx = o.x + d.x * tp, hy = o.y + d.y * tp, hz = o.z + d.z * tp; if (hy < p.y || hy > p.y + p.h) return; if (Math.abs((hx - p.x) * p.ax + (hz - p.z) * p.az) > p.half) return; bt = tp; bp = p; }); }
+    if (bp && this.hit(bp, by)) return bp; return null;
+  },
+  near(x, y, z, r) { const out = []; for (const L of this.list()) for (const p of L) { if (p.broken) continue; const dx = Math.max(Math.abs(x - p.x) - p.w / 2, 0), dz = Math.max(Math.abs(z - p.z) - p.d / 2, 0), dy = y < p.y ? p.y - y : y > p.y + p.h ? y - p.y - p.h : 0; if (Math.hypot(dx, dy, dz) < r) out.push(p); } return out; },
+  nearStreet(x, y, z, r) { const out = [], seen = new Set(); this.cellsNear(x, z, r + 2.5, (p) => { if (p.broken || seen.has(p)) return; seen.add(p); const dx = Math.max(Math.abs(x - p.x) - p.w / 2, 0), dz = Math.max(Math.abs(z - p.z) - p.d / 2, 0), dy = y < p.y ? p.y - y : y > p.y + p.h ? y - p.y - p.h : 0; const dd = Math.hypot(dx, dy, dz); if (dd < r) out.push([p, dd]); }); return out.sort((a, b) => a[1] - b[1]).map(a => a[0]); },
+  snd(x, z) { try { const c = AU.ctx; if (!c) return; const s = AU.spatial(x, z, 60); const v = s.v; if (v < 0.01) return; const t = c.currentTime; AU.noiseHit(t, 0.45, 5200, 0.8, 0.9 * v, s.p, 'highpass'); for (let i = 0; i < 4; i++) AU.tone(t + i * 0.035 + Math.random() * 0.03, 0.18, 2600 + Math.random() * 2600, 1800 + Math.random() * 1200, 0.18 * v, s.p, 'triangle'); } catch (e) { } },
+  // 조각: 작은 판 120개를 한 번에 그린다 (하나의 InstancedMesh)
+  burst(p) {
+    if (!this.shards) { const g = new THREE.PlaneGeometry(0.12, 0.09); const m = new THREE.MeshBasicMaterial({ color: 0xcfeaf6, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }); this.shards = new THREE.InstancedMesh(g, m, 120); this.shards.frustumCulled = false; this.shards.count = 0; this.shards.renderOrder = 3; scene.add(this.shards); this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(); this._v = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1); }
+    const n = clamp(Math.round(p.w * p.h * 5 + (p.street ? p.half * p.h * 6 : 0)), 8, 28);
+    for (let i = 0; i < n; i++) {
+      if (this.sh.length >= 120) this.sh.shift(); let x, z, vx, vz;
+      if (p.street) { const u = rnd(-p.half, p.half), out = Math.random() < 0.7 ? 1 : -0.4; x = p.x + p.ax * u + p.nx * 0.05; z = p.z + p.az * u + p.nz * 0.05; const sp = rnd(0.6, 2.8) * out, lat = rnd(-0.8, 0.8); vx = p.nx * sp + p.ax * lat; vz = p.nz * sp + p.az * lat; }
+      else { const nx = p.d < p.w ? 0 : 1, sgn = Math.random() < 0.5 ? -1 : 1; x = p.x + rnd(-p.w / 2, p.w / 2); z = p.z + rnd(-p.d / 2, p.d / 2); vx = nx ? sgn * rnd(0.5, 2.5) : rnd(-1, 1); vz = nx ? rnd(-1, 1) : sgn * rnd(0.5, 2.5); }
+      this.sh.push({ x, y: p.y + rnd(0.2, p.h), z, vx, vy: rnd(-0.5, 2), vz, rx: rnd(0, 6), ry: rnd(0, 6), wr: rnd(-8, 8), t: rnd(1.6, 2.6), fy: floorAt(x + (p.nx || 0) * 0.6, z + (p.nz || 0) * 0.6, p.y + 0.3) });
+    }
+  },
+  // 깨진 땅 위 유리: 검은 구멍 + 테두리에 남은 뾰족한 유리 (깨진 것만 모아 한 번에 그린다)
+  rebuildHoles() {
+    this._dirty = false; const L = this.sp.filter(p => p.broken);
+    if (this.holeMesh) { scene.remove(this.holeMesh); this.holeMesh.geometry.dispose(); this.holeMesh = null; }
+    if (!L.length) return; const mb = new MB(), DK = C(0x15171b), FR = C(0xa8c4d4), FR2 = C(0x7f9aac);
+    for (const p of L) {
+      const r = mulberry32(hashStr(p.k)), W = p.half, o1 = 0.012, o2 = 0.02; const P = (u, y, o) => [p.x + p.ax * u + p.nx * o, y, p.z + p.az * u + p.nz * o];
+      mb.quad(P(-W, p.y, o1), P(W, p.y, o1), P(W, p.y + p.h, o1), P(-W, p.y + p.h, o1), DK, 0.004, 0.996, 0.004, 0.996);
+      const edge = (a0, n, _u, inward) => { for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, tm = (t0 + t1) / 2 + (r() - 0.5) * 0.3 / n, len = 0.06 + r() * (r() < 0.25 ? 0.42 : 0.18); const A = a0(t0), B = a0(t1), Mx = a0(tm), T = inward(Mx, len); const c = r() < 0.5 ? FR : FR2; mb.tri(P(A[0], A[1], o2), P(B[0], B[1], o2), P(T[0], T[1], o2), c, [0.004, 0.996], [0.004, 0.996], [0.004, 0.996]); } };
+      const nU = Math.max(3, Math.round(W * 3)), nV = Math.max(3, Math.round(p.h * 1.6));
+      edge(t => [-W + 2 * W * t, p.y], nU, 0, (m, l) => [m[0], m[1] + l]);
+      edge(t => [W - 2 * W * t, p.y + p.h], nU, 0, (m, l) => [m[0], m[1] - l]);
+      edge(t => [-W, p.y + p.h * t], nV, 0, (m, l) => [m[0] + l, m[1]]);
+      edge(t => [W, p.y + p.h - p.h * t], nV, 0, (m, l) => [m[0] - l, m[1]]);
+    }
+    const m = new THREE.Mesh(mb.geo(), this._hm || (this._hm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.15, side: THREE.DoubleSide })));
+    m.castShadow = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); m.userData.glassHoles = 1; scene.add(m); this.holeMesh = m;
+  },
+  tick(dt) {
+    if (!this._sb && typeof BUILDINGS !== 'undefined' && BUILDINGS.length) this.buildStreet();
+    for (const L of this.panes.values()) for (const p of L) if (p.broken && G.t > (this.st.get(p.k) || 0)) this.restore(p);
+    if ((this._rt = (this._rt || 0) - dt) <= 0) { this._rt = 1; for (const p of this.sp) if (p.broken && G.t > (this.st.get(p.k) || 0)) this.restore(p); }
+    if (this._dirty) this.rebuildHoles();
+    if (this.st.size > 400) for (const [k, u] of this.st) if (u < G.t) this.st.delete(k);
+    if (!this.shards) return; let i = 0; const S = this.shards;
+    for (let j = this.sh.length - 1; j >= 0; j--) { const q = this.sh[j]; q.t -= dt; if (q.t <= 0) { this.sh.splice(j, 1); continue; } }
+    for (const q of this.sh) { q.vy -= 14 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (Number.isFinite(q.fy) && q.y < q.fy + 0.02) { q.y = q.fy + 0.02; q.vy = Math.abs(q.vy) * 0.25; q.vx *= 0.6; q.vz *= 0.6; q.wr *= 0.5; } q.rx += q.wr * dt; q.ry += q.wr * 0.7 * dt; this._e.set(q.rx, q.ry, 0); this._q.setFromEuler(this._e); this._v.set(q.x, q.y, q.z); this._m.compose(this._v, this._q, this._s); S.setMatrixAt(i++, this._m); }
+    S.count = i; S.instanceMatrix.needsUpdate = i > 0; S.visible = i > 0;
+  },
+  // 받은 유리 번호 확인 (지하: '역:번호' · 땅 위 상가 's번호' · 유리문 'd건물번호')
+  keyOk(k) { return typeof k === 'string' && k.length <= 12 && /^(\d+:\d+|[sd]\d+)$/.test(k); },
+  find(k) { if (k[0] === 's' || k[0] === 'd') { this.buildStreet(); return this.byK.get(k) || null; } const [si, pi] = k.split(':').map(Number); const L = this.panes.get(si); return L && L[pi] || null; },
+};
+// ---------- 총 사거리: 유효 사거리까지는 그대로, 최대 사거리까지 점점 약해지고, 그 너머로는 총알이 안 간다 ----------
+// [유효 m, 최대 m, 최대 사거리에서 남는 피해 비율]  권총 짧게 · 기관단총 짧음~중간 · 산탄총 아주 짧게 · 소총 길게 · 저격총 아주 길게
+var GRANGE = {
+  T: { pistol: [25, 60, 0.45], smg: [35, 90, 0.45], shotgun: [10, 30, 0.2], rifle: [90, 250, 0.55], sniper: [300, 700, 0.75] }, rej: 0,
+  init() { for (const w in this.T) if (WEAPONS[w]) WEAPONS[w].range = this.T[w][1]; },
+  max(w) { const r = this.T[w]; return r ? r[1] : 700; },
+  mul(w, d) { const r = this.T[w]; if (!r || !Number.isFinite(d) || d <= r[0]) return 1; if (d >= r[1]) return r[2]; return 1 - (1 - r[2]) * (d - r[0]) / (r[1] - r[0]); },
+  dmg(w, head, d) { let b = shotDamage(w, head); const m = this.mul(w, d); if (b >= 999 && m < 1) b = 100; return Math.round(b * m * 10) / 10; },
+  slack(w) { return this.max(w) * 1.12 + 8; },
+  posOf(id) { if (id == null) return null; id = String(id); if (id === ME.id) return ME; if (/^n\d+$/.test(id)) return PEDS[+id.slice(1)] || null; return G.players.get(id) || null; },
+  tgPos(tg) { if (!tg) return null; if (tg.kind === 'me') return ME; if (tg.kind === 'player') return G.players.get(tg.id) || null; if (tg.kind === 'ped') return PEDS[tg.id] || null; if (tg.kind === 'animal') return ANIMALS[tg.id] || null; if (tg.kind === 'veh') return vehicles.get(tg.id) || null; return null; },
+  dist(a, b) { return a && b && Number.isFinite(a.x) && Number.isFinite(b.x) ? Math.hypot(a.x - b.x, (a.y || 0) - (b.y || 0), a.z - b.z) : NaN; },
+  distOf(tg, from) { return this.dist(this.tgPos(tg), this.posOf(from)); },
+  // 맞은 사람(자기 체력의 권한자): 쏜 사람 위치로 거리를 직접 재서 사거리 밖이면 버리고, 안이면 거리만큼 줄인 피해
+  victim(m, from, w) { const d = this.dist(this.posOf(from), ME); if (Number.isFinite(d) && d > this.slack(w)) { this.rej++; return { no: 1 }; } return { amt: this.dmg(w, !!m.head, d) }; },
+  // 방장: 손님이 NPC를 쐈다는 메시지 → 거리 검사 + 피해 상한
+  pdmg(m, f) { const a = +m.amt || 0; if (m.k !== 'gun') return a; const p = PEDS[m.id]; const w = this.T[m.w] ? m.w : 'sniper'; const d = this.dist(G.players.get(f), p); if (Number.isFinite(d) && d > this.slack(w)) { this.rej++; return null; } return Math.max(0, Math.min(a, this.dmg(w, true, d))); },
+  // 방장: 손님끼리의 총격 피해를 중계하기 전에 거리 검사
+  hostOk(m, f) { if (m.k !== 'gun') return true; const w = this.T[m.w] ? m.w : 'sniper'; const a = G.players.get(f), b = m.to === ME.id ? ME : G.players.get(m.to); const d = this.dist(a, b); if (Number.isFinite(d) && d > this.slack(w)) { this.rej++; return false; } return true; },
+};
+GRANGE.init();
+// ---------- 맞으면 밀려나기·휘청 (무기마다 다르게 · 상한 · 벽에 막힘) ----------
+// 자기 몸은 자기가 움직인다(맞은 사람 화면에서 적용 → 위치 동기화로 모두에게 보인다) · NPC는 방장이 움직인다
+// [밀리는 속도 m/s, 휘청 시간 s]  — 휘청은 0.45초 이하라 넘어지는 동작(0.6초+)은 나오지 않는다
+var KNOCK = {
+  T: { fist: [0.9, 0.12], bat: [2.6, 0.35], axe: [2.2, 0.35], pistol: [1.0, 0.15], smg: [0.55, 0.08], shotgun: [3.2, 0.4], rifle: [1.4, 0.2], sniper: [3.0, 0.45] },
+  CAP: 3.4, STAG: 0.45, CD: 0.22, n: 0,
+  of(k, w) { if (k !== 'gun' && k !== 'melee') return null; return this.T[w] || (k === 'melee' ? this.T.fist : null); },
+  dir(from, to) { const a = GRANGE.posOf(from); if (!a || !to) return null; const dx = to.x - a.x, dz = to.z - a.z, l = Math.hypot(dx, dz); if (!(l > 0.05)) return null; return [dx / l, dz / l, Math.hypot(l, (to.y || 0) - (a.y || 0))]; },
+  imp(k, w, d) { const r = this.of(k, w); if (!r) return null; let v = r[0], s = r[1]; if (k === 'gun') { const m = GRANGE.mul(w, d); v *= m; s *= m; } return [Math.min(this.CAP, v), Math.min(this.STAG, s)]; },
+  me(from, k, w) {
+    if (ME.dead || ME.vehicle || ME.swim || ME.sitBench || ME.sleep || ME.fly || ME.knockT > 0.6 || G.t < (ME._kbCd || 0)) return;
+    const d = this.dir(from, ME); if (!d) return; const I = this.imp(k, w, d[2]); if (!I) return; ME._kbCd = G.t + this.CD;
+    const along = ME.vx * d[0] + ME.vz * d[1], add = Math.max(0, Math.min(I[0], this.CAP - Math.max(0, along))); // 같은 방향으로 계속 맞아도 CAP 넘게 빨라지지 않는다
+    ME.vx += d[0] * add; ME.vz += d[1] * add; ME.knockT = Math.max(ME.knockT, I[1]); this.n++; this.last = { v: add, s: I[1], w };
+  },
+  ped(p, from, opts) {
+    if (!p || p.state === 'dead' || p.state === 'parked' || (p._kb && G.t < p._kb.cd)) return; const d = this.dir(from, p); if (!d) return; const I = this.imp(opts.kind, opts.w, d[2]); if (!I) return;
+    const kb = p._kb || (p._kb = { vx: 0, vz: 0, t: 0, cd: 0 }); kb.vx = d[0] * I[0]; kb.vz = d[1] * I[0]; kb.t = I[1] + 0.15; kb.cd = G.t + this.CD; this.n++;
+  },
+  tick(dt) {
+    for (const p of PEDS) { const kb = p._kb; if (!kb || kb.t <= 0) continue; if (p.state === 'dead' || p.state === 'parked') { kb.t = 0; continue; } kb.t -= dt; const n = Math.max(1, Math.ceil(Math.hypot(kb.vx, kb.vz) * dt / 0.25));
+      for (let i = 0; i < n; i++) { p.x += kb.vx * dt / n; p.z += kb.vz * dt / n; const r = resolveCircle(p.x, p.z, 0.3, p.y, 1.7); p.x = r.x; p.z = r.z; } p.y = groundHeight(p.x, p.z, p.y + 1); const f = Math.exp(-5 * dt); kb.vx *= f; kb.vz *= f; }
+  },
+};
+{
+  // 역을 새로 지을 때마다 그 역 유리 목록을 새로
+  const b0 = METRO.build; METRO.build = function (s) { GLASS._cur = null; GLASS.panes.delete(s.i); return b0.apply(this, arguments); };
+  const tk2 = METRO.tick; METRO.tick = function (dt) { const r = tk2.apply(this, arguments); try { GLASS.tick(dt); } catch (e) { if (!GLASS._e) { GLASS._e = 1; console.warn('glass', e); } } try { KNOCK.tick(dt); } catch (e) { if (!KNOCK._e) { KNOCK._e = 1; console.warn('knock', e); } } return r; };
+  // 받기 (방장: 깬 사람이 그 유리 근처(저격 최대 사거리 안)에 있는지 확인 · 빈도 제한) + 사거리 밖 총격 피해는 방장이 중계하지 않는다
+  const od2 = NET.onData; NET.onData = function (m, conn) {
+    if (m && m.t === 'glass') {
+      const f = (G.isHost && conn && conn.pid && !NET.wsMode) ? conn.pid : (m.f || (conn && conn.peer) || '?'); if (!GLASS.keyOk(m.k) || !NET.rate('glass' + f, 30, 10)) return;
+      const p = GLASS.find(m.k); if (G.isHost && p) { const rp = G.players.get(f); if (rp && Math.hypot(rp.x - p.x, rp.z - p.z) > 720) return; }
+      GLASS.st.set(m.k, G.t + GLASS.RESPAWN); if (p) GLASS.breakLocal(p);
+    }
+    if (m && m.t === 'dmg' && G.isHost && m.to !== ME.id) { const f = (conn && conn.pid && !NET.wsMode) ? conn.pid : m.f; if (f && f !== ME.id && !GRANGE.hostOk(m, f)) return; }
+    return od2.apply(this, arguments);
+  };
+  // 총: 내가 쏜 총알만 유리를 깬다 (NPC 총알이 내 이름으로 깨지 않게)
+  let mine = false; const ta0 = tryAttack; tryAttack = function () { mine = true; try { return ta0.apply(this, arguments); } finally { mine = false; } };
+  const rw2 = raycastWorld; raycastWorld = function (o, d, maxD, opt) { const best = rw2.apply(this, arguments); if (mine) try { if (GLASS.panes.size && o.y < LAND - 1) GLASS.ray(o, d, best.t + 0.3, ME.id); else if (o.y > LAND - 3) { GLASS.buildStreet(); GLASS.rayStreet(o, d, best, ME.id); } } catch (e) { } return best; };
+  // 다른 사람 총알 궤적도 최대 사거리에서 끝난다
+  const ss0 = showShot; showShot = function (a, b, w, imp) { try { const mx = GRANGE.max(w), dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz); if (l > mx && l > 0) { const k = mx / l; b = { x: a.x + dx * k, y: a.y + dy * k, z: a.z + dz * k }; } } catch (e) { } return ss0.call(this, a, b, w, imp); };
+  // 도끼·방망이: 앞에 있는 유리 한 장
+  const mr2 = meleeResolve; meleeResolve = function () {
+    try { if (!ME.dead && ME.weapon !== 'fist') { const W = WEAPONS[ME.weapon]; if (W && W.range && W.melee) { const R = W.range + 0.4, fx = Math.sin(ME.yaw), fz = Math.cos(ME.yaw);
+      if (GLASS.panes.size && ME.y < LAND - 1) { for (const p of GLASS.near(ME.x + fx * R * 0.6, ME.y + 1.1, ME.z + fz * R * 0.6, R * 0.6)) GLASS.hit(p, ME.id); }
+      else { GLASS.buildStreet(); for (const p of GLASS.nearStreet(ME.x + fx * R * 0.6, ME.y + 1.1, ME.z + fz * R * 0.6, R * 0.6 + 0.2)) { if ((ME.x - p.x) * p.nx + (ME.z - p.z) * p.nz < 0) continue; if (!GLASS.wallBehind(p)) continue; GLASS.hit(p, ME.id); break; } } } } } catch (e) { }
+    return mr2.apply(this, arguments);
+  };
+  // 폭발: 반경 안의 유리 (땅 위는 바깥쪽에서 터진 것만)
+  const da2 = damageArea; damageArea = function (x, y, z, r, dmg, by) { const res = da2.apply(this, arguments); try { if (by === ME.id) { if (GLASS.panes.size && y < LAND - 1) { for (const p of GLASS.near(x, y, z, Math.min(r, 9))) GLASS.hit(p, by); } else { GLASS.buildStreet(); let n = 0; for (const p of GLASS.nearStreet(x, y, z, Math.min(r, 9))) { if ((x - p.x) * p.nx + (z - p.z) * p.nz < -0.2 || !GLASS.wallBehind(p)) continue; GLASS.hit(p, by); if (++n >= 24) break; } } } } catch (e) { } return res; };
+  // NPC가 맞으면 밀려난다 (방장 화면에서만 실행되는 피해 처리)
+  const pd0 = pedDamage; pedDamage = function (p, amt, from, opts = {}) { const alive = p && p.state !== 'dead' && p.state !== 'parked'; const r = pd0.apply(this, arguments); try { if (alive && p.state !== 'dead') KNOCK.ped(p, from, opts); } catch (e) { } return r; };
+}
+if (window.__SBC) Object.assign(window.__SBC, { GLASS, GRANGE, KNOCK, raycastWorld, meleeResolve, damageArea, tryAttack, showShot, pedDamage, WEAPONS, PEDS, CAM });
 // ================= FIX27 끝 =================
