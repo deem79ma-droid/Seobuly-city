@@ -24641,7 +24641,7 @@ var NPCCAR2 = {
     for (let tries = 0; tries < 6 && peds.length; tries++) {
       const p = pick(peds); const dpl = nearestPlayerDist(p.x, p.z); if (dpl < 12 || dpl > 140) continue;
       const E = EDGES[p.e], dir = p.side, t0 = p.t + (p.dir || 1) * rnd(7, 12); if (t0 < 8 || t0 > E.len - 10) continue;
-      const v = TRAFFIC.find(q => q.ai && !q.ai.stop && !q.driver && !q.dead && !q.npcPaxOn && q.model !== 'taxi' && q.model !== 'police' && !q.taxiCab && q.kind !== 'heli' && (q.ai.parked || nearestPlayerDist(q.x, q.z) > 220)); if (!v) return null;
+      const v = TRAFFIC.find(q => q.ai && !q.ai.stop && !q.driver && !q.dead && !q.npcPaxOn && q.model !== 'taxi' && q.model !== 'police' && !q.taxiCab && q.kind === 'car' && (q.ai.parked || nearestPlayerDist(q.x, q.z) > 220)); if (!v) return null;
       const keep = { x: v.x, z: v.z, vis: v.mesh.visible, ai: v.ai };
       trafficPlace(v, p.e, t0, dir); if (!v.ai || v.ai.parked) { v.ai = keep.ai; continue; }
       const cx = -Math.cos(v.yaw) * 0.95, cz = Math.sin(v.yaw) * 0.95; v.x += cx; v.z += cz; v.speed = 0; if (v.mesh) { v.mesh.position.x = v.x; v.mesh.position.z = v.z; }
