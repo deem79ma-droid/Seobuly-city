@@ -23739,6 +23739,7 @@ const OCC = {
   hiddenBy(cx, cy, cz, b) {
     const m = 0.3, x0 = b[0] - m, y0 = b[1] - m, z0 = b[2] - m, x1 = b[3] + m, y1 = b[4] + m, z1 = b[5] + m; const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
     for (const o of this.occ) {
+      if (x1 > o[0] - 2 && x0 < o[3] + 2 && z1 > o[2] - 2 && z0 < o[5] + 2) continue; // 그 건물 안 · 바로 붙은 것은 이 건물로 가리지 않는다 (열린 1층 · 창문 너머일 수 있다)
       if (!this.seg(cx, cy, cz, mx, my, mz, o)) continue;
       if (this.seg(cx, cy, cz, x0, y0, z0, o) && this.seg(cx, cy, cz, x1, y0, z0, o) && this.seg(cx, cy, cz, x0, y1, z0, o) && this.seg(cx, cy, cz, x1, y1, z0, o) && this.seg(cx, cy, cz, x0, y0, z1, o) && this.seg(cx, cy, cz, x1, y0, z1, o) && this.seg(cx, cy, cz, x0, y1, z1, o) && this.seg(cx, cy, cz, x1, y1, z1, o)) return true;
     }
