@@ -23727,7 +23727,7 @@ const OCC = {
       const mx = (c.x0 + c.x1) / 2 - cx, mz = (c.z0 + c.z1) / 2 - cz; if (mx * mx + mz * mz > R2) continue;
       let gy = c._gy; if (gy === undefined) { gy = c._gy = Math.max(groundHeight(c.x0, c.z0), groundHeight(c.x1, c.z1), groundHeight(c.x0, c.z1), groundHeight(c.x1, c.z0)); }
       const top = (c.y1 ?? 100); if (top - gy < 6 || top > 600 || (c.y0 ?? -50) > gy + 0.5) continue;
-      L.push([c.x0 + 0.45, Math.min(c.y0 ?? -50, gy - 2), c.z0 + 0.45, c.x1 - 0.45, top - 0.8, c.z1 - 0.45]);
+      L.push([c.x0 + 1.0, Math.min(c.y0 ?? -50, gy - 2), c.z0 + 1.0, c.x1 - 1.0, top - 1.5, c.z1 - 1.0]);
     }
   },
   // 선분 c→p 가 상자 o를 지나 p 앞에서 빠져나가나
@@ -23765,9 +23765,9 @@ const OCC = {
     const r0 = renderer.render.bind(renderer); const prev = [];
     const sm = renderer.shadowMap, s0 = sm.render.bind(sm);
     // 그림자 그릴 때는 다시 보이게 (가려져도 그림자는 보이는 곳에 떨어질 수 있다)
-    sm.render = function () { if (!self._in) return s0.apply(null, arguments); const H = self.hid; for (let i = 0; i < H.length; i++) H[i].visible = prev[i]; try { return s0.apply(null, arguments); } finally { for (let i = 0; i < H.length; i++) H[i].visible = false; } };
+    sm.render = function () { if (!self._in) return s0.apply(null, arguments); const H = self.hid; for (let i = 0; i < H.length; i++) H[i].visible = prev[i]; const X = SHCULL.pick(); try { return s0.apply(null, arguments); } finally { for (let i = 0; i < X.length; i++) X[i].visible = true; for (let i = 0; i < H.length; i++) H[i].visible = false; } };
     renderer.render = function (sc, cam) {
-      if (sc !== scene || cam !== camera || !self.hid.length) return r0(sc, cam);
+      if (sc !== scene || cam !== camera || (!self.hid.length && !SHCULL.on)) return r0(sc, cam);
       const H = self.hid; prev.length = 0; for (let i = 0; i < H.length; i++) { prev.push(H[i].visible); H[i].visible = false; } self._in = true;
       try { return r0(sc, cam); } finally { self._in = false; for (let i = 0; i < H.length; i++) H[i].visible = prev[i]; }
     };
@@ -23780,32 +23780,42 @@ const OCC = {
 };
 { const tk4 = METRO.tick; METRO.tick = function () { const r = tk4.apply(this, arguments); try { OCC.tick(); } catch (e) { if (!OCC._e) { OCC._e = 1; console.warn('occ', e); } OCC.hid.length = 0; } return r; }; }
 if (window.__SBC) Object.assign(window.__SBC, { OCC });
-// ---- (c2) 성능: 도시 전체에 퍼진 인스턴스(가로등 · 신호등 · 벤치 등)를 200m 칸으로 나눈다 → 화면 밖 · 그림자 밖 칸은 안 그린다 (모양 · 개수 그대로) ----
+// ---- (c2) 성능: 도시 전체에 퍼진 인스턴스(가로등 · 신호등 · 벤치 등)는 화면 안 + 그림자 범위 안 것만 그린다 (모양 · 개수 · 그림자 그대로) ----
 const INSPLIT = {
-  done: false, list: [], CH: 200,
+  done: false, list: [], SH: 185, _sig: [], _f: null, _m: null, _s: null,
   run() {
-    if (this.done || !G.started || typeof scene === 'undefined') return; this.done = true; const mtx = new THREE.Matrix4(), col = new THREE.Color();
+    if (this.done || !G.started || typeof scene === 'undefined') return; this.done = true;
     for (const o of scene.children.slice()) {
       if (!o.isInstancedMesh || o.frustumCulled === false || o.count < 100 || (o.userData && o.userData.metro)) continue;
       if (o.instanceMatrix.usage !== THREE.StaticDrawUsage) continue;
       const a = o.instanceMatrix.array; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < o.count; i++) { const x = a[i * 16 + 12], z = a[i * 16 + 14]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
       if (Math.max(x1 - x0, z1 - z0) < 500) continue;
-      const by = new Map(); for (let i = 0; i < o.count; i++) { const k = Math.floor(a[i * 16 + 12] / this.CH) + ',' + Math.floor(a[i * 16 + 14] / this.CH); let L = by.get(k); if (!L) by.set(k, (L = [])); L.push(i); }
-      const parts = []; for (const [, idx] of by) {
-        const m = new THREE.InstancedMesh(o.geometry, o.material, idx.length); m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow; m.renderOrder = o.renderOrder; m.userData.split = true;
-        idx.forEach((i, j) => { o.getMatrixAt(i, mtx); m.setMatrixAt(j, mtx); if (o.instanceColor) { o.getColorAt(i, col); m.setColorAt(j, col); } });
-        m.computeBoundingSphere(); m.computeBoundingBox && m.computeBoundingBox(); scene.add(m); parts.push({ m, idx });
-      }
-      o.layers.set(31); // 원본은 그리지 않는다 (다른 코드가 원본을 고치면 아래 sync가 따라 고친다)
-      this.list.push({ o, parts, mv: o.instanceMatrix.version, cv: o.instanceColor ? o.instanceColor.version : -1, vis: o.visible });
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const gs = o.geometry.boundingSphere;
+      let sc = 1; for (let i = 0; i < Math.min(o.count, 50); i++) { const e = a.subarray(i * 16, i * 16 + 16); sc = Math.max(sc, Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10])); }
+      const v = new THREE.InstancedMesh(o.geometry, o.material, o.count); v.castShadow = o.castShadow; v.receiveShadow = o.receiveShadow; v.renderOrder = o.renderOrder; v.frustumCulled = false; v.userData.split = true; v.count = 0;
+      v.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (o.instanceColor) { v.setColorAt(0, new THREE.Color()); v.instanceColor.setUsage(THREE.DynamicDrawUsage); }
+      scene.add(v); this.hook(); o.layers.set(31); // 원본은 그리지 않는다 (원본을 고치면 다음 갱신 때 따라 고친다)
+      this.list.push({ o, v, r: (gs.radius + Math.hypot(gs.center.x, gs.center.z)) * sc + 1, cy: gs.center.y * sc, mv: -1, cv: -1 });
     }
   },
+  hook() { if (this._h) return; this._h = true; const self = this, r0 = renderer.render.bind(renderer); renderer.render = function (sc, cam) { if (sc === scene && cam === camera) { try { self.sync(); } catch (e) { if (!self._e) { self._e = 1; console.warn('insplit', e); } } } return r0(sc, cam); }; },
   sync() {
-    const mtx = new THREE.Matrix4(), col = new THREE.Color();
-    for (const e of this.list) {
-      const o = e.o; if (o.visible !== e.vis) { e.vis = o.visible; for (const p of e.parts) p.m.visible = o.visible; }
-      if (o.instanceMatrix.version !== e.mv) { e.mv = o.instanceMatrix.version; for (const p of e.parts) { p.idx.forEach((i, j) => { o.getMatrixAt(i, mtx); p.m.setMatrixAt(j, mtx); }); p.m.instanceMatrix.needsUpdate = true; p.m.computeBoundingSphere(); } }
-      if (o.instanceColor && o.instanceColor.version !== e.cv) { e.cv = o.instanceColor.version; for (const p of e.parts) { p.idx.forEach((i, j) => { o.getColorAt(i, col); p.m.setColorAt(j, col); }); if (p.m.instanceColor) p.m.instanceColor.needsUpdate = true; } }
+    if (!this.list.length) return; const cam = camera; cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, P = cam.projectionMatrix.elements, sig = this._sig;
+    let dirty = false; for (let i = 0; i < 16; i++) if (Math.abs(e[i] - (sig[i] ?? 1e9)) > 1e-5 || Math.abs(P[i] - (sig[16 + i] ?? 1e9)) > 1e-7) { dirty = true; break; }
+    for (const L of this.list) if (L.o.instanceMatrix.version !== L.mv || (L.o.instanceColor && L.o.instanceColor.version !== L.cv) || L.v.visible !== L.o.visible) dirty = true;
+    if (!dirty) return; for (let i = 0; i < 16; i++) { sig[i] = e[i]; sig[16 + i] = P[i]; }
+    const F = this._f || (this._f = new THREE.Frustum()), M = this._m || (this._m = new THREE.Matrix4()), S = this._s || (this._s = new THREE.Sphere());
+    M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); F.setFromProjectionMatrix(M);
+    const px = ME.x, pz = ME.z, SH2 = this.SH * this.SH;
+    for (const L of this.list) {
+      const o = L.o, v = L.v; v.visible = o.visible; L.mv = o.instanceMatrix.version; if (o.instanceColor) L.cv = o.instanceColor.version; if (!o.visible) continue;
+      const a = o.instanceMatrix.array, va = v.instanceMatrix.array, ca = o.instanceColor && o.instanceColor.array, vc = v.instanceColor && v.instanceColor.array; let n = 0;
+      for (let i = 0; i < o.count; i++) {
+        const k = i * 16, x = a[k + 12], y = a[k + 13] + L.cy, z = a[k + 14]; const dx = x - px, dz = z - pz;
+        let use = dx * dx + dz * dz < SH2; if (!use) { S.center.set(x, y, z); S.radius = L.r; use = F.intersectsSphere(S); }
+        if (!use) continue; for (let j = 0; j < 16; j++) va[n * 16 + j] = a[k + j]; if (ca && vc) { vc[n * 3] = ca[i * 3]; vc[n * 3 + 1] = ca[i * 3 + 1]; vc[n * 3 + 2] = ca[i * 3 + 2]; } n++;
+      }
+      v.count = n; const im = v.instanceMatrix; if (im.clearUpdateRanges) { im.clearUpdateRanges(); im.addUpdateRange(0, Math.max(16, n * 16)); } im.needsUpdate = true; if (vc) { const ic = v.instanceColor; if (ic.clearUpdateRanges) { ic.clearUpdateRanges(); ic.addUpdateRange(0, Math.max(3, n * 3)); } ic.needsUpdate = true; }
     }
   },
 };
@@ -23822,6 +23832,41 @@ const FARCULL = {
   },
 };
 { const ou = OCC.update; OCC.update = function () { ou.apply(this, arguments); try { if (this.active()) { FARCULL.add(this.hid); this.n = this.hid.length; } } catch (e) { } };
-  const ot = OCC.tick; OCC.tick = function () { try { INSPLIT.run(); INSPLIT.sync(); } catch (e) { if (!INSPLIT._e) { INSPLIT._e = 1; console.warn('insplit', e); } } return ot.apply(this, arguments); }; }
+  const ot = OCC.tick; OCC.tick = function () { try { INSPLIT.run(); } catch (e) { if (!INSPLIT._e) { INSPLIT._e = 1; console.warn('insplit', e); } } return ot.apply(this, arguments); }; }
 if (window.__SBC) Object.assign(window.__SBC, { INSPLIT, FARCULL });
+// ---- (c2) 성능: 그림자 — 그림자가 화면에 닿을 수 없는 것(카메라 뒤쪽 등)은 그림자 지도에 안 그린다 ----
+// 물체 상자를 햇빛 방향으로 땅까지 늘인 상자가 카메라 화면(시야 사각뿔)과 안 겹치면 그 그림자는 화면에 한 점도 안 떨어진다
+const SHCULL = {
+  on: true, out: [], list: [], _bb: new WeakMap(), _t: 0, _f: null, _m: null, _b: null, _d: null, n: 0,
+  cast(o) { let c = false; o.traverse(q => { if (q.castShadow && (q.isMesh || q.isSkinnedMesh)) c = true; }); return c; },
+  boxOf(o) {
+    if (o.matrixAutoUpdate === false) { let b = this._bb.get(o); if (b === undefined) { try { const B = new THREE.Box3().setFromObject(o); b = B.isEmpty() ? null : [B.min.x, B.min.y, B.min.z, B.max.x, B.max.y, B.max.z]; } catch (e) { b = null; } this._bb.set(o, b); } return b; }
+    return OCC.box(o);
+  },
+  // 0.5초마다: 그림자를 드리우는 것 목록 (해 · 그림자 범위 근처)
+  refresh() {
+    const L = this.list; L.length = 0; const px = ME.x, pz = ME.z;
+    for (const o of scene.children) {
+      if (!o.visible || o.isLight || o.isCamera || (o.userData && (o.userData.metro || o.userData.split))) continue; if (!(o.isMesh || o.isGroup)) continue;
+      let c = o._shc; if (c === undefined || (o.matrixAutoUpdate !== false && G.t - (o._shcT || 0) > 5)) { c = o._shc = this.cast(o); o._shcT = G.t; } if (!c) continue;
+      const b = this.boxOf(o); if (!b) continue; const cx = Math.max(b[0], Math.min(px, b[3])), cz = Math.max(b[2], Math.min(pz, b[5])); if ((cx - px) ** 2 + (cz - pz) ** 2 > 260 * 260) continue;
+      L.push(o);
+    }
+  },
+  pick() {
+    const X = this.out; X.length = 0; if (!this.on || !OCC.active()) return X; const sun = ENV.sun; if (!sun || !sun.castShadow) return X;
+    const t = performance.now(); if (t - this._t > 500) { this._t = t; this.refresh(); }
+    const d = this._d || (this._d = new THREE.Vector3()); d.subVectors(sun.target.position, sun.position).normalize(); if (d.y > -0.05) return X; // 해가 낮으면 그림자가 너무 길다 → 그대로
+    const F = this._f || (this._f = new THREE.Frustum()), M = this._m || (this._m = new THREE.Matrix4()), B = this._b || (this._b = new THREE.Box3());
+    M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); F.setFromProjectionMatrix(M);
+    for (const o of this.list) {
+      if (!o.visible) continue; const b = this.boxOf(o); if (!b) continue;
+      const gy = Math.min(b[1], LAND - 3) - 2; const k = Math.min(400, (b[4] - gy) / -d.y); const ex = d.x * k, ez = d.z * k, ey = d.y * k;
+      B.min.set(Math.min(b[0], b[0] + ex) - 1, Math.min(b[1], b[1] + ey) - 1, Math.min(b[2], b[2] + ez) - 1); B.max.set(Math.max(b[3], b[3] + ex) + 1, b[4] + 1, Math.max(b[5], b[5] + ez) + 1);
+      if (!F.intersectsBox(B)) { o.visible = false; X.push(o); }
+    }
+    this.n = X.length; return X;
+  },
+};
+if (window.__SBC) Object.assign(window.__SBC, { SHCULL });
 // ================= FIX27 끝 =================
