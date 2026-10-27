@@ -7180,7 +7180,7 @@ function updatePlayer(dt) {
     if (ME.y <= gy) { const fv = ME.vy; const wasAir = !ME.grounded; ME.y = gy; ME.vy = 0; ME.grounded = true; if (wasAir) landed(fv); if (fv < -7) { CAM.shake = Math.min(0.5, CAM.shake + (-fv - 7) / 30); sfx('step'); } }
     else if (ME.y - gy < 0.25 && ME.vy <= 0 && ME.grounded) { ME.y = gy; ME.vy = 0; }
     else { if (ME.grounded || ME.fallTop == null) ME.fallTop = Math.max(ME.y, ME.fallTop ?? -1e9); ME.grounded = false; ME.fallTop = Math.max(ME.fallTop, ME.y); }
-    if (ME.y < -0.25 && terrainH(ME.x, ME.z) < LAND - 1.6) { if (ME.fallTop != null && ME.fallTop - ME.y > 4) toast(`물에 떨어졌다 — 다치지 않았다 (${(ME.fallTop - ME.y).toFixed(1)}m)`, 1800); ME.swim = true; ME.fallTop = null; }
+    if (ME.y < -0.25 && terrainH(ME.x, ME.z) < LAND - 1.6 && !(typeof METRO !== 'undefined' && (METRO.isUnder || METRO.ride))) { if (ME.fallTop != null && ME.fallTop - ME.y > 4) toast(`물에 떨어졌다 — 다치지 않았다 (${(ME.fallTop - ME.y).toFixed(1)}m)`, 1800); ME.swim = true; ME.fallTop = null; }
   }
   // footsteps
   if (ME.grounded && ME.spd > 1) { ME.stepT -= dt * ME.spd; if (ME.stepT <= 0) { ME.stepT = 1.6; sfx('step'); } }
@@ -19094,7 +19094,7 @@ if (window.__SBC) Object.assign(window.__SBC, { SKY2 });
 // ================= 법정 판결 컷신 · 병원 침대 회복 · 공중 체포 불가 · 군부대 전투기 초계 =================
 // ---------- 공중 판정 (체포 불가) ----------
 // 하늘에 떠 있음 = 헬기·전투기가 떠 있거나, 발이 땅에서 떨어져 있거나, 높은 곳(지면보다 6m 이상 — 지붕 위 등)
-function aglAt(x, y, z) { const g = groundHeight(x, z, y); return Number.isFinite(g) ? y - g : 0; }
+function aglAt(x, y, z) { let g = groundHeight(x, z, y); if (Number.isFinite(g) && y < g - 0.8) { const f = floorAt(x, z, y + 0.6); if (Number.isFinite(f) && f <= y + 0.2) g = f; } return Number.isFinite(g) ? y - g : 0; } // 땅 밑(지하철 대합실·승강장·선로)은 그 층 바닥에서 잰다
 function inAirMe() {
   if (typeof INTERIOR !== 'undefined' && INTERIOR.cur) return false; if (ME.jail || ME.dead) return false;
   const v = ME.vehicle; if (v) return v.kind === 'heli' && aglAt(v.x, v.y, v.z) > 1.5;
@@ -23511,7 +23511,6 @@ const KONAME = {
     for (const P of [CanvasRenderingContext2D.prototype, typeof OffscreenCanvasRenderingContext2D !== 'undefined' ? OffscreenCanvasRenderingContext2D.prototype : null]) { if (!P) continue; for (const k of ['fillText', 'strokeText', 'measureText']) { const o = P[k]; P[k] = function (t, ...a) { return o.call(this, typeof t === 'string' ? T(t) : t, ...a); }; } }
     const node = (n) => { if (n.nodeType === 3) { const v = n.nodeValue; if (v && v.length > 3 && /[A-Z]/.test(v)) { const r = T(v); if (r !== v) n.nodeValue = r; } return; } if (n.nodeType !== 1 || /^(INPUT|TEXTAREA|SCRIPT|STYLE)$/.test(n.tagName) || n.id === 'chatLog' || n.id === 'chatIn') return; for (const c of n.childNodes) node(c); };
     node(document.body); new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') node(m.target); else for (const n of m.addedNodes) node(n); } }).observe(document.body, { childList: true, subtree: true, characterData: true });
-    try { for (const R of Object.values(REGIONS)) R.name = T(R.name); for (const D of DISTRICTS) D.name = T(D.name); for (const k in CITY_NAME) CITY_NAME[k] = T(CITY_NAME[k]); if (typeof METRO !== 'undefined') for (const k in METRO.NAMES) METRO.NAMES[k] = T(METRO.NAMES[k]); } catch (e) { }
   },
   tr(s) { if (!this.on || !this.rx || s.length < 4 || !/[A-Z]/.test(s)) return s; let r = this.cache.get(s); if (r === undefined) { this.rx.lastIndex = 0; r = s.replace(this.rx, m => this.M.get(m) || m); if (this.cache.size > 4000) this.cache.clear(); this.cache.set(s, r); } return r; },
 };

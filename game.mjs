@@ -7148,7 +7148,7 @@ function updatePlayer(dt) {
   ME.swim = !!water; ME.waterY = pool && water ? pool.wy : 0;
   let sprint = (KEYS['shift'] || KEYS['ShiftLeft'] || INP.touchRun || (G.opt.autoRun && mag > 0.1) || (IS_TOUCH && INP.joyMag > 0.92)) && ME.stamina > 1 && !ME.aiming;
   let speed = ME.swim ? (sprint ? 3.6 : 2.4) : ME.aiming ? 2.8 : sprint ? 9.2 + ME.skills.fit * 0.35 : (IS_TOUCH && INP.joyMag > 0.05 ? lerp(1.7, 4.8, clamp((mag - 0.15) / 0.6, 0, 1)) : 4.8); // 터치: 조이스틱을 민 만큼 부드럽게 빨라진다 (걷기↔뛰기가 뚝 바뀌지 않게)
-  const BM = bodyMove(ME.outfit); const LD = typeof INVM !== 'undefined' ? INVM.mul() : 1; if (!ME.swim) speed *= BM.spd * LD; // 몸무게 · 들고 있는 짐 무게에 따라 걷기·뛰기 속도가 다르다
+  const BM = bodyMove(ME.outfit); const LD = typeof INVM !== 'undefined' ? INVM.mul() : 1; if (!ME.swim) speed *= BM.spd * LD * (ME.aiming ? 1 : 1.12); // (걷기·뛰기 12% 빠르게) 몸무게 · 들고 있는 짐 무게에 따라 걷기·뛰기 속도가 다르다
   speed *= (ME.speedMul || 1) * (ME.needMul || 1); if (ME.drowsyT > 0) speed *= 0.4; // 마취 중엔 다리에 힘이 풀린다
   const SL = slopeWalk(dx, dz); speed *= SL.mul; if (mag > 0.1 && SL.stam) ME.stamina = Math.max(0, ME.stamina - SL.stam * dt * (sprint ? 1.6 : 0.6)); // 오르막은 느리고 힘들다
   if (ME.drunk > 0.4) { dx += Math.sin(G.t * 1.3) * 0.4 * ME.drunk; dz += Math.cos(G.t * 1.1) * 0.4 * ME.drunk; }
@@ -7180,7 +7180,7 @@ function updatePlayer(dt) {
     if (ME.y <= gy) { const fv = ME.vy; const wasAir = !ME.grounded; ME.y = gy; ME.vy = 0; ME.grounded = true; if (wasAir) landed(fv); if (fv < -7) { CAM.shake = Math.min(0.5, CAM.shake + (-fv - 7) / 30); sfx('step'); } }
     else if (ME.y - gy < 0.25 && ME.vy <= 0 && ME.grounded) { ME.y = gy; ME.vy = 0; }
     else { if (ME.grounded || ME.fallTop == null) ME.fallTop = Math.max(ME.y, ME.fallTop ?? -1e9); ME.grounded = false; ME.fallTop = Math.max(ME.fallTop, ME.y); }
-    if (ME.y < -0.25 && terrainH(ME.x, ME.z) < LAND - 1.6) { if (ME.fallTop != null && ME.fallTop - ME.y > 4) toast(`물에 떨어졌다 — 다치지 않았다 (${(ME.fallTop - ME.y).toFixed(1)}m)`, 1800); ME.swim = true; ME.fallTop = null; }
+    if (ME.y < -0.25 && terrainH(ME.x, ME.z) < LAND - 1.6 && !(typeof METRO !== 'undefined' && (METRO.isUnder || METRO.ride))) { if (ME.fallTop != null && ME.fallTop - ME.y > 4) toast(`물에 떨어졌다 — 다치지 않았다 (${(ME.fallTop - ME.y).toFixed(1)}m)`, 1800); ME.swim = true; ME.fallTop = null; }
   }
   // footsteps
   if (ME.grounded && ME.spd > 1) { ME.stepT -= dt * ME.spd; if (ME.stepT <= 0) { ME.stepT = 1.6; sfx('step'); } }
@@ -13146,9 +13146,9 @@ const GRENADE = {
   // 종류: g 수류탄(2.4초) · tb 시한폭탄(붙는다, 6초) · mine 지뢰(밟으면 폭발)
   KIND: { g: { t: 2.4, R: 8, D: 140 }, tb: { t: 6, R: 11, D: 230 }, mine: { t: 600, R: 7, D: 190 }, missile: { t: 0, R: 15, D: 320 } },
   // 던지는 위치·방향 (차를 타고 있어도 된다 — 운전자가 아닌 동승자만)
-  origin() { const a = anchorOf(ME); const cp = Math.cos(CAM.pitch), sp = Math.sin(CAM.pitch); const fx = Math.sin(CAM.yaw) * cp, fz = Math.cos(CAM.yaw) * cp; return { a, fx, fz, up: clamp(-sp + 0.35, 0.15, 1) }; },
+  origin() { const a = INTERIOR.cur || (typeof METRO !== 'undefined' && METRO.isUnder) ? { x: ME.x, y: ME.y, z: ME.z } : anchorOf(ME); /* 실내·지하에서는 내 진짜 위치에서 던진다 */ const cp = Math.cos(CAM.pitch), sp = Math.sin(CAM.pitch); const fx = Math.sin(CAM.yaw) * cp, fz = Math.cos(CAM.yaw) * cp; return { a, fx, fz, up: clamp(-sp + 0.35, 0.15, 1) }; },
   can(k) {
-    if (!G.started || ME.dead || ME.jail || INTERIOR.cur || winOpen()) return false;
+    if (!G.started || ME.dead || ME.jail || GPHYS.noIndoor() || winOpen()) return false;
     if (ME.vehicle && ME.seat === 'd') { toast('운전 중에는 던질 수 없다 — 동승자가 던져야 한다'); return false; }
     const key = { g: 'grenade', tb: 'tbomb', mine: 'mine' }[k];
     if ((ME.inv[key] | 0) <= 0) { toast({ g: '수류탄이 없다', tb: '시한폭탄이 없다', mine: '지뢰가 없다' }[k] + ' — 총포사에서 산다'); return false; }
@@ -13190,9 +13190,7 @@ const GRENADE = {
         const v = g.stick.v, dy = v.yaw - g.stick.yaw, c = Math.cos(dy), s = Math.sin(dy); g.x = v.x + g.stick.ox * c + g.stick.oz * s; g.z = v.z - g.stick.ox * s + g.stick.oz * c; g.y = v.y + g.stick.oy;
       } else if (g.k === 'mine' && g.age > 0.4 && g.vx === 0 && g.vz === 0) { g.y = floorAt(g.x, g.z, g.y + 0.3) + 0.05; }
       else {
-        g.vy -= 20 * dt; g.x += g.vx * dt; g.y += g.vy * dt; g.z += g.vz * dt;
-        const fl = floorAt(g.x, g.z, g.y + 0.3); if (g.y < fl + 0.08) { g.y = fl + 0.08; if (g.vy < -2) sfx('step', g.x, g.z, 0.4); g.vy = -g.vy * 0.32; g.vx *= 0.6; g.vz *= 0.6; if (g.k === 'tb') { g.vx *= 0.3; g.vz *= 0.3; } if (g.k === 'mine') { g.vx = g.vz = g.vy = 0; } }
-        const r = resolveCircle(g.x, g.z, 0.1, g.y, 0.2); if (r.hit) { g.x = r.x; g.z = r.z; g.vx *= -0.4; g.vz *= -0.4; }
+        GPHYS.step(g, dt); // 벽·천장에 튕기고 바닥에서 구른다 (실내 벽·층 포함)
         if (g.k === 'tb' && g.age > 0.15) this.stickTo(g);
       }
       g.m.position.set(g.x, g.y, g.z); if (g.k === 'g') g.m.rotation.x += dt * 8;
@@ -19096,7 +19094,7 @@ if (window.__SBC) Object.assign(window.__SBC, { SKY2 });
 // ================= 법정 판결 컷신 · 병원 침대 회복 · 공중 체포 불가 · 군부대 전투기 초계 =================
 // ---------- 공중 판정 (체포 불가) ----------
 // 하늘에 떠 있음 = 헬기·전투기가 떠 있거나, 발이 땅에서 떨어져 있거나, 높은 곳(지면보다 6m 이상 — 지붕 위 등)
-function aglAt(x, y, z) { const g = groundHeight(x, z, y); return Number.isFinite(g) ? y - g : 0; }
+function aglAt(x, y, z) { let g = groundHeight(x, z, y); if (Number.isFinite(g) && y < g - 0.8) { const f = floorAt(x, z, y + 0.6); if (Number.isFinite(f) && f <= y + 0.2) g = f; } return Number.isFinite(g) ? y - g : 0; } // 땅 밑(지하철 대합실·승강장·선로)은 그 층 바닥에서 잰다
 function inAirMe() {
   if (typeof INTERIOR !== 'undefined' && INTERIOR.cur) return false; if (ME.jail || ME.dead) return false;
   const v = ME.vehicle; if (v) return v.kind === 'heli' && aglAt(v.x, v.y, v.z) > 1.5;
@@ -20193,7 +20191,7 @@ damageArea = function (x, y, z, r, dmg, by) {
 // ---------- 수류탄·폭탄 본체 바꾸기 ----------
 Object.assign(GRENADE.KIND, { g: { t: 3, R: 8, D: 150 }, tb: { t: 8, R: 11, D: 240 }, mine: { t: 1e9, R: 6.5, D: 200 }, c4: { t: 1e9, R: 10, D: 260 } });
 GRENADE.can = function (k) {
-  if (!G.started || ME.dead || ME.jail || INTERIOR.cur || winOpen()) return false;
+  if (!G.started || ME.dead || ME.jail || GPHYS.noIndoor() || winOpen()) return false;
   if (ME.vehicle && ME.seat === 'd') { toast('운전 중에는 쓸 수 없다 — 동승자가 던져야 한다'); return false; }
   const key = BLAST.KEY[k]; if ((ME.inv[key] | 0) <= 0) { toast(`${BLAST.NAME[k]}이(가) 없다 — 총포사에서 산다 (화약류 취급 면허 필요)`); return false; }
   if (k !== 'g') { const a = anchorOf(ME), s = BLAST.safeAt(a.x, a.z); if (s && !ADMIN.on) { toast(`${s} 주변은 폭발물 설치 금지 구역이다`); return false; } const cap = BLAST.CAP[k]; if (cap && BLAST.mine(ME.id, k) >= cap) { toast(`${BLAST.NAME[k]}은(는) 한 번에 ${cap}개까지 설치할 수 있다`); return false; } }
@@ -22255,7 +22253,7 @@ ADM2.NADES = ['grenade', 'tbomb', 'smoke', 'molotov', 'flash'];
 {
   const c0 = GRENADE.can; GRENADE.can = function (k) {
     if (k === 'sm' || k === 'fb' || k === 'mo') {
-      if (!G.started || ME.dead || ME.jail || INTERIOR.cur || winOpen()) return false;
+      if (!G.started || ME.dead || ME.jail || GPHYS.noIndoor() || winOpen()) return false;
       if (ME.vehicle && ME.seat === 'd') { toast('운전 중에는 쓸 수 없다 — 동승자가 던져야 한다'); return false; }
       if ((ME.inv[BLAST.KEY[k]] | 0) <= 0) { toast(`${BLAST.NAME[k]}이(가) 없다 — 총포사에서 산다`); return false; }
       if (k === 'mo') { const a = anchorOf(ME), s = BLAST.safeAt(a.x, a.z); if (s && !ADMIN.on) { toast(`${s} 주변에서는 화염병을 쓸 수 없다`); return false; } }
@@ -23513,9 +23511,40 @@ const KONAME = {
     for (const P of [CanvasRenderingContext2D.prototype, typeof OffscreenCanvasRenderingContext2D !== 'undefined' ? OffscreenCanvasRenderingContext2D.prototype : null]) { if (!P) continue; for (const k of ['fillText', 'strokeText', 'measureText']) { const o = P[k]; P[k] = function (t, ...a) { return o.call(this, typeof t === 'string' ? T(t) : t, ...a); }; } }
     const node = (n) => { if (n.nodeType === 3) { const v = n.nodeValue; if (v && v.length > 3 && /[A-Z]/.test(v)) { const r = T(v); if (r !== v) n.nodeValue = r; } return; } if (n.nodeType !== 1 || /^(INPUT|TEXTAREA|SCRIPT|STYLE)$/.test(n.tagName) || n.id === 'chatLog' || n.id === 'chatIn') return; for (const c of n.childNodes) node(c); };
     node(document.body); new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') node(m.target); else for (const n of m.addedNodes) node(n); } }).observe(document.body, { childList: true, subtree: true, characterData: true });
-    try { for (const R of Object.values(REGIONS)) R.name = T(R.name); for (const D of DISTRICTS) D.name = T(D.name); for (const k in CITY_NAME) CITY_NAME[k] = T(CITY_NAME[k]); if (typeof METRO !== 'undefined') for (const k in METRO.NAMES) METRO.NAMES[k] = T(METRO.NAMES[k]); } catch (e) { }
   },
   tr(s) { if (!this.on || !this.rx || s.length < 4 || !/[A-Z]/.test(s)) return s; let r = this.cache.get(s); if (r === undefined) { this.rx.lastIndex = 0; r = s.replace(this.rx, m => this.M.get(m) || m); if (this.cache.size > 4000) this.cache.clear(); this.cache.set(s, r); } return r; },
 };
 try { KONAME.init(); } catch (e) { console.warn('koname', e); }
+// ---- 8) 수류탄 물리: 벽·건물·천장에 튕기고(반발 · 마찰) 바닥에서 구른다 · 실내에서도 던지고 그 안에서 터진다 ----
+const GPHYS = {
+  E: 0.42, // 벽 반발
+  noIndoor() { const I = INTERIOR.cur; if (!I) return false; const k = I.b && I.b.kind; if (['hospital', 'police'].includes(k) && !ADMIN.on) { if (G.t > (this._tT || 0)) { this._tT = G.t + 2; toast('병원·경찰서 안에서는 폭발물을 쓸 수 없다'); } return true; } return false; },
+  normal(c, hx, hy, hz) {
+    if (c.circle) { const dx = hx - c.x, dz = hz - c.z, d = Math.hypot(dx, dz) || 1; return [dx / d, 0, dz / d]; }
+    const y0 = c.y0 ?? -1e9, y1 = c.y1 ?? 1e9; const L = [[Math.abs(hx - c.x0), -1, 0, 0], [Math.abs(hx - c.x1), 1, 0, 0], [Math.abs(hz - c.z0), 0, 0, -1], [Math.abs(hz - c.z1), 0, 0, 1], [Math.abs(hy - y0), 0, -1, 0], [Math.abs(hy - y1), 0, 1, 0]];
+    let b = L[0]; for (const q of L) if (q[0] < b[0]) b = q; return [b[1], b[2], b[3]];
+  },
+  bounce(g, n, k) { const vn = g.vx * n[0] + g.vy * n[1] + g.vz * n[2]; if (vn >= 0) return; g.vx -= (1 + k) * vn * n[0]; g.vy -= (1 + k) * vn * n[1]; g.vz -= (1 + k) * vn * n[2]; const f = 0.82; g.vx *= f; g.vz *= f; if (-vn > 3 && G.t > (g._snd || 0)) { g._snd = G.t + 0.08; sfx('step', g.x, g.z, clamp(-vn / 14, 0.2, 0.6)); } },
+  step(g, dt) {
+    const spd = Math.hypot(g.vx, g.vy, g.vz), n = Math.min(10, Math.max(1, Math.ceil(spd * dt / 0.15))), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      g.vy -= 20 * h; const sp = Math.hypot(g.vx, g.vy, g.vz);
+      if (sp > 0.05) {
+        const dx = g.vx / sp, dy = g.vy / sp, dz = g.vz / sp, L = sp * h + 0.1; let r = null; try { r = rayColliders(g.x, g.y, g.z, dx, dy, dz, L); } catch (e) { }
+        if (r && r.c && r.t < L && !r.c.ceiling) { const t = Math.max(0, r.t - 0.1); g.x += dx * t; g.y += dy * t; g.z += dz * t; const nn = this.normal(r.c, g.x + dx * 0.1, g.y + dy * 0.1, g.z + dz * 0.1); if (nn[1] > 0.5) { g.y = Math.max(g.y, (r.c.y1 ?? g.y) + 0.08); } this.bounce(g, nn, nn[1] !== 0 ? 0.35 : this.E); if (g.k === 'mine' && nn[1] > 0.5) g.vx = g.vy = g.vz = 0; continue; }
+        if (r && r.c && r.c.ceiling && r.t < L) { g.vy = -Math.abs(g.vy) * 0.3; }
+      }
+      g.x += g.vx * h; g.y += g.vy * h; g.z += g.vz * h;
+      const fl = floorAt(g.x, g.z, g.y + 0.3);
+      if (g.y < fl + 0.08) {
+        g.y = fl + 0.08;
+        if (g.vy < -2.5) { if (G.t > (g._snd || 0)) { g._snd = G.t + 0.08; sfx('step', g.x, g.z, 0.4); } g.vy = -g.vy * 0.36; g.vx *= 0.72; g.vz *= 0.72; }
+        else { g.vy = 0; const f = Math.exp(-(g.k === 'tb' ? 9 : g.k === 'g' ? 1.6 : 4) * h); g.vx *= f; g.vz *= f; if (Math.hypot(g.vx, g.vz) < 0.06) g.vx = g.vz = 0; g.roll = Math.hypot(g.vx, g.vz); }
+        if (g.k === 'tb') { g.vx *= 0.3; g.vz *= 0.3; } if (g.k === 'mine') { g.vx = g.vz = g.vy = 0; break; }
+      }
+      const q = resolveCircle(g.x, g.z, 0.1, g.y, 0.2); if (q.hit) { const ex = q.x - g.x, ez = q.z - g.z, d = Math.hypot(ex, ez); g.x = q.x; g.z = q.z; if (d > 1e-4) this.bounce(g, [ex / d, 0, ez / d], this.E); }
+    }
+    if (g.m && g.k === 'g' && g.roll > 0.1) g.m.rotation.z -= g.roll * dt * 3;
+  },
+};
 // ================= FIX27 끝 =================
