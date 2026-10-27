@@ -24637,9 +24637,9 @@ var NPCCAR2 = {
   // 길가에 세워 둔 차로 걸어가는 시민 (보이지 않는 곳에 쉬던 교통 차를 그 사람 앞 길가에 세운다)
   spawnOwn() {
     const players = playersList(); if (!players.length || NPCCAR.busy() >= this.MAX) return null;
-    const peds = PEDS.filter(p => p.kind === 'civ' && p.state === 'walk' && p.char && !p.carOf && !p.raid && p.e != null && EDGES[p.e] && !EDGES[p.e].bridge);
+    const peds = PEDS.filter(p => p.kind === 'civ' && p.state === 'walk' && !p.carOf && !p.raid && p.e != null && EDGES[p.e] && !EDGES[p.e].bridge);
     for (let tries = 0; tries < 6 && peds.length; tries++) {
-      const p = pick(peds); const dpl = nearestPlayerDist(p.x, p.z); if (dpl < 12 || dpl > 120) continue;
+      const p = pick(peds); const dpl = nearestPlayerDist(p.x, p.z); if (dpl < 12 || dpl > 140) continue;
       const E = EDGES[p.e], dir = p.side, t0 = p.t + (p.dir || 1) * rnd(7, 12); if (t0 < 8 || t0 > E.len - 10) continue;
       const v = TRAFFIC.find(q => q.ai && !q.ai.stop && !q.driver && !q.dead && !q.npcPaxOn && q.model !== 'taxi' && q.model !== 'police' && !q.taxiCab && q.kind !== 'heli' && (q.ai.parked || nearestPlayerDist(q.x, q.z) > 220)); if (!v) return null;
       const keep = { x: v.x, z: v.z, vis: v.mesh.visible, ai: v.ai };
