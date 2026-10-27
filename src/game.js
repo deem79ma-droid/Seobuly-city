@@ -24680,6 +24680,14 @@ var NPCCAR2 = {
   // 손님 화면: 운전자 보임 · 문 열림을 방장 화면과 같게 (교통 차 상태 끝에 두 칸 덧붙임)
   const wm = NET.worldMsg; NET.worldMsg = function () { const m = wm.apply(this, arguments); try { for (const s of m.vs || []) { const v = vehicles.get(s[0]); if (!v || !v.isTraffic) continue; const d = CDOOR.on.get(v.id); s[13] = v.npcDriver && v.npcDriver.root.visible ? 1 : 0; s[14] = d && d.hold > 0 ? d.side : 0; } } catch (e) { } return m; };
 }
+// 탈 때: 문 앞에 서서 문이 다 열린 걸 보고 탄다 (차) · 오토바이는 바로 옆에서 올라탄다
+pedGoto = (o => function (p, dt) {
+  const g = p.goal; if (g && g.act === 'board' && Math.hypot(g.x - p.x, g.z - p.z) < 1.0) { const v = vehicles.get(g.v);
+    if (v && v.kind === 'car' && v.ai && v.ai.stop && !v.driver && !v.dead && v.mesh && v.mesh.visible && Math.hypot(v.x - camera.position.x, v.z - camera.position.z) < 60) {
+      const d = CDOOR.on.get(v.id); if (!d || d.k < 0.9) { CDOOR.open(v, 1, 1.2); p.spd = 0; p.yaw = dampAng(p.yaw, Math.atan2(v.x - p.x, v.z - p.z), 8, dt); if ((p._dw = (p._dw || 0) + dt) < 2.5) return; } }
+    p._dw = 0; }
+  return o.apply(this, arguments);
+})(pedGoto);
 if (window.__SBC) Object.assign(window.__SBC, { CDOOR, NPCCAR, NPCCAR2, TRAFFIC, vehicles, PEDS });
 // 받기: 건물 문 · 건물 안 사람/엘리베이터 · 엘리베이터 호출 · 교통 차 운전자/문
 {
