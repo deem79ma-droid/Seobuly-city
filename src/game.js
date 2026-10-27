@@ -24815,11 +24815,11 @@ if (window.__SBC) Object.assign(window.__SBC, { ACCT, ACCTG, NET });
   const lg0 = ACCT.login; ACCT.login = async function () { const r = await lg0.apply(this, arguments); try { const f = $('#admField'), i = $('#admIn'); if (r && r.ok && f && f.style.display !== 'none' && i && i.value && A._lobbyCheck) await A._lobbyCheck(); } catch (e) { } return r; };
   // 서버 방: 관리자 세션을 서버에 알리고 ON/OFF를 맞춘다
   A.wsSync = function () { if (!NET.wsMode || !this.ast) return; if (this.on) { NET.wsSend({ sys: 'admAuth', ast: this.ast }); NET.wsSend({ sys: 'admOn', on: 1 }); } else NET.wsSend({ sys: 'admOn', on: 0 }); this._wsK = NET.ws; };
-  const en0 = A.enter; A.enter = function () { if (!this.ast) { toast('관리자 로그인이 필요해요'); return; } try { this.wsSync.call(Object.assign(this, { on: true })); } catch (e) { } const r = en0.apply(this, arguments); this._sk2 = this.sk; try { A.hud(); } catch (e) { } return r; };
+  const en0 = A.enter; A.enter = function () { if (!this.ast) { toast('관리자 로그인이 필요해요'); return; } try { this._keep = { w: JSON.parse(JSON.stringify(ME.weapons || {})), a: JSON.parse(JSON.stringify(ME.ammo || {})), m: ME.money }; } catch (e) { this._keep = null; } try { this.wsSync.call(Object.assign(this, { on: true })); } catch (e) { } const r = en0.apply(this, arguments); this._sk2 = this.sk; try { A.hud(); } catch (e) { } return r; };
   setInterval(() => { try { if (G.started && NET.wsMode && A.ast && A._wsK !== NET.ws) A.wsSync(); } catch (e) { } }, 3000); // 서버에 다시 접속하면 다시 알림
   // ON/OFF: OFF면 보통 플레이어 (관리자 능력·배지 없음) · 관리자 세션은 남아서 다시 켤 수 있다
   A.toggle = function () {
-    if (this.on) { const sk = this.sk; this.exit(); this._sk2 = sk; try { this.wsSync(); } catch (e) { } for (const rp of G.players.values()) try { refreshRemoteName(rp); } catch (e) { } }
+    if (this.on) { const sk = this.sk, K = this._keep; this.exit(); this._sk2 = sk; if (K) { ME.weapons = K.w; ME.ammo = K.a; ME.money = Math.min(ME.money, K.m); try { if (!ME.weapons[ME.weapon]) ME.weapon = 'fist'; UI.updateWeapon && UI.updateWeapon(); } catch (e) { } } // OFF: 관리자 때 받은 무기·돈은 돌려놓는다 try { this.wsSync(); } catch (e) { } for (const rp of G.players.values()) try { refreshRemoteName(rp); } catch (e) { } }
     else if (this._sk2 && this.ast) { this.sk = this._sk2; this.pre = true; this.enter(); }
     this.hud();
   };
@@ -24828,7 +24828,7 @@ if (window.__SBC) Object.assign(window.__SBC, { ACCT, ACCTG, NET });
     let b = $('#admToggle'); if (!this.ast || !G.started) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement('button'); b.id = 'admToggle'; b.type = 'button'; b.addEventListener('pointerdown', e => e.stopPropagation()); b.onclick = e => { e.stopPropagation(); A.toggle(); }; document.body.appendChild(b); }
     const on = this.on; b.textContent = on ? '관리자 모드 ON' : '관리자 모드 OFF';
-    b.style.cssText = `position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:30;padding:5px 14px;border-radius:999px;font:700 11.5px/1.2 system-ui,sans-serif;letter-spacing:.03em;cursor:pointer;pointer-events:auto;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);${on ? 'background:linear-gradient(135deg,rgba(255,196,64,.92),rgba(255,140,40,.92));color:#1a1206;border:1px solid rgba(255,220,140,.9);box-shadow:0 2px 12px rgba(255,170,40,.35)' : 'background:rgba(16,20,30,.62);color:#c9d0dc;border:1px solid rgba(255,255,255,.22)'}`;
+    b.style.cssText = `position:fixed;top:40px;left:calc(50% + 36px);z-index:30;padding:5px 14px;border-radius:999px;font:700 11.5px/1.2 system-ui,sans-serif;letter-spacing:.03em;cursor:pointer;pointer-events:auto;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);${on ? 'background:linear-gradient(135deg,rgba(255,196,64,.92),rgba(255,140,40,.92));color:#1a1206;border:1px solid rgba(255,220,140,.9);box-shadow:0 2px 12px rgba(255,170,40,.35)' : 'background:rgba(16,20,30,.62);color:#c9d0dc;border:1px solid rgba(255,255,255,.22)'}`;
   };
   // 방장 권한을 받으려는 관리자 증명은 ON일 때만 (OFF면 서명하지 않는다 — 원래 prove가 on && sk 를 확인)
 }
