@@ -24703,4 +24703,9 @@ if (window.__SBC) Object.assign(window.__SBC, { CDOOR, NPCCAR, NPCCAR2, TRAFFIC,
     return r;
   };
 }
+// ---------- (f3) 보통 NPC 머리 위 이름표는 디버그에서만 (손님·직원 등 역할 이름은 그대로) ----------
+{
+  const sn = Character.prototype.setName; const DBG_TAGS = DEV && !!URLP.get('debug') && URLP.get('tags') !== '0';
+  Character.prototype.setName = function (text, color) { if (!DBG_TAGS && typeof text === 'string' && /^NPC\d+$/.test(text)) { if (this.nameTag) { disposeSprite(this.nameTag); this.nameTag = null; } this.nameText = text; return; } return sn.apply(this, arguments); };
+}
 // ================= FIX27 끝 =================
