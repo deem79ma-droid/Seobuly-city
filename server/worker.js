@@ -459,6 +459,21 @@ export class GameRoom {
       const v = this.tr.get(m.g + '|' + m.gn); if (!v || v.c !== c) return false; if (v.to && v.to !== m.to) return false; v.to = m.to; return true; }
     return true;
   }
+  // Absolute 돈 보내기 서버 검사 — 손님 요청(absGift)은 금액 상한 · 1분 6번 · 서버에 있는 마지막 저장의 잔액 안에서만, 표를 남긴다
+  // 방장의 전달(absGiftOk)은 남의 돈이면 그 표가 있어야 하고(찍어내기 방지), 방장 자기 돈이면 빈도만 센다
+  absOk(from, isHost, m, a) {
+    const CAP = { tax: 3000, vote: 5e6, buy: 5e8 }, now = Date.now(); if (!this.ag) this.ag = new Map(); if (!this.at) this.at = new Map();
+    if (!CAP[m.why] || !Number.isInteger(m.n) || m.n < 1 || m.n > CAP[m.why] || typeof m.to !== 'string' || m.to.length > 40) return false;
+    const rl = (k) => { let L = this.ag.get(k); if (!L) { if (this.ag.size > 400) this.ag.clear(); L = []; this.ag.set(k, L); } while (L.length && now - L[0] > 60000) L.shift(); if (L.length >= 6) return false; L.push(now); return true; };
+    if (m.t === 'absGift') {
+      if (isHost) return false; if (!rl(from)) return false;
+      const q = this.pend && this.pend.get(from); const v = q && q.v; if (v && typeof v === 'object' && m.n > Math.max(0, Math.floor(+v.money || 0)) + Math.max(0, Math.floor(+v.card || 0))) return false;
+      const k = from + '|' + m.to + '|' + m.why; let T = this.at.get(k); if (!T) { if (this.at.size > 400) this.at.clear(); T = []; this.at.set(k, T); } T.push({ n: m.n, t: now }); return true;
+    }
+    if (!isHost || typeof m.g !== 'string') return false;
+    if (m.g === from) return rl('h|' + from);
+    const k = m.g + '|' + m.to + '|' + m.why, T = this.at.get(k); if (!T) return false; while (T.length && now - T[0].t > 60000) T.shift(); const i = T.findIndex(x => x.n === m.n); if (i < 0) return false; T.splice(i, 1); if (!T.length) this.at.delete(k); return true;
+  }
   // 돌발 사건 보상(ev2 aw) 서버 검사: 방장만 보낼 수 있고, 종류별 상한 · 받는 사람마다 10분 8번 · 30분 합계 ₩60,000까지
   evOk(isHost, m) {
     if (!isHost) return false; if (m.a !== 'aw') return true;
@@ -498,8 +513,11 @@ export class GameRoom {
     if ((d.m.t === 'xfer' || d.m.t === 'giveItem' || d.m.t === 'parcel') && !this.giftOk(from, isHost, d.m)) return; // 송금·선물: 서버에서도 한도 검사
     if ((d.m.t === 'trPut' || d.m.t === 'trGo') && !this.tradeOk(from, isHost, d.m)) return;
     if (d.m.t === 'ev2' && !this.evOk(isHost, d.m)) return;
+    if ((d.m.t === 'absGift' || d.m.t === 'absGiftOk') && !this.absOk(from, isHost, d.m, a)) return; // Absolute 돈 보내기: 금액·빈도·잔액 검사 + 방장 중계는 표가 있어야
     if ((d.m.t === 'nade' || d.m.t === 'c4det') && !this.nadeOk(from, isHost, d.m)) return; // 폭발물: 빈도 · 종류 · 던진 사람 위치 검사
     if (d.m.t === 'adf' && !isHost) return; // 군부대 방공: 방장만 // 돌발 사건: 방장만 · 보상 상한·받는 사람별 한도 // 거래: 보관 표 검사
+    // 방장이 묶어 보낸 위치(pb, 7명 이상 방): 안의 위치마다 서버 위치 기억을 갱신하고, 받는 사람마다 먼 사람 것은 덜 자주 넣는다 (p 와 같은 규칙)
+    if (d.m.t === 'pb') { if (!isHost || !Array.isArray(d.m.a) || d.to !== '*') return; this.pbSend(from, d.m); return; }
     const peers = this.peers(); const out = JSON.stringify({ from, m: d.m });
     // 위치(p) 메시지: 보낸 사람 위치를 기억하고, 멀리 있는 사람에게는 덜 자주 보낸다 (120m+ 절반 · 300m+ 5번에 1번)
     // → 인원이 많아도 각자 받는 양이 '가까운 사람 수'에 비례해서 늘어난다 (차를 운전 중인 위치는 줄이지 않는다)
@@ -515,6 +533,16 @@ export class GameRoom {
     }
     else if (d.to === 'host') { const h = peers.get(this.host); if (h && this.host !== from) this.send(h, out); }
     else if (typeof d.to === 'string') { const w = peers.get(d.to); if (w) this.send(w, out); }
+  }
+  pbSend(from, m) {
+    if (!this.pos) this.pos = new Map(); if (this.pos.size > MAX_PLAYERS * 3) this.pos.clear(); const P = this.pos, L = [];
+    for (const e of m.a.slice(0, 64)) { if (!e || typeof e !== 'object' || e.t !== 'p' || typeof e.f !== 'string' || !Number.isFinite(e.x) || !Number.isFinite(e.z)) continue; const q = P.get(e.f) || { x: 0, z: 0, n: 0 }; q.x = e.x; q.z = e.z; q.n++; P.set(e.f, q); L.push({ e, s: JSON.stringify(e), n: q.n, v: !!e.vs }); }
+    if (!L.length) return; const peers = this.peers(), thin = peers.size > 6, head = '{"from":' + JSON.stringify(from) + ',"m":{"t":"pb","f":' + JSON.stringify(m.f || from) + ',"a":[';
+    for (const [id, w] of peers) {
+      if (id === from) continue; const r = thin ? P.get(id) : null; const parts = [];
+      for (const it of L) { if (it.e.f === id) continue; if (r && !it.v) { const dx = Math.abs(r.x - it.e.x), dz = Math.abs(r.z - it.e.z), far = dx > 300 || dz > 300, mid = dx > 120 || dz > 120; if ((far && it.n % 5) || (mid && it.n % 2)) continue; } parts.push(it.s); }
+      if (parts.length) this.send(w, head + parts.join(',') + ']}}');
+    }
   }
   async webSocketClose(ws) { this.rl.delete(ws); await this.left(ws); }
   async webSocketError(ws) { this.rl.delete(ws); await this.left(ws); }

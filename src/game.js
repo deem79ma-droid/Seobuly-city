@@ -23045,7 +23045,7 @@ Object.assign(ABS, {
     if (S.hold && S.hold.id === ME.id) inc += 15000;
     if (inc) { ME.money += inc; toast(`사업 수입 +${fmtMoney(inc)}${S.hold && S.hold.id === ME.id ? ' (Absolute 조공 포함)' : ''}`, 2200); sfx('cash'); }
     // 세금 칙령
-    if (S.dec && S.dec.k === 'tax' && S.dec.until > t && S.dec.by !== ME.id && !this.pacted(S.dec.by, ME.id)) { const n = Math.min(3000, Math.floor(Math.max(0, ME.money) * 0.01)); if (n > 0) { ME.money -= n; if (!ABS_FAM[S.dec.by]) NET.send({ t: 'absGift', to: S.dec.by, n, why: 'tax' }); toast(`Absolute 세금 -${fmtMoney(n)} → ${this.name(S.dec.by)}`, 2400); } }
+    if (S.dec && S.dec.k === 'tax' && S.dec.until > t && S.dec.by !== ME.id && !this.pacted(S.dec.by, ME.id)) { const n = Math.min(3000, Math.floor(Math.max(0, ME.money) * 0.01)); if (n > 0) { ME.money -= n; if (!ABS_FAM[S.dec.by]) ABSPAY.send(S.dec.by, n, 'tax'); toast(`Absolute 세금 -${fmtMoney(n)} → ${this.name(S.dec.by)}`, 2400); } }
   },
   armsCheck(dt) {
     const S = this.S, d = S.dec; if (!d || d.k !== 'arms' || d.until < this.now() || d.by === ME.id || ADMIN.on || INTERIOR.cur) { this._ar = 0; return; }
@@ -23162,9 +23162,9 @@ Object.assign(ABS, {
     { ic: '', t: '수락', p: '', d: '', fn: () => this.act('pactOk', { tg: by }) }, { ic: '', t: '거절', p: '', d: '', fn: () => { } }]); },
   onResult(o) {
     if (o.how === 'vote') { const price = this._claim || 0; this._claim = 0;
-      if (o.ok) { toast(`표결 가결! 찬성 ${o.yes}/${o.need}석 — Absolute를 손에 넣었다`, 4000); if (o.bribe) for (const id of o.yv || []) { const n = Math.min(o.bribe, Math.max(0, ME.money)); if (n > 0) { ME.money -= n; NET.send({ t: 'absGift', to: id, n, why: 'vote' }); } } }
+      if (o.ok) { toast(`표결 가결! 찬성 ${o.yes}/${o.need}석 — Absolute를 손에 넣었다`, 4000); if (o.bribe) for (const id of o.yv || []) { const n = Math.min(o.bribe, Math.max(0, ME.money)); if (n > 0) { ME.money -= n; ABSPAY.send(id, n, 'vote'); } } }
       else { const back = Math.round(price * 0.9); ME.money += back; toast(`부결 — 찬성 ${o.yes || 0}/${o.need || this.NEED}석 · ${fmtMoney(back)} 돌려받음`, 3600); } }
-    else if (o.how === 'buy') { if (o.ok) { const x = Math.max(0, +o.pay || 0); if (!CARD.pay(x)) ME.money -= x; if (o.to) NET.send({ t: 'absGift', to: o.to, n: x, why: 'buy' }); toast('인수 성공 — Absolute를 손에 넣었다', 4000); } else toast(`인수 실패 — ${o.why || ''}`, 3000); }
+    else if (o.how === 'buy') { if (o.ok) { const x = Math.max(0, +o.pay || 0); if (!CARD.pay(x)) ME.money -= x; if (o.to) ABSPAY.send(o.to, x, 'buy'); toast('인수 성공 — Absolute를 손에 넣었다', 4000); } else toast(`인수 실패 — ${o.why || ''}`, 3000); }
   },
 });
 
@@ -23250,7 +23250,8 @@ const HIREHOST = {
       else if (m.t === 'absOffer' && m.to === ME.id) ABS.onOffer(m);
       else if (m.t === 'absPactAsk' && m.to === ME.id) ABS.onPactAsk(m.by, String(m.n || '???'));
       else if (m.t === 'absRes' && m.to === ME.id) ABS.onResult(m);
-      else if (m.t === 'absGift' && m.to === ME.id && f && f !== ME.id && NET.rate('absGift' + f, 6, 30)) { const n = clamp(+m.n || 0, 0, 5e8); if (n > 0) { ME.money += n; const rp = G.players.get(f); toast(`${rp ? rp.name : '누군가'}에게서 ${fmtMoney(n)} (${{ tax: 'Absolute 세금', vote: '표결 사례금', buy: 'Absolute 인수 대금' }[m.why] || '송금'})`, 3200); sfx('cash'); } }
+      else if (m.t === 'absGift' && G.isHost && f && f !== ME.id) ABSPAY.hostGot(m, f);
+      else if (m.t === 'absGiftOk' && !G.isHost && m.to === ME.id && typeof m.g === 'string' && m.g !== ME.id && NET.rate('absGift' + m.g, 6, 30)) { const n = clamp(Math.floor(+m.n || 0), 0, ABSPAY.CAP[m.why] || 0); if (n > 0) { ME.money += n; const rp = G.players.get(m.g); toast(`${rp ? rp.name : '누군가'}에게서 ${fmtMoney(n)} (${{ tax: 'Absolute 세금', vote: '표결 사례금', buy: 'Absolute 인수 대금' }[m.why] || '송금'})`, 3200); sfx('cash'); } }
       else if (m.t === 'hireReq' && G.isHost && f && f !== ME.id) { const pid = m.pid | 0, rp = G.players.get(f), p = PEDS[pid]; if ((rp && p && Math.hypot(p.x - rp.x, p.z - rp.z) < 8) || m.a === 'unguard') { if (m.a === 'guard') HIREHOST.guard(pid, f, true); else if (m.a === 'unguard') HIREHOST.guard(pid, f, false); else if (m.a === 'park') HIREHOST.park(pid); } }
       else if (m.t === 'p' && f && f !== ME.id) { const rp = G.players.get(f); if (rp && Number.isFinite(+m.ah)) rp.ah = clamp(+m.ah, 0, 1e8); }
     } catch (e) { }
@@ -23434,3 +23435,43 @@ if (typeof INVM !== 'undefined') {
 setInterval(() => { try { if (G.started && IS_TOUCH) LAYOUT3.css(); } catch (e) { } }, 500);
 
 if (window.__SBC) Object.assign(window.__SBC, { INVM, CTRL, LAYOUT3 });
+// ================= FIX27 시작 =================
+// ---- 1) Absolute 돈 보내기: 방장이 확인한 것만 받는다 ----
+// 손님 → 방장('absGift', 중계 안 함) → 방장이 '갚을 이유'(세금 칙령 · 표결 사례금 · 인수 대금)를 확인 → 'absGiftOk'(방장만 보냄)로 받는 사람에게
+const ABSPAY = {
+  CAP: { tax: 3000, vote: 5e6, buy: 5e8 }, owe: new Map(), taxT: new Map(),
+  key(a, b, w) { return a + '|' + b + '|' + w; },
+  addOwe(from, to, why, n) { if (!from || !to || !(n > 0)) return; const k = this.key(from, to, why); const L = this.owe.get(k) || []; L.push({ n: Math.floor(n), t: Date.now() }); this.owe.set(k, L); if (this.owe.size > 300) this.owe.clear(); },
+  // 보내는 쪽: 방장은 바로 'absGiftOk', 손님은 방장에게 확인 요청
+  send(to, n, why) {
+    if (!G.online || !to) return; n = Math.floor(n);
+    if (G.isHost) { this.deliver(ME.id, to, n, why); return; }
+    NET.send({ t: 'absGift', to, n, why });
+  },
+  ok(f, m) {
+    const why = m.why, n = Math.floor(+m.n || 0), to = typeof m.to === 'string' ? m.to : ''; if (!this.CAP[why] || !(n > 0) || n > this.CAP[why] || !to || to === f) return false;
+    if (why === 'tax') { const S = ABS.S, t = ABS.now(); if (!S || !S.dec || S.dec.k !== 'tax' || !(S.dec.until > t) || S.dec.by !== to) return false; const last = this.taxT.get(f) || 0; if (Date.now() - last < 45000) return false; this.taxT.set(f, Date.now()); return true; }
+    const k = this.key(f, to, why), L = this.owe.get(k); if (!L) return false; const now = Date.now(); while (L.length && now - L[0].t > 120000) L.shift(); const i = L.findIndex(x => x.n >= n); if (i < 0) return false; L.splice(i, 1); if (!L.length) this.owe.delete(k); return true;
+  },
+  hostGot(m, f) { if (!this.ok(f, m)) { console.warn('absGift 거부', f, m.why, m.n); return; } this.deliver(f, m.to, Math.floor(+m.n), m.why); },
+  deliver(g, to, n, why) {
+    if (to === ME.id) { if (g === ME.id) return; ME.money += n; const rp = G.players.get(g); toast(`${rp ? rp.name : '누군가'}에게서 ${fmtMoney(n)} (${{ tax: 'Absolute 세금', vote: '표결 사례금', buy: 'Absolute 인수 대금' }[why]})`, 3200); sfx('cash'); return; }
+    NET.send({ t: 'absGiftOk', to, n, why, g });
+  },
+};
+{
+  // 방장만 보내는 Absolute 메시지: 손님이 보낸 것은 방장이 중계하지 않고, 받는 쪽도 방장이 보낸 것만 쓴다
+  const HO = ['abs', 'absNews', 'absHold', 'absSeason', 'absVote', 'absOffer', 'absPactAsk', 'absRes', 'absGiftOk'];
+  for (const t of HO) { HOST_ONLY.add(t); NO_RELAY.add(t); } NO_RELAY.add('absGift');
+  // 아래 처리기는 기본 onData 뒤에 따로 돌기 때문에 여기서 한 번 더 막는다 (방장 연결 · 방장 이름)
+  const od = NET.onData; NET.onData = function (m, conn) {
+    if (m && typeof m.t === 'string' && HO.includes(m.t) && (G.isHost || (conn && this.hostConn && conn !== this.hostConn) || (m.f && m.f !== G.hostId))) return;
+    return od.apply(this, arguments);
+  };
+  // 표결·인수 결과가 나오면 '갚을 돈'을 방장이 적어 둔다
+  const rs = ABS.result; ABS.result = function (to, o) {
+    try { if (o && o.ok && o.how === 'vote' && o.bribe > 0) for (const id of o.yv || []) ABSPAY.addOwe(to, id, 'vote', Math.min(o.bribe, ABSPAY.CAP.vote)); if (o && o.ok && o.how === 'buy' && o.to) ABSPAY.addOwe(to, o.to, 'buy', Math.max(0, +o.pay || 0)); } catch (e) { }
+    return rs.apply(this, arguments);
+  };
+}
+// ================= FIX27 끝 =================
