@@ -9547,10 +9547,10 @@ const UI = {
     if (this.zoneImg) x.drawImage(this.zoneImg, ox + HM.x0 * k, oy + HM.z0 * k, ww * k, wh * k);
     x.textAlign = 'center'; x.textBaseline = 'middle';
     for (const [id, R] of Object.entries(REGIONS)) { if (id === 'sea') continue; const p = P(R.cx, R.cz); x.font = '900 24px "Black Han Sans",sans-serif'; x.lineWidth = 5; x.strokeStyle = 'rgba(0,0,0,.7)'; x.globalAlpha = 0.85; x.strokeText(R.name, p[0], p[1] - 40); x.fillStyle = R.color; x.fillText(R.name, p[0], p[1] - 40); x.globalAlpha = 1; }
-    for (const M of MOUNTAINS) { const p = P(M.px ?? M.x, M.pz ?? M.z); x.beginPath(); x.moveTo(p[0], p[1] - 9); x.lineTo(p[0] - 9, p[1] + 6); x.lineTo(p[0] + 9, p[1] + 6); x.closePath(); x.fillStyle = '#8a7a5a'; x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#fff'; x.stroke(); x.font = 'bold 13px "Noto Sans KR",sans-serif'; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,.75)'; const t = `${M.n} ${M.hj}${M.top ? ' ' + M.top + 'm' : ''}`; x.strokeText(t, p[0], p[1] + 18); x.fillStyle = '#f2ead0'; x.fillText(t, p[0], p[1] + 18); }
+    for (const M of MOUNTAINS) { const p = P(M.px ?? M.x, M.pz ?? M.z); x.beginPath(); x.moveTo(p[0], p[1] - 9); x.lineTo(p[0] - 9, p[1] + 6); x.lineTo(p[0] + 9, p[1] + 6); x.closePath(); x.fillStyle = '#8a7a5a'; x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#fff'; x.stroke(); x.font = 'bold 13px "Noto Sans KR",sans-serif'; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,.75)'; const t = `${M.n}${M.top ? ' ' + M.top + 'm' : ''}`; x.strokeText(t, p[0], p[1] + 18); x.fillStyle = '#f2ead0'; x.fillText(t, p[0], p[1] + 18); }
     const myD = districtAt(anchorOf(ME).x, anchorOf(ME).z);
-    for (const D of DISTRICTS) { const p = P(D.cx, D.cz); const col = DISTRICT_COLORS[D.id - 1]; x.beginPath(); x.arc(p[0], p[1], 11, 0, TAU); x.fillStyle = D.id === myD ? '#fff' : 'rgba(0,0,0,.72)'; x.fill(); x.lineWidth = 2.5; x.strokeStyle = col; x.stroke(); x.fillStyle = D.id === myD ? '#000' : '#fff'; x.font = 'bold 12px sans-serif'; x.fillText(D.id, p[0], p[1] + 0.5); x.font = 'bold 12.5px "Noto Sans KR",sans-serif'; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,.8)'; x.strokeText(D.name, p[0], p[1] + 21); x.fillStyle = col; x.fillText(D.name, p[0], p[1] + 21); }
-    { const myG = dongAt(anchorOf(ME).x, anchorOf(ME).z); for (const r in DONG_SEEDS) DONG_SEEDS[r].forEach((q, i) => { const p = P(q[0], q[1] - 70); const here = myG && myG.region === r && myG.i === i; x.font = 'bold 14px "Noto Sans KR",sans-serif'; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,.85)'; const t = `${CITY_NAME[r]} ${String.fromCharCode(65 + i)}동`; x.strokeText(t, p[0], p[1]); x.fillStyle = here ? '#ffe27a' : 'rgba(255,255,255,.85)'; x.fillText(t, p[0], p[1]); }); }
+    for (const D of DISTRICTS) { const p = P(D.cx, D.cz); const col = DISTRICT_COLORS[D.id - 1]; x.beginPath(); x.arc(p[0], p[1], 11, 0, TAU); x.fillStyle = D.id === myD ? '#fff' : 'rgba(0,0,0,.72)'; x.fill(); x.lineWidth = 2.5; x.strokeStyle = col; x.stroke(); x.fillStyle = D.id === myD ? '#000' : '#fff'; x.font = 'bold 12px sans-serif'; x.fillText(D.id, p[0], p[1] + 0.5); if (MZ.z >= 1.6) { x.font = 'bold 12.5px "Noto Sans KR",sans-serif'; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,.8)'; x.strokeText(D.name, p[0], p[1] + 21); x.fillStyle = col; x.fillText(D.name, p[0], p[1] + 21); } }
+    if (MZ.z >= 2.5) { const myG = dongAt(anchorOf(ME).x, anchorOf(ME).z); for (const r in DONG_SEEDS) DONG_SEEDS[r].forEach((q, i) => { const p = P(q[0], q[1] - 70); const here = myG && myG.region === r && myG.i === i; x.font = 'bold 14px "Noto Sans KR",sans-serif'; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,.85)'; const t = `${String.fromCharCode(65 + i)}동`; x.strokeText(t, p[0], p[1]); x.fillStyle = here ? '#ffe27a' : 'rgba(255,255,255,.85)'; x.fillText(t, p[0], p[1]); }); }
     for (const f of FACILITIES) { const p = P(f.x, f.z); mapBadge(x, f.type, p[0], p[1], 17); }
     for (const p of PLOTS) { const s = P(p.x, p.z); mapBadge(x, p.state === 'empty' ? 'plotEmpty' : p.state === 'building' ? 'plotBuild' : p.owner === ME.id ? 'plotMine' : 'plotOther', s[0], s[1], 14); }
     for (const v of vehicles.values()) if (v.owner === ME.id) { const s = P(v.x, v.z); mapBadge(x, 'car', s[0], s[1], 16); }
@@ -12029,7 +12029,7 @@ const MOUNT = {
   tick(dt) {
     if ((this._t -= dt) > 0) return; this._t = 1; if (!G.started) return;
     const a = anchorOf(ME); const M = mountainAt(a.x, a.z);
-    if (M !== this.cur) { this.cur = M; if (M) { toast(`${M.hj} ${M.n} — ${M.d}`, 4000); } }
+    if (M !== this.cur) { this.cur = M; if (M) { toast(`${M.n} — ${M.d}`, 4000); } }
     if (M && M.px !== undefined && !M._sum && Math.hypot(a.x - M.px, a.z - M.pz) < 8) { M._sum = 1; announce(`${M.hj}`, `${M.n} 정상 · 해발 ${M.top}m`); }
   },
 };
@@ -22437,7 +22437,7 @@ const LOBBYART = {
     c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = s * 0.2; c.shadowOffsetY = s * 0.06; t('ABSOLUTE', 0, s, '#ffffff', s * 0.16); c.shadowBlur = 0; c.shadowOffsetY = 0;
     const g = c.createLinearGradient(0, s * 0.9, 0, s * 1.9); g.addColorStop(0, '#ffe14a'); g.addColorStop(1, '#ff7a2a'); t('THING', s * 0.92, s * 0.95, g, s * 0.15);
     c.font = `900 ${s * 0.95}px "Black Han Sans",Impact,sans-serif`; const tw2 = c.measureText('THING').width;
-    const sub = typeof I18N !== 'undefined' && I18N.lang === 'en' ? 'THE SEBELLION UNION · ONLINE' : '절대적인 무언가 · SEBELLION UNION'; c.font = `900 ${Math.round(s * 0.24)}px "Noto Sans KR",sans-serif`; const bw = c.measureText(sub).width + s * 0.4; const bx = Math.min(tw2 + s * 0.25, s * 2.6); c.fillStyle = '#ff2a6a'; c.fillRect(bx, s * 1.25, bw, s * 0.38); c.fillStyle = '#fff'; c.fillText(sub, bx + s * 0.2, s * 1.31);
+    const sub = typeof I18N !== 'undefined' && I18N.lang === 'en' ? 'THE SEBELLION UNION · ONLINE' : '절대적인 무언가 · SEBELLION UNION'; c.font = `900 ${Math.round(s * 0.24)}px "Noto Sans KR",sans-serif`; const bw = c.measureText(sub).width + s * 0.4; const bx = s * 0.08, by = s * 1.98; c.fillStyle = '#ff2a6a'; c.fillRect(bx, by, bw, s * 0.38); c.fillStyle = '#fff'; c.fillText(sub, bx + s * 0.2, by + s * 0.06); void tw2;
     c.restore();
   },
   // 시작 화면에 붙이기
@@ -22642,7 +22642,7 @@ body.driving #nwBadge,body.photoMode #nwBadge{display:none}`;
     const el = this.el; el.style.display = G.started && !UI.mapOpen ? '' : 'none'; if (!G.started) return;
     const t = this.tier, T = this.TIERS[t], N = this.TIERS[t + 1]; const k = N ? clamp((this.nw - T[0]) / (N[0] - T[0]), 0, 1) : 1; const rank = this.roomRank();
     const h = `${this.fmt(this.nw)}|${T[1]}|${Math.round(k * 100)}|${rank}`; if (el._h === h) return; el._h = h; el.style.setProperty('--tc', T[2]);
-    el.querySelector('b').textContent = this.fmt(this.nw); el.querySelector('i').textContent = T[1]; el.querySelector('s').style.width = Math.round(k * 100) + '%';
+    el.querySelector('b').textContent = Math.abs(this.nw - (ME.money | 0)) < 1 ? '' : '순자산 ' + this.fmt(this.nw); el.querySelector('i').textContent = T[1]; el.querySelector('s').style.width = Math.round(k * 100) + '%';
     el.querySelector('.r2').textContent = N ? `다음 ${N[1]}까지 ${this.fmt(N[0] - this.nw)}${rank ? ` · 방 ${rank}위` : ''}` : `최종 목표 달성!${rank ? ` · 방 ${rank}위` : ''}`;
   },
   roomList() { const L = [{ n: ME.name, v: this.nw, me: true, t: this.tier }]; for (const rp of G.players.values()) if (Number.isFinite(rp.nw)) L.push({ n: rp.name || '?', v: rp.nw, t: rp.nt | 0 }); return L.sort((a, b) => b.v - a.v); },
@@ -23474,4 +23474,60 @@ const ABSPAY = {
     return rs.apply(this, arguments);
   };
 }
+// ---- 3) PC: 재산 상자는 오른쪽 위(돈·튜토리얼) 상자들 아래에 ----
+setInterval(() => { try { const el = WEALTH.el; if (!el || !G.started || IS_TOUCH) return; const t = document.getElementById('topR'); if (!t) return; let b = 0; for (const c of t.children) { if (!c.offsetParent) continue; const r = c.getBoundingClientRect(); if (r.height > 2) b = Math.max(b, r.bottom); } for (const id of ['quest', 'tutBox', 'tut']) { const q = document.getElementById(id); if (q && q.offsetParent) { const r = q.getBoundingClientRect(); if (r.right > innerWidth - 260 && r.top < 260) b = Math.max(b, r.bottom); } } const top = Math.round(b + 6) + 'px'; if (el.style.top !== top) el.style.top = top; } catch (e) { } }, 400);
+// ---- 5) 화면 다듬기: 무게 글씨는 소지품 칸 왼쪽 · 시작 화면 버튼 항상 보이게 · 제목과 언어 버튼 안 겹치게 ----
+{
+  const st = document.createElement('style'); st.textContent = `#hb .kg{left:-8px!important;top:50%!important;transform:translate(-100%,-50%)!important;background:rgba(10,12,20,.55);padding:3px 6px;border-radius:6px}
+#lobby .card>div:first-child{padding-top:30px}
+@media (max-height:520px),(max-width:600px){#lobby .card>div:first-child{padding-top:44px}}
+#lobby .card .lobbyGo{position:sticky;bottom:-1px;z-index:3;margin-top:8px;padding:8px 0 4px;background:linear-gradient(180deg,rgba(6,7,12,0),rgba(6,7,12,.96) 18%)}`;
+  document.head.appendChild(st);
+  const mark = () => { const q = document.getElementById('quickBtn'); if (q && q.parentElement) q.parentElement.classList.add('lobbyGo'); };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', mark); else mark();
+}
+// ---- 4) 큰 지도: 글씨가 겹치면 먼저 그린 것(지역 > 산 > 구역 > 동 > 그 밖)만 남긴다 ----
+{
+  const dbm = UI.drawBigMap; UI.drawBigMap = function () {
+    const cv = $('#bigmapC'); const x = cv && cv.getContext('2d'); if (!x) return dbm.apply(this, arguments);
+    const boxes = [], dec = new Map(), F = x.fillText, S = x.strokeText;
+    const ok = (t, px, py) => { t = String(t); const k = t + '|' + Math.round(px) + '|' + Math.round(py); if (dec.has(k)) return dec.get(k); const fs = +(/(\d+(?:\.\d+)?)px/.exec(x.font) || [0, 12])[1]; const w = x.measureText(t).width; const al = x.textAlign; const x0 = al === 'center' ? px - w / 2 : al === 'right' || al === 'end' ? px - w : px; const y0 = x.textBaseline === 'top' ? py : x.textBaseline === 'bottom' ? py - fs : py - fs / 2; const b = [x0 - 2, y0 - 1, x0 + w + 2, y0 + fs + 1]; let r = true; if (t.length > 2) for (const o of boxes) if (b[0] < o[2] && o[0] < b[2] && b[1] < o[3] && o[1] < b[3]) { r = false; break; } if (r) boxes.push(b); dec.set(k, r); return r; };
+    // 큰 이름(지역·구역)은 맨 나중에 다시 그려서 아이콘에 덮이지 않게 한다
+    const later = []; const big = (t) => String(t).length > 2 && +(/(\d+(?:\.\d+)?)px/.exec(x.font) || [0, 12])[1] >= 13;
+    const snap = () => ({ font: x.font, fillStyle: x.fillStyle, strokeStyle: x.strokeStyle, lineWidth: x.lineWidth, textAlign: x.textAlign, textBaseline: x.textBaseline, globalAlpha: x.globalAlpha, lineJoin: x.lineJoin, shadowBlur: x.shadowBlur, shadowColor: x.shadowColor, tf: x.getTransform() });
+    const EN = typeof I18N !== 'undefined' && I18N.lang === 'en'; const tr = (t) => EN && typeof t === 'string' ? t.replace(/^([A-Z])동$/, 'Blk $1') : t;
+    x.fillText = function (t, px, py, mw) { t = tr(t); if (!ok(t, px, py)) return; if (big(t)) { later.push(['f', snap(), t, px, py, mw]); return; } return mw === undefined ? F.call(this, t, px, py) : F.call(this, t, px, py, mw); };
+    x.strokeText = function (t, px, py, mw) { t = tr(t); if (!ok(t, px, py)) return; if (big(t)) { later.push(['s', snap(), t, px, py, mw]); return; } return mw === undefined ? S.call(this, t, px, py) : S.call(this, t, px, py, mw); };
+    try { return dbm.apply(this, arguments); } finally {
+      delete x.fillText; delete x.strokeText;
+      if (later.length) { x.save(); try { for (const [k, st, t, px, py, mw] of later) { const { tf, ...o } = st; Object.assign(x, o); x.setTransform(tf); const fn = k === 'f' ? F : S; if (mw === undefined) fn.call(x, t, px, py); else fn.call(x, t, px, py, mw); } } catch (e) { } x.restore(); }
+    }
+  };
+}
+// ---- 5) 한국어 화면에서는 지명을 한국어로 (영어 화면은 그대로 영어) ----
+// 화면 글자(DOM) · 캔버스 글씨(지도 · 표지판 · 말풍선) 모두 같은 표로 바꾼다
+const KONAME = {
+  L: [['Sebellion Capital', '세벨리온 수도'], ['Sebellion Union', '세벨리온 연합'], ['Union Capitol', '연합 의사당'], ['Capitol Hill', '의사당 언덕'], ['Capital North', '수도 북부'], ['Capital South', '수도 남부'], ['Ironhaven Docks', '아이언헤이븐 부두'], ['Ironhaven Foundry', '아이언헤이븐 제철소'], ['Ironhaven', '아이언헤이븐'], ['Sebellion', '세벨리온'],
+    ['Event Plaza', '이벤트광장'], ['EVENT PLAZA', '이벤트광장'], ['Seobuly Central', '서불리 중앙'], ['Seobuly North', '서불리 북부 주거지'], ['Seobuly Financial District', '서불리 금융가'], ['Seobuly Downtown', '서불리 다운타운'], ['Seobuly South Market', '서불리 남부 상가'], ['Seobuly Harbor', '서불리 항구'], ['Seobuly', '서불리'],
+    ['Jiolle West Industrial', '지올르 서부 공단'], ['Jiolle Logistics Park', '지올르 물류단지'], ['Jiolle Residential', '지올르 주택가'], ['Jiolle', '지올르'], ['Kaengjibe Market', '캥지베 시장통'], ['Kaengjibe', '캥지베'], ['Red Crew Turf', '레드 크루 구역'], ['Blue Dogs Turf', '블루 독스 구역'], ['Red Crew', '레드 크루'], ['Blue Dogs', '블루 독스'],
+    ['Disan Bay Lakeside', '디산베이 호숫가'], ['Disan Bay Town', '디산베이 읍내'], ['Disan Bay Ranch', '디산베이 목장'], ['Disan Bay', '디산베이'], ['Simone Island', '시모느 아일랜드'], ['Simone', '시모느'], ['Kualpsd Ski Village', '쿠알프스드 스키 마을'], ['Kualpsd Snow Peaks', '쿠알프스드 설봉 지대'], ['Kualpsd Ice Lake', '쿠알프스드 빙호'], ['Kualpsd', '쿠알프스드'],
+    ['Chigakeren Old Town', '치가커렌 구시가'], ['Chigakeren Oasis', '치가커렌 오아시스'], ['Chigakeren Mesa Canyon', '치가커렌 메사 협곡'], ['Chigakeren', '치가커렌'], ['Agaton Island', '아가톤섬'], ['Agaton', '아가톤'], ['Plaza', '광장']],
+  rx: null, cache: new Map(), on: false,
+  init() {
+    try { this.on = !(typeof I18N !== 'undefined' && I18N.lang === 'en'); } catch (e) { this.on = true; } if (!this.on) return;
+    const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); const M = new Map(this.L); this.M = M;
+    this.rx = new RegExp('\\b(' + this.L.map(x => x[0]).sort((a, b) => b.length - a.length).map(esc).join('|') + ')\\b', 'g');
+    const T = (s) => this.tr(s);
+    for (const P of [CanvasRenderingContext2D.prototype, typeof OffscreenCanvasRenderingContext2D !== 'undefined' ? OffscreenCanvasRenderingContext2D.prototype : null]) { if (!P) continue; for (const k of ['fillText', 'strokeText', 'measureText']) { const o = P[k]; P[k] = function (t, ...a) { return o.call(this, typeof t === 'string' ? T(t) : t, ...a); }; } }
+    const node = (n) => { if (n.nodeType === 3) { const v = n.nodeValue; if (v && v.length > 3 && /[A-Z]/.test(v)) { const r = T(v); if (r !== v) n.nodeValue = r; } return; } if (n.nodeType !== 1 || /^(INPUT|TEXTAREA|SCRIPT|STYLE)$/.test(n.tagName) || n.id === 'chatLog' || n.id === 'chatIn') return; for (const c of n.childNodes) node(c); };
+    node(document.body); new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') node(m.target); else for (const n of m.addedNodes) node(n); } }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  },
+  tr(s) { if (!this.on || !this.rx || s.length < 4 || !/[A-Z]/.test(s)) return s; let r = this.cache.get(s); if (r === undefined) { this.rx.lastIndex = 0; r = s.replace(this.rx, m => this.M.get(m) || m); if (this.cache.size > 4000) this.cache.clear(); this.cache.set(s, r); } return r; },
+};
+try { KONAME.init(); } catch (e) { console.warn('koname', e); }
+// ---- 5b) 영어 화면: 재산 상자 등에 남던 한국어 조각 ----
+try {
+  const won = (n) => { n = Math.round(n); return n >= 1e9 ? (n / 1e9).toFixed(n % 1e9 ? 1 : 0) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(n % 1e6 ? 1 : 0) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n % 1e3 ? 1 : 0) + 'K' : '' + n; };
+  I18N.RX.unshift([/다음 (.+?)까지 (₩[\d.,]+[만억]?)/g, 'Next: $1 — $2 to go'], [/₩([\d.]+)억/g, (m, n) => '₩' + won(+n * 1e8)], [/₩([\d.]+)만/g, (m, n) => '₩' + won(+n * 1e4)], [/내 의석/g, 'my seats'], [/([A-Z])동(?![가-힣])/g, 'Blk $1'], [/방 (\d+)위/g, 'room #$1']);
+} catch (e) { }
 // ================= FIX27 끝 =================
