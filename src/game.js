@@ -24771,6 +24771,7 @@ var ACCTG = {
   const il0 = ACCT.initLobby; ACCT.initLobby = function () { const r = il0.apply(this, arguments); try { ACCTG.lobbyNote(); } catch (e) { } return r; };
   const st0 = ACCT.set; ACCT.set = function () { const r = st0.apply(this, arguments); try { ACCTG.lobbyNote(); } catch (e) { } return r; };
   const lo0 = ACCT.logout; ACCT.logout = async function () { const r = await lo0.apply(this, arguments); ACCTG.tix = ''; try { ACCTG.lobbyNote(); } catch (e) { } return r; };
+  setTimeout(() => { try { if (!G.started) ACCTG.lobbyNote(); } catch (e) { } }, 0); setTimeout(() => { try { if (!G.started) ACCTG.lobbyNote(); } catch (e) { } }, 1500);
   { const st = document.createElement('style'); st.textContent = '.needAcct{opacity:.55;filter:saturate(.4)} .needAcct:hover{opacity:.7}'; document.head.appendChild(st); }
   // 계정: 60초마다 자동 저장 (나갈 때는 원래 있던 마지막 저장 + 끝남 표시)
   setInterval(() => { try { if (G.started && ACCT.on && !ACCT.offline) ACCTG.saveNow(false); } catch (e) { } }, 60000);
