@@ -24832,5 +24832,11 @@ if (window.__SBC) Object.assign(window.__SBC, { ACCT, ACCTG, NET });
   };
   // 방장 권한을 받으려는 관리자 증명은 ON일 때만 (OFF면 서명하지 않는다 — 원래 prove가 on && sk 를 확인)
 }
+// (g2) 손님 기기 저장 점검: 진행 상황(저장·세상·경제·부자 기록·내 기록·Absolute·백업)은 손님이면 기기에 쓰지 않는다
+// (언어·그래픽 품질·감도·설정·단축칸·알림·앨범 같은 설정/개인 물건은 그대로 저장)
+{
+  const PROG = new Set(['sbc3d_save', 'sbc3d_world', 'sbc3d_econ', 'sbc3d_wealth', 'sbc3d_rec', 'sbc3d_abs', 'sbc3d_baks']);
+  const si = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (this === window.localStorage && PROG.has(k) && !(typeof ACCT !== 'undefined' && ACCT.on)) return; return si.call(this, k, v); };
+}
 if (window.__SBC) Object.assign(window.__SBC, { ADMIN });
 // ================= FIX27 끝 =================
