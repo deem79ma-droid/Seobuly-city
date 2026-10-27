@@ -1,4 +1,4 @@
-// @v 2026102601
+// @v 2026102701
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -6222,7 +6222,7 @@ function pedFight(p, dt) {
   const W = WEAPONS[p.weapon]; const ranged = !W.melee;
   // 경찰은 범죄 정도에 맞게: ★4 이상은 권총, 그 아래는 테이저·마취총(경고 먼저) → 쓰러지면 다가가 수갑
   const tw0 = p.target.kind === 'me' ? ME.wanted : p.target.kind === 'player' ? (G.players.get(p.target.id)?.wanted || 0) : 9;
-  const nl = p.kind === 'police' && ranged && p.target.kind !== 'ped' && tw0 < 4 && typeof POLRX !== 'undefined';
+  const nl = p.kind === 'police' && ranged && p.target.kind !== 'ped' && !polLethal(p.target) && typeof POLRX !== 'undefined';
   const want = nl ? (POLRX.stunned(p) ? 1.2 : 9) : ranged ? (p.kind === 'police' ? 14 : 11) : 1.3;
   p.yaw = dampAng(p.yaw, Math.atan2(dx, dz), 8, dt);
   const cop = p.kind === 'police';
@@ -6235,7 +6235,7 @@ function pedFight(p, dt) {
   p.aiming = ranged && d < 60;
   // police: low wanted → melee only
   const tgtWanted = p.target.kind === 'me' ? ME.wanted : p.target.kind === 'player' ? (G.players.get(p.target.id)?.wanted || 0) : 9;
-  const useGun = ranged && !(p.kind === 'police' && tgtWanted < 4 && p.target.kind !== 'ped'); // 경찰 총은 ★4부터
+  const useGun = ranged && !(p.kind === 'police' && !polLethal(p.target) && p.target.kind !== 'ped'); // 경찰 실탄은 살인 5회 이상인 사람에게만
   if (p.fireT <= 0 && nl && !POLRX.stunned(p) && d < 13 && d > 2.2) { const mode = POLRX.mode(p); POLRX.shootNL(p, mode === 'gun' ? 'tranq' : mode, tp, d); }
   else if (p.fireT <= 0) {
     if (useGun && d < 70) {
@@ -6900,7 +6900,7 @@ function sendDmg(msg) { NET.send(msg); if (G.isHost && typeof POLICE !== 'undefi
 function notifyPlayer(id, msg) { if (id === ME.id) handlePersonal(msg); else { msg.to = id; NET.send(msg); } }
 function handlePersonal(m) {
   if (m.t === 'stun') { STUN.hit(m.k === 'taser' ? 'taser' : 'tranq'); return; }
-  if (m.t === 'wanted') { addWanted(clamp(+m.add | 0, 0, 5)); if (m.c === 'assault') JOBS.crime('assault', true); else if (m.c === 'animal') { JOBS.crime('animal'); toast('목격자가 동물 학대로 신고했다', 3500); } } // 폭행은 범죄 기록도 남는다
+  if (m.t === 'wanted') { if (!(CRIMES[m.c] && CRIMES[m.c].c === 1)) addWanted(clamp(+m.add | 0, 0, 5)); if (m.c === 'assault') JOBS.crime('assault', true); else if (m.c === 'animal') { JOBS.crime('animal'); toast('목격자가 동물 학대로 신고했다', 3500); } } // 폭행은 범죄 기록도 남는다
   if (m.t === 'grudge') { ME.grudge[m.g] = G.t + 90; if (!ME._gT || G.t - ME._gT > 10) { toast(m.g === 'gangA' ? '레드 크루가 너를 노린다!' : '블루 독스가 너를 노린다!'); ME._gT = G.t; } }
   if (m.t === 'kill') { ME.kills++; JOBS.onKill(m.k); }
   if (m.t === 'robRes') onRobResult(m);
@@ -6925,7 +6925,7 @@ function damageArea(x, y, z, r, dmg, by) {
 }
 function addWanted(n) {
   if (!ADMIN.on && typeof regionAt === 'function' && regionAt(anchorOf(ME).x, anchorOf(ME).z) === 'agaton') { if (n > 0 && G.t > (ME._noCopT || 0)) { ME._noCopT = G.t + 20; toast('Agaton Island엔 경찰이 없다 — 수배는 되지 않는다', 3000); } return; }
-  const before = ME.wanted; ME.wanted = clamp(ME.wanted + n, 0, 5); ME.wantedCool = 0; if (ME.wanted > before) { UI.updateStars(true); if (ME.wanted >= 5 && before < 5) CINE_EV.wanted5(); if (ME.wanted >= 3 && before < 3) toast('경찰이 발포를 허가했다!'); }
+  const before = ME.wanted; ME.wanted = clamp(ME.wanted + n, 0, 5); ME.wantedCool = 0; if (ME.wanted > before) { UI.updateStars(true); if (ME.wanted >= 5 && before < 5) CINE_EV.wanted5(); if (ME.wanted >= 3 && before < 3) toast(polLethal({ kind: 'me' }) ? '살인 5회 이상 — 경찰이 실탄 발포를 허가했다!' : '경찰이 마취총을 꺼냈다', 3000); }
 }
 // ----- combat -----
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _m = new THREE.Vector3();
@@ -11221,7 +11221,7 @@ const CRIME_CLASS = { 1: '경범죄', 2: '중범죄', 3: '강력범죄' };
 // 법전: 죄목별 등급·벌금·형량 표 (경찰서 메뉴)
 function lawbookHtml() {
   const rows = Object.values(CRIMES).sort((x, y) => x.c - y.c || x.s - y.s).map(c => `<div class="vr"><span>[${CRIME_CLASS[c.c]}] ${c.name}</span><b>${c.s}초 · 벌금 ${fmtMoney(c.f)}</b></div>`).join('');
-  return rows + '<div class="vr"><span>경찰 장비</span><b>경범죄 테이저 · 중범죄 마취총 · 강력범죄·무장 용의자 권총</b></div><div class="vr"><span>경범죄 처분</span><b>초범 ★1은 구속 대신 범칙금</b></div><div class="vr"><span>수감 · 탈옥</span><b>죄수복(주황) · 탈옥해도 유지 · 형기 만료 시 사복 반환</b></div><div class="vr"><span>범죄자 표시</span><b>이름표 주황색</b></div><div class="vr"><span>재범 가중</span><b>같은 죄 반복 시 +25%씩 (최대 2배)</b></div><div class="vr"><span>자수 감경</span><b>수배 없이 자수하면 형량 30% 감경</b></div><div class="vr"><span>상습범</span><b>전과 3범 이상 벌금 1.5배</b></div><div class="vr"><span>합의</span><b>경상 1회 · 초범은 경고</b></div>';
+  return rows + '<div class="vr"><span>경찰 장비</span><b>스토킹·협박 테이저 · 그 밖의 중범죄·강력범죄 마취총 · 살인 5회 이상만 실탄</b></div><div class="vr"><span>경범죄 처분</span><b>수배 없이 범칙금 (휴대폰 문자로 고지)</b></div><div class="vr"><span>수감 · 탈옥</span><b>죄수복(주황) · 탈옥해도 유지 · 형기 만료 시 사복 반환</b></div><div class="vr"><span>범죄자 표시</span><b>이름표 주황색</b></div><div class="vr"><span>재범 가중</span><b>같은 죄 반복 시 +25%씩 (최대 2배)</b></div><div class="vr"><span>자수 감경</span><b>수배 없이 자수하면 형량 30% 감경</b></div><div class="vr"><span>상습범</span><b>전과 3범 이상 벌금 1.5배</b></div><div class="vr"><span>합의</span><b>경상 1회 · 초범은 경고</b></div>';
 }
 const JOB_LIST = [
   { id: 'none', icon: '', name: '무직', d: '자유롭게 생활' },
@@ -11398,7 +11398,7 @@ const JOBS = {
     if (ADMIN.on) return; const c = CRIMES[kind]; if (!c) return;
     if (quiet) { if (G.t < (this._qc || 0)) return; this._qc = G.t + 15; } // 폭행처럼 자주 생기는 건 15초에 한 번만
     const was = this.criminal(); this.cnt = this.cnt || {}; const n = this.cnt[kind] = (this.cnt[kind] || 0) + 1; this.priorsN = (this.priorsN | 0) + 1;
-    ME.crimeC = Math.max(ME.crimeC | 0, c.c); // 이번 수배의 가장 무거운 범죄 등급 (경찰 장비 선택)
+    ME.crimeC = Math.max(ME.crimeC | 0, kind === 'stalk' || kind === 'threat' ? 1 : c.c); // 이번 수배의 가장 무거운 범죄 등급 (경찰 장비 선택) · 스토킹·협박은 테이저
     REP.add(-clamp(c.s / 6, 2, 25) * (quiet ? 0.4 : 1), c.name);
     const rm = (typeof RULES !== 'undefined' ? RULES.crimeAt(ME.x, ME.z) : 1) || 1; const mul = 1 + Math.min(1, (n - 1) * 0.25); const add = Math.round(c.s * mul * rm / 5) * 5; this.record += add; /* 지역 규정 배율 적용 */
     if (n >= 2 && !quiet) toast(`상습 ${c.name} ${n}회째 — 형량 가중 x${mul.toFixed(2)}`, 3000); this.witness(kind === 'army' ? 6 : kind === 'murder' ? 8 : 3);
@@ -12646,7 +12646,7 @@ const CINE = {
   enabled() { try { return localStorage.getItem('sbc3d_cine') !== '0'; } catch (e) { return true; } },
   setEnabled(v) { try { localStorage.setItem('sbc3d_cine', v ? '1' : '0'); } catch (e) { } if (!v) this.stop(); },
   // 지금 카메라 컷신을 틀어도 되는 상황인가
-  safe() { return G.started && !ME.dead && !ME.wanted && !(ME.vehicle && Math.abs(ME.vehicle.speed) > 3) && !UI.menuOpen && !JOBS.chan && !(HOUSE.picking); },
+  safe() { return G.started && !ME.dead && !ME.wanted && !INTERIOR.cur && !(typeof METRO !== 'undefined' && (METRO.isUnder || METRO.ride)) && !(typeof SUB2 !== 'undefined' && SUB2.on) && !(ME.vehicle && Math.abs(ME.vehicle.speed) > 3) && !UI.menuOpen && !JOBS.chan && !(HOUSE.picking); },
   // ---------- 화면 요소 ----------
   init() {
     if (this.el) return;
@@ -13245,7 +13245,7 @@ const TRAFFIC_LAW = {
   fine(amt, why, crimeWanted) {
     if (G.t < this.cool) return; this.cool = G.t + 25; amt = Math.round(amt * RULES.at(ME.x, ME.z).fine / 100) * 100; // 지역 규정 벌금 배율
     const cop = this.copsNear(ME.x, ME.z, 70);
-    if (cop && crimeWanted) { addWanted(1); toast(`교통경찰에게 걸렸다 — ${why} · 수배 ★`, 4000); sfx('siren'); }
+    if (cop && crimeWanted) { toast(`교통경찰에게 걸렸다 — ${why}`, 4000); sfx('siren'); }
     const pay = CREDIT.fine(amt);
     toast(`[${cop ? '교통경찰' : '단속 카메라'}] ${why} — 범칙금 ${fmtMoney(amt)}`, 4500); sfx('error');
     NET.send({ t: 'chat', m: `${ME.name} — ${why} 단속 (범칙금 ${fmtMoney(amt)})`, sys: 1, quiet: 1 });
@@ -13709,7 +13709,7 @@ const LAWX = {
     if (exceptId !== ME.id && !ME.dead && Math.hypot(ME.x - x, ME.z - z) < r) return ME;
     return null;
   },
-  report(p, crime, stars, line) { if (p && p.char && line) p.char.say(line, 3.5); if (p && p.id !== undefined && PEDS[p.id] === p) pedAction(p, 'flee'); JOBS.crime(crime); addWanted(stars); },
+  report(p, crime, stars, line) { if (p && p.char && line) p.char.say(line, 3.5); if (p && p.id !== undefined && PEDS[p.id] === p) pedAction(p, 'flee'); JOBS.crime(crime); if (!(CRIMES[crime] && CRIMES[crime].c === 1)) addWanted(stars); },
   // 같이 춤추자 → 거절할 수도 있다 · 계속 조르면 도망치고 스토킹으로 의심
   askDance(p, d) {
     const r = this.asks[p.id] && G.t - this.asks[p.id].t < 120 ? this.asks[p.id] : (this.asks[p.id] = { n: 0, t: 0 });
@@ -14072,7 +14072,7 @@ const CARKEY = {
       JOBS.crime('pickpocket', true);
     } else {
       sfx('error'); if (p.char) p.char.say('어, 어? 도둑이야!!', 2.5); NPCMEM.witness(p.x, p.z, ME.id, 3, p); pedAction(p, 'flee');
-      toast('들켰다!', 2200); if (Math.random() < 0.6) addWanted(1); JOBS.crime('pickpocket', true);
+      toast('들켰다!', 2200); JOBS.crime('pickpocket', true);
     }
   },
 };
@@ -14492,8 +14492,8 @@ const POLRX = {
   mode(p) {
     const t = p.target; if (!t || t.kind === 'ped') return 'gun';
     const wanted = t.kind === 'me' ? ME.wanted : (G.players.get(t.id)?.wanted || 0), cls = t.kind === 'me' ? (ME.crimeC || 0) : 0;
-    if (wanted >= 4 || cls >= 3 || this.armed(t)) return 'gun';
-    return wanted >= 3 || cls >= 2 ? 'tranq' : 'taser';
+    if (polLethal(t)) return 'gun';
+    const c2 = t.kind === 'me' ? cls : (G.players.get(t.id)?.cc | 0); return c2 >= 2 ? 'tranq' : 'taser'; // 경범죄·스토킹·협박 = 테이저 · 그 밖의 중범죄·강력범죄 = 마취총
   },
   stunned(p) { const t = p.target; if (!t) return false; return t.kind === 'me' ? ME.stunT > 0 || ME.drowsyT > 0 : ((G.players.get(t.id)?.stunUntil || 0) > G.t); },
   shootNL(p, mode, tp, d) {
@@ -21312,11 +21312,11 @@ const METRO = {
     const colAt = (x, z) => { B(x, B1, z, 0.9, CH, 0.9, 0xc3c8cf, true); B(x, B1, z, 1.0, 0.3, 1.0, DARK); B(x, B1 + 2.6, z, 0.94, 0.22, 0.94, LINE); Lt(x, B1 + 2.82, z, 0.95, 0.04, 0.95, LGLOW); Lt(x, B1 + CH - 0.3, z, 0.96, 0.06, 0.96, 0xf4f8ff); };
     for (const [x, z] of [[-8, 11], [8, 11], [-26, 3], [26, 3], [-4, -13.5], [4, -13.5], [-28, -13.5], [28, -13.5], [-16, -13.5], [16, -13.5]]) if (!holesB1.some(h => x > h.x0 - 1 && x < h.x1 + 1 && z > h.z0 - 1 && z < h.z1 + 1)) colAt(x, z);
     // 개찰구 (z = 0 줄: 북쪽이 타는 곳)
-    B(-(CX + 6) / 2, B1, 0, CX - 6, 1.15, 0.12, STEEL); GLS(-(CX + 6) / 2, B1 + 0.15, 0, CX - 6.2, 0.95, 0.05); col(-CX, -0.1, -6, 0.1, B1 - 0.3, B1 + 1.5);
-    B((CX + 6) / 2, B1, 0, CX - 6, 1.15, 0.12, STEEL); GLS((CX + 6) / 2, B1 + 0.15, 0, CX - 6.2, 0.95, 0.05); col(6, -0.1, CX, 0.1, B1 - 0.3, B1 + 1.5);
+    B(-(CX + 6) / 2, B1, 0, CX - 6, 1.15, 0.12, STEEL); GLS(-(CX + 6) / 2, B1 + 0.15, 0, CX - 6.2, 0.95, 0.05); GLS(-(CX + 6) / 2, B1 + 1.15, 0, CX - 6.2, 1.35, 0.05, 0xd8eef8); B(-(CX + 6) / 2, B1 + 2.5, 0, CX - 6, 0.08, 0.1, STEEL); col(-CX, -0.1, -6, 0.1, B1 - 0.3, B1 + 2.7);
+    B((CX + 6) / 2, B1, 0, CX - 6, 1.15, 0.12, STEEL); GLS((CX + 6) / 2, B1 + 0.15, 0, CX - 6.2, 0.95, 0.05); GLS((CX + 6) / 2, B1 + 1.15, 0, CX - 6.2, 1.35, 0.05, 0xd8eef8); B((CX + 6) / 2, B1 + 2.5, 0, CX - 6, 0.08, 0.1, STEEL); col(6, -0.1, CX, 0.1, B1 - 0.3, B1 + 2.7);
     const gates = [];
-    for (let i = 0; i < 6; i++) { const x = -5 + i * 2; B(x, B1, 0, 0.32, 1.02, 1.6, 0xc8ccd2, true); B(x, B1 + 1.02, 0, 0.36, 0.05, 1.64, 0x3a3e46); Lt(x, B1 + 1.075, 0.55, 0.22, 0.01, 0.2, 0x2ad870); Lt(x, B1 + 1.075, -0.55, 0.22, 0.01, 0.2, 0x2a9ad8); Lt(x + (i < 5 ? 0.17 : -0.17), B1 + 0.75, 0, 0.01, 0.12, 0.5, 0x2ad870); }
-    for (let i = 0; i < 5; i++) { const x = -4 + i * 2; const fm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.75, 0.04), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.7 })); fm.position.set(O.x + x, O.y + B1 + 0.45, O.z); group.add(fm); gates.push({ x, open: 0, t: 0, fm, col: addC(O.x + x - 0.85, O.z - 0.06, O.x + x + 0.85, O.z + 0.06, O.y + B1 + 1.4, O.y + B1 - 0.3) }); }
+    for (let i = 0; i < 6; i++) { const x = -5 + i * 2; B(x, B1, 0, 0.32, 1.02, 1.6, 0xc8ccd2, true); GLS(x, B1 + 1.07, 0, 0.05, 1.4, 1.5, 0xd8eef8); B(x, B1 + 2.47, 0, 0.1, 0.06, 1.6, STEEL); col(x - 0.16, -0.8, x + 0.16, 0.8, B1 - 0.3, B1 + 2.7); B(x, B1 + 1.02, 0, 0.36, 0.05, 1.64, 0x3a3e46); Lt(x, B1 + 1.075, 0.55, 0.22, 0.01, 0.2, 0x2ad870); Lt(x, B1 + 1.075, -0.55, 0.22, 0.01, 0.2, 0x2a9ad8); Lt(x + (i < 5 ? 0.17 : -0.17), B1 + 0.75, 0, 0.01, 0.12, 0.5, 0x2ad870); }
+    for (let i = 0; i < 5; i++) { const x = -4 + i * 2; const fm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.75, 0.04), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.7 })); fm.position.set(O.x + x, O.y + B1 + 0.45, O.z); group.add(fm); gates.push({ x, open: 0, t: 0, fm, col: addC(O.x + x - 0.85, O.z - 0.06, O.x + x + 0.85, O.z + 0.06, O.y + B1 + 2.7, O.y + B1 - 0.3) }); }
     sign(['개찰구', 'GATES · 교통카드를 찍으세요'], 4, 0.8, 0, B1 + 3.3, 0.05, 0, '#1c2a3a', '#ffffff', L0.css);
     const board = sign(['', '', ''], 5.2, 1.0, 0, B1 + 4.25, 0.05, 0, '#0a0d12', '#ff9a2a');
     // 발매기 · 노선도 · 고객안내센터 · 편의점 · 물품보관함 · ATM · 의자 · 화분
@@ -21355,7 +21355,7 @@ const METRO = {
       { const r = R(-0.2, 2, -3.5, 3.5); plat(r.x0, r.x1, r.z0, r.z1, B1); EB(0.9, 0, B1 - 0.4, 2.2, 7.0, 0.4, TILE); }
       { const r = R(2, 15.3, -3.5, 3.5); const pos = e.ux + e.uz > 0; ramp(r.x0, r.x1, r.z0, r.z1, pos ? B1 : 0.15, pos ? 0.15 : B1, e.ux ? 'x' : 'z'); }
       for (let i = 0; i < 26; i++) { const a = 2 + i * 0.5 + 0.25, h = (i + 1) * 0.25; EB(a, -1.8, B1 - 0.4, 0.51, 3.3, h + 0.4, i % 2 ? 0xb8b2a6 : 0xc4beb2); EB(a - 0.22, -1.8, B1 + h - 0.01, 0.05, 3.3, 0.012, YEL); EB(a, 1.85, B1 - 0.4, 0.51, 3.3, h + 0.4, i % 2 ? 0x4a4e56 : 0x555a62); }
-      for (const sb of [-1, 1]) { EB(2.0, sb * 3.65, B1, 4.4, 0.3, -B1 - 0.05, WALL, true); EB(10.65, sb * 3.65, B1, 9.3, 0.3, -B1 + 1.1, WALL, true); for (let a = 0.5; a < 15; a += 2) EB(a, sb * 3.49, B1, 0.05, 0.02, (a < 6.5 ? -B1 - 0.1 : -B1 + 1.05), PANEL); }
+      for (const sb of [-1, 1]) { EB(5.15, sb * 3.65, B1, 2.2, 0.3, -B1 + 1.1, WALL, true); EB(2.0, sb * 3.65, B1, 4.4, 0.3, -B1 - 0.05, WALL, true); EB(10.65, sb * 3.65, B1, 9.3, 0.3, -B1 + 1.1, WALL, true); for (let a = 0.5; a < 15; a += 2) EB(a, sb * 3.49, B1, 0.05, 0.02, (a < 6.5 ? -B1 - 0.1 : -B1 + 1.05), PANEL); }
       EB(6.55, 0, -1.0, 0.3, 7.6, 2.1, WALL, true); // 머리 위 벽 (땅 밑 → 난간)
       for (let a = -0.5; a < 6.5; a += 1) { const fy = a < 2 ? B1 : B1 + (a - 2) * 0.5; const top = Math.min(fy + 3.3, -1.0); EB(a + 0.5, 0, top, 1.02, 7.3, 0.25, CEIL, false, true); EL(a + 0.5, 0, top - 0.03, 0.8, 0.25, 0.03, 0xfff6e0); }
       for (let i = 0; i < 13; i++) { const a0 = 2 + i, yl = B1 + i * 0.5; const r = R(a0, a0 + 1, -0.08, 0.08); col(r.x0, r.z0, r.x1, r.z1, yl - 0.3, yl + 1.2); EB(a0 + 0.5, 0, yl, 1.0, 0.12, 1.0, STEEL); }
@@ -21450,7 +21450,7 @@ const METRO = {
     if (cur !== this.cur) { for (const v of this.crowd) this.rmNpc(v, true); this.crowd = []; this.cur = cur; this.spawnT = 0; }
     // 가까운 출구 땅 뚫기
     { let near = null, nd = 240; for (const s of this.S) if (s.b) for (const e of s.exits) { const d = Math.hypot(ax - (e.hole.x0 + e.hole.x1) / 2, az - (e.hole.z0 + e.hole.z1) / 2); if (d < nd) { nd = d; near = e; } } this.clipTo(near); }
-    const und = this.under(); if (this.isUnder && !und && !this.ride) this.paid = false; this.isUnder = und;
+    const und = this.under(); if (this.isUnder && !und && !this.ride) { this.paid = false; this.evade = false; } this.isUnder = und;
     { const deep = und && (this.ride || ME.y < LAND - 3); try { if (grassMesh) grassMesh.visible = !und; if (terrainMesh) terrainMesh.visible = !deep; } catch (e) { } } // 땅 밑에서는 잔디·지형을 그리지 않는다
     if (this.tunG) this.tunG.visible = und;
     this.trainVis(und);
@@ -21485,7 +21485,7 @@ const METRO = {
       const inLane = (q) => Math.abs(q.x - (O.x + g.x)) < 0.9 && Math.abs(q.z - O.z) < 1.7 && Math.abs(q.y - (O.y + this.B1)) < 1.2;
       let want = false; if (inLane(ME) && (ME.z < O.z || this.paid)) want = true; for (const v of this.crowd) if (inLane(v)) want = true;
       if (want) g.t = 1.2; g.t -= dt; const op = g.t > 0; g.open = clamp(g.open + (op ? dt : -dt) * 4, 0, 1); g.fm.scale.x = 1 - g.open * 0.9; g.fm.visible = g.open < 0.98;
-      if (op && g.col) { removeCollider(g.col); g.col = null; } else if (!op && !g.col && !inLane(ME)) { g.col = addCollider(O.x + g.x - 0.85, O.z - 0.06, O.x + g.x + 0.85, O.z + 0.06, O.y + this.B1 + 1.4, 'int', null, O.y + this.B1 - 0.3); g.col.metro = true; }
+      if (op && g.col) { removeCollider(g.col); g.col = null; } else if (!op && !g.col && !inLane(ME)) { g.col = addCollider(O.x + g.x - 0.85, O.z - 0.06, O.x + g.x + 0.85, O.z + 0.06, O.y + this.B1 + 2.7, 'int', null, O.y + this.B1 - 0.3); g.col.metro = true; }
     }
     // 스크린도어 · 열차에 타기 (문 열린 열차 안으로 걸어 들어가면)
     for (const lv of s.lv) { const LB = b.lv[lv.L.id]; if (!LB) continue; const Y = lv.PY;
@@ -21503,7 +21503,8 @@ const METRO = {
   led(m, a, b) { const t = m.material.map; const key = a + '|' + b; if (m._k === key) return; m._k = key; const c = t.image.getContext('2d'), W = t.image.width, H = t.image.height; c.fillStyle = '#0a0d12'; c.fillRect(0, 0, W, H); c.fillStyle = '#ff9a2a'; c.textAlign = 'center'; c.textBaseline = 'middle'; const fit = (txt, wt, base) => { let f = base; c.font = `${wt} ${f}px "Noto Sans KR",sans-serif`; const w = c.measureText(txt).width; if (w > W * 0.94) { f = Math.floor(f * W * 0.94 / w); c.font = `${wt} ${f}px "Noto Sans KR",sans-serif`; } }; fit(a, 900, Math.round(H * 0.34)); c.fillText(a, W / 2, H * 0.32); c.fillStyle = '#2ad870'; fit(b, 700, Math.round(H * 0.3)); c.fillText(b, W / 2, H * 0.74); t.needsUpdate = true; },
   // ---------- 타기 · 객차 안 · 내리기 ----------
   boardAt(lv, k, s) {
-    if (!this.paid && !ADMIN.on) { if (G.t > (this._payT || 0)) { this._payT = G.t + 4; toast('개찰구에서 교통카드를 찍고 들어와야 탈 수 있다'); } return; }
+    if (!this.paid && !this.evade && !ADMIN.on) { if (G.t > (this._payT || 0)) { this._payT = G.t + 4; toast('개찰구에서 교통카드를 찍고 들어와야 탈 수 있다'); } return; }
+    if (this.evade && FARE.roll(0.12, '승차 중 검표')) return;
     const L = lv.L, T = L.trains[k]; if (!T || T.s_.e.k !== 'dwell') return; let bc = 0, bd = 1e9; const o = {}; for (let c = 0; c < 5; c++) { this.carT(L, k, c, 0, o); const d = Math.hypot(ME.x - o.x, ME.z - o.z); if (d < bd) { bd = d; bc = c; } }
     this.carT(L, k, bc, 0, o); const dx = ME.x - o.x, dz = ME.z - o.z; const lx = dx * o.tx + dz * o.tz, lz = dx * -o.tz + dz * o.tx;
     this.ride = { L, k, c: bc, lx: clamp(lx, -8.2, 8.2), lz: clamp(lz, -1.1, 1.1), y: o.y, from: lv.li, last: lv.li, pax: [] }; this.cool = G.t + 1.5;
@@ -21534,7 +21535,7 @@ const METRO = {
     if (st.e.k === 'dwell' && R.last !== st.st) { R.last = st.st; const term = st.dir > 0 ? !L.S[st.st + 1] : !L.S[st.st - 1]; toast(`${L.S[st.st].n}${term ? ' — 종착역입니다. 모두 내리세요' : ' — 문이 열립니다 · 문 밖으로 걸어 나가면 내린다'}`, 3000); }
     if (st.e.k === 'dwell' && st.left < 3.2) { const term = st.dir > 0 ? !L.S[st.st + 1] : !L.S[st.st - 1]; if (term) this.forceOff(); }
   },
-  offAt(s, lv, wz, wx) { this.clearPax(); this.ride = null; this.cool = G.t + 2; this.paid = true; ME.x = wx; ME.z = s.O.z + (wz - s.O.z > this.ZC ? this.ZC + this.HW - 0.6 : this.ZC - this.HW + 0.6); ME.y = s.O.y + lv.PY + 0.02; ME.vx = ME.vz = ME.vy = 0; sfx('door'); toast(s.lv.length > 1 ? `${s.n}에서 내렸다 — 환승역: 계단으로 다른 노선 승강장에 갈 수 있다` : `${s.n}에서 내렸다 — 계단으로 올라가 개찰구를 지나 출구로`, 2800); },
+  offAt(s, lv, wz, wx) { this.clearPax(); this.ride = null; this.cool = G.t + 2; if (!this.evade) this.paid = true; ME.x = wx; ME.z = s.O.z + (wz - s.O.z > this.ZC ? this.ZC + this.HW - 0.6 : this.ZC - this.HW + 0.6); ME.y = s.O.y + lv.PY + 0.02; ME.vx = ME.vz = ME.vy = 0; sfx('door'); toast(s.lv.length > 1 ? `${s.n}에서 내렸다 — 환승역: 계단으로 다른 노선 승강장에 갈 수 있다` : `${s.n}에서 내렸다 — 계단으로 올라가 개찰구를 지나 출구로`, 2800); },
   forceOff() { const R = this.ride; if (!R) return; const L = R.L, st = L.trains[R.k].s_; const s = L.S[st.st] || this.cur; const lv = this.lvOf(s, L); if (!s || !s.b || !lv) { this.clearPax(); this.ride = null; return; } const sd = this.side(lv, st.dir || 1); const x = pick(this.doorsX().filter(q => Math.abs(q) < 30)); this.offAt(s, lv, s.O.z + this.laneZ(sd) + (sd === 'N' ? -2.5 : 2.5), s.O.x + x); },
   hud() {
     let el = document.getElementById('mtBan'); if (!el) { el = document.createElement('div'); el.id = 'mtBan'; el.style.cssText = 'position:fixed;left:50%;top:max(54px,env(safe-area-inset-top));transform:translateX(-50%);z-index:21;padding:6px 14px;border-radius:12px;background:rgba(20,14,40,.88);border:1px solid #7a5aff;color:#fff;font:800 13px "Noto Sans KR",sans-serif;pointer-events:none;display:none;white-space:nowrap'; document.body.appendChild(el); }
@@ -21872,9 +21873,11 @@ const STNMAP = {
     const r = st0.apply(this, arguments);
     if (!isCur || !s.b || this.ride || ADMIN.on) return r; const O = s.O, lx = ME.x - O.x, lz = ME.z - O.z, onB1 = Math.abs(ME.y - (O.y + this.B1)) < 1.4 && Math.abs(lx) < this.CX;
     if (!onB1) this._gs = null; else { const prev = this._gs || (lz < 0 ? 'in' : 'out');
-      if (prev === 'out' && !this.paid && lz < 0.12) { ME.z = O.z + 0.25; ME.vz = Math.max(0, ME.vz || 0); if (G.t > (this._fT || 0)) { this._fT = G.t + 3; toast('교통카드를 찍어야 들어갈 수 있다 (개찰구 앞에서 E)', 2200); sfx('error'); } this._gs = 'out'; }
-      else { const side = lz < -0.4 ? 'in' : lz > 0.4 ? 'out' : prev; if (prev === 'in' && side === 'out' && this.paid) { this.paid = false; toast('개찰구를 나왔다 — 다시 타려면 카드를 또 찍어야 한다', 1800); } this._gs = side; } }
-    if (!this.paid) for (const lv of s.lv) { if (Math.abs(ME.y - (O.y + lv.PY)) > 1) continue; const e0 = this.ZC - this.HW, e1 = this.ZC + this.HW; if (lz < e0 - 0.15 && Math.abs(lx) < 46) { ME.z = O.z + e0 + 0.2; if (G.t > (this._fT || 0)) { this._fT = G.t + 3; toast('교통카드를 찍고 들어와야 탈 수 있다', 2000); } } else if (lz > e1 + 0.15 && Math.abs(lx) < 46) { ME.z = O.z + e1 - 0.2; if (G.t > (this._fT || 0)) { this._fT = G.t + 3; toast('교통카드를 찍고 들어와야 탈 수 있다', 2000); } } }
+      if (prev === 'out' && !this.paid && !this.evade && lz < 0.12 && FARE.sneak(s)) { this._gs = 'in'; }
+      else if (prev === 'out' && !this.paid && !this.evade && lz < 0.12) { ME.z = O.z + 0.25; ME.vz = Math.max(0, ME.vz || 0); if (G.t > (this._fT || 0)) { this._fT = G.t + 3; toast('교통카드를 찍어야 들어갈 수 있다 (개찰구 앞에서 E)', 2200); sfx('error'); } this._gs = 'out'; }
+      else { const side = lz < -0.4 ? 'in' : lz > 0.4 ? 'out' : prev; if (prev === 'in' && side === 'out' && this.evade) FARE.exitCheck(s); if (prev === 'in' && side === 'out' && this.paid) { this.paid = false; toast('개찰구를 나왔다 — 다시 타려면 카드를 또 찍어야 한다', 1800); } this._gs = side; } }
+    FARE.zone(s, dt);
+    if (!this.paid && !this.evade) for (const lv of s.lv) { if (Math.abs(ME.y - (O.y + lv.PY)) > 1) continue; const e0 = this.ZC - this.HW, e1 = this.ZC + this.HW; if (lz < e0 - 0.15 && Math.abs(lx) < 46) { ME.z = O.z + e0 + 0.2; if (G.t > (this._fT || 0)) { this._fT = G.t + 3; toast('교통카드를 찍고 들어와야 탈 수 있다', 2000); } } else if (lz > e1 + 0.15 && Math.abs(lx) < 46) { ME.z = O.z + e1 - 0.2; if (G.t > (this._fT || 0)) { this._fT = G.t + 3; toast('교통카드를 찍고 들어와야 탈 수 있다', 2000); } } }
     return r;
   };
 }
@@ -22080,7 +22083,7 @@ hostUpdatePeds = (orig => function (dt) { const r = orig.apply(this, arguments);
 }
 if (window.__SBC) Object.assign(window.__SBC, { NPCLIFE, BUS2 });
 // 배포 확인용: 로비 오른쪽 아래에 이 파일 버전을 표시한다
-try { const vb = document.createElement('div'); vb.id = 'sbcVer'; vb.textContent = 'abst.2.0.0'; vb.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;font:700 11px "Noto Sans KR",sans-serif;color:#9fe0ff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(vb); setInterval(() => { vb.style.display = G.started ? 'none' : 'block'; }, 1000); } catch (e) { }
+try { const vb = document.createElement('div'); vb.id = 'sbcVer'; vb.textContent = 'abst.2.0.2'; vb.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:60;font:700 11px "Noto Sans KR",sans-serif;color:#9fe0ff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:8px;pointer-events:none'; document.body.appendChild(vb); setInterval(() => { vb.style.display = G.started ? 'none' : 'block'; }, 1000); } catch (e) { }
 
 // ================= 조작 버튼 새 디자인: 선 아이콘 + 버튼 안 글씨 · 반투명 유리 =================
 // 위치(배치)는 그대로 두고 모양만 바꾼다. 공격 버튼은 지금 손에 든 것(주먹·무기·폭탄·먹을거리) 아이콘이 뜬다.
@@ -23260,6 +23263,87 @@ const HIREHOST = {
   const db = JOBS.drawBig; JOBS.drawBig = function (x, P) { try { if (ABS.S) { for (const r of ABS_SEATS) { const R = REGIONS[r], a = ABS.seat(r); if (!a || !R) continue; const q = P(R.cx, R.cz), q2 = P(R.cx + 170, R.cz); const rad = Math.abs(q2[0] - q[0]); x.save(); x.globalAlpha = 0.85; x.strokeStyle = ABS.color(a); x.lineWidth = 3; x.setLineDash([7, 5]); x.beginPath(); x.arc(q[0], q[1], rad, 0, TAU); x.stroke(); x.setLineDash([]); x.font = '800 12px "Noto Sans KR",sans-serif'; x.textAlign = 'center'; x.fillStyle = ABS.color(a); x.fillText(ABS.name(a), q[0], q[1] + rad + 13); x.restore(); }
     const C = NEWREG.CAPITOL, q = P(C.x, C.z); x.save(); x.fillStyle = ABS.color(ABS.S.hold && ABS.S.hold.id); x.strokeStyle = '#000'; x.lineWidth = 3; x.font = '900 22px sans-serif'; x.textAlign = 'center'; x.strokeText('◆', q[0], q[1] + 7); x.fillText('◆', q[0], q[1] + 7); x.font = '800 11px sans-serif'; x.strokeText('ABSOLUTE', q[0], q[1] - 12); x.fillText('ABSOLUTE', q[0], q[1] - 12); x.restore(); } } catch (e) { } return db.apply(this, arguments); };
 }
+// ================= 지하철 부가운임 · 경범죄 범칙금 · 경찰 장비 =================
+// · 개찰구는 유리 가드라인으로 천장 가까이 막혀 있다 (뛰어넘기·올라타기 불가)
+// · 앞사람이 열어 둔 개찰구를 몰래 따라 들어갈 수는 있다 → 들어갈 때·안에서·열차 안·나갈 때 가끔 검표 → 걸리면 부가운임(기본운임 30배) 문자
+// · 경범죄(폭행·불법 벌목·동물 학대·소매치기·교통 위반)는 수배 없이 범칙금 문자로 끝난다
+// · 경찰 장비: 스토킹·협박 = 테이저건 · 그 밖의 중범죄·강력범죄 = 마취총 · 살인 5회 이상인 사람에게만 실탄
+const PHMSG = {
+  send(from, text) {
+    try { SMS.box.push({ n: from, m: text }); SMS.keep(); SMS.unread++; } catch (e) { }
+    try { NOTI.push(`${from}: ${text}`, 1); } catch (e) { }
+    toast(`[휴대폰 문자] ${from} — ${text}`, 6000); sfx('coin');
+  },
+};
+const FARE = LIFE2.reg({
+  key: 'fare', n: 0, chk: 0, _st: undefined,
+  load(v) { this.n = LIFE2.num(v && v.n, 0, 1e6, 0); }, save() { return { n: this.n }; },
+  amt() { return 1450 * 30; },
+  staffNear(s, r) { try { const p = s.b.staff.root.position; return Math.hypot(p.x - ME.x, p.z - ME.z) < r; } catch (e) { return false; } },
+  // 누가 열어 둔 개찰구로 몰래 따라 들어가기
+  sneak(s) {
+    if (ADMIN.on || !s.b) return false; const O = s.O; const g = s.b.gates.find(q => Math.abs(ME.x - (O.x + q.x)) < 0.9 && q.open > 0.55); if (!g) return false;
+    METRO.evade = true; this.chk = G.t + 12;
+    if (this.roll(this.staffNear(s, 20) ? 0.45 : 0.22, '개찰구 무단 통과')) return true;
+    toast('앞사람을 따라 몰래 들어갔다… 들키면 부가운임 30배', 2600); return true;
+  },
+  // 개찰구 안쪽(대합실 북쪽 · 계단 · 승강장)에 카드 없이 있으면 무임승차 · 가끔 역무원 검표
+  zone(s, dt) {
+    if (ADMIN.on || METRO.ride || !METRO.isUnder) return; const O = s.O, lz = ME.z - O.z, lx = ME.x - O.x;
+    const inPaid = (Math.abs(ME.y - (O.y + METRO.B1)) < 1.4 && lz < -0.4 && Math.abs(lx) < METRO.CX) || ME.y < O.y + METRO.B1 - 1.6;
+    if (!inPaid) return;
+    if (!METRO.paid && !METRO.evade) { METRO.evade = true; this.chk = G.t + 10; toast('개찰구를 거치지 않고 들어왔다 — 들키면 부가운임 30배', 2600); }
+    if (METRO.evade && G.t > this.chk) { this.chk = G.t + 12; this.roll(this.staffNear(s, 14) ? 0.35 : 0.07, '역무원 검표'); }
+  },
+  exitCheck(s) { const was = METRO.evade; METRO.evade = false; if (was) this.roll(this.staffNear(s, 20) ? 0.4 : 0.2, '개찰구 무단 통과'); },
+  roll(p, why) { if (Math.random() >= p) return false; this.caught(why); return true; },
+  caught(why) {
+    const M = METRO, s = M.cur, a = this.amt(); M.evade = false; M.paid = true; this.n++;
+    try { CREDIT.fine(a); } catch (e) { ME.money -= a; } try { REP.add(-2, '무임승차'); } catch (e) { }
+    const d = new Date(), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    PHMSG.send('Sebellion 교통공사', `[부가운임 고지] ${s ? s.n + '역 ' : ''}${why} 적발 · 기본운임 ₩1,450의 30배 ${fmtMoney(a)} 부과 (${hm}) · 누적 ${this.n}회`);
+    try { s.b.staff.say('승객님, 승차권 확인하겠습니다', 3); } catch (e) { } sfx('error');
+  },
+  // 열차 안 검표: 역에 설 때마다 10%
+  tick(dt) {
+    const R = METRO.ride; if (!R || !METRO.evade) { this._st = undefined; return; }
+    if (this._st === undefined) { this._st = R.last; return; } if (R.last !== this._st) { this._st = R.last; this.roll(0.1, '열차 내 검표'); }
+  },
+});
+const CRIMEX = LIFE2.reg({
+  key: 'crimex', mk: 0, last: {},
+  load(v) { this.mk = LIFE2.num(v && v.mk, 0, 1e6, 0); }, save() { return { mk: this.mk }; },
+  // 경범죄 = 수배 없이 범칙금 문자
+  ticket(kind) {
+    const c = CRIMES[kind]; if (!c) return; if (G.t < (this.last[kind] || 0)) return; this.last[kind] = G.t + 12;
+    const a = anchorOf(ME); const mul = (RULES.at(a.x, a.z).fine ?? 1); const amt = Math.round(c.f * mul / 100) * 100;
+    if (amt <= 0) { toast(`${c.name} — 여기는 경찰이 없다`, 2400); return; }
+    try { CREDIT.fine(amt); } catch (e) { ME.money -= amt; } try { REP.add(-clamp(c.s / 10, 1, 6), c.name); } catch (e) { }
+    PHMSG.send('Sebellion 경찰청', `[범칙금 고지서] ${c.name} · ${placeName(a.x, a.z)} · ${fmtMoney(amt)} 부과 · 경범죄는 범칙금으로 처리됩니다`);
+  },
+});
+function polLethal(t) { if (!t || t.kind === 'ped') return true; if (t.kind === 'me') return (CRIMEX.mk | 0) >= 5; const rp = G.players.get(t.id); return !!rp && (rp.mk | 0) >= 5; }
+{
+  const jc = JOBS.crime; JOBS.crime = function (kind, quiet) {
+    const c = CRIMES[kind]; if (!ADMIN.on && c && c.c === 1) { CRIMEX.ticket(kind); return; }
+    if (!ADMIN.on && kind === 'murder') { CRIMEX.mk++; if (CRIMEX.mk === 5) toast('살인 5회 — 이제 경찰이 실탄을 쏜다', 4000); }
+    return jc.apply(this, arguments);
+  };
+  const pm = NET.playerMsg; NET.playerMsg = function () { const m = pm.apply(this, arguments); try { m.mk = CRIMEX.mk | 0; m.cc = ME.crimeC | 0; } catch (e) { } return m; };
+  const od = NET.onData; NET.onData = function (m, conn) { const r = od.apply(this, arguments); try { if (m && m.t === 'p' && m.f && m.f !== ME.id) { const rp = G.players.get(m.f); if (rp) { rp.mk = clamp(+m.mk || 0, 0, 1e6); rp.cc = clamp(+m.cc || 0, 0, 3); } } } catch (e) { } return r; };
+}
+// ---------- 선로로 떨어지지 않게 ----------
+// · 승강장 밖(선로 쪽)으로 떨어지면 바로 승강장 가장자리로 올려 준다 · 정차한 열차 끝으로 걸어 나가지 못하게 막는다
+{
+  const st1 = METRO.stationTick; METRO.stationTick = function (s, dt, isCur) {
+    const r = st1.apply(this, arguments);
+    try { if (isCur && s.b && !this.ride && this.isUnder && !ME.vehicle) { const O = s.O, lz = ME.z - O.z, lx = ME.x - O.x, e0 = this.ZC - this.HW, e1 = this.ZC + this.HW;
+      if ((lz < e0 + 0.05 || lz > e1 - 0.05) && Math.abs(lx) < 70) for (const lv of s.lv) { const Y = O.y + lv.PY;
+        if (ME.y < Y - 0.6 && ME.y > Y - 7.5) { ME.z = O.z + (lz < e0 ? e0 + 0.7 : e1 - 0.7); ME.x = O.x + clamp(lx, -44, 44); ME.y = Y + 0.02; ME.vx = ME.vz = ME.vy = 0; ME.fallTop = null; ME.grounded = true; if (G.t > (this._trT || 0)) { this._trT = G.t + 3; toast('선로에는 들어갈 수 없다', 1800); sfx('error'); } break; }
+        if (Math.abs(ME.y - Y) < 1 && Math.abs(lx) > 43.5 && (lz < e0 - 0.3 || lz > e1 + 0.3)) { ME.x = O.x + Math.sign(lx) * 43.5; ME.vx = 0; break; } } } } catch (e) { }
+    return r;
+  };
+}
 // ================= 40명 동시 접속 최적화 =================
 // · 방장이 사람들 위치(p)를 0.12초마다 한 묶음(pb)으로 모아서 보낸다 → 받는 메시지 수 40배 → 8번/초
 // · 멀리 있는 사람은 그리지 않고, 중간 거리 사람은 애니메이션을 2프레임에 1번만
@@ -23297,7 +23381,7 @@ const NET40 = {
 }
 // 시작 화면 글자: 새 제목 · Sebellion 연합
 try { const L = document.querySelector('#lobby .logo'); if (L) L.innerHTML = 'ABSOLUTE THING<small>절대적인 무언가 · SEBELLION UNION · ONLINE</small>'; const sb = document.querySelector('#lobby .sub'); if (sb) sb.innerHTML = 'Sebellion 연합 — Seobuly · Jiolle · Kaengjibe · Disan Bay · Simone · Kualpsd · Chigakeren · Agaton · Sebellion Capital · Ironhaven.<br>돈만 있으면 뭐든 할 수 있다 — 40명이 절대적인 무언가를 두고 겨룬다.'; const ld = document.querySelector('#loading .logo'); if (ld) ld.textContent = 'ABSOLUTE THING'; } catch (e) { }
-if (window.__SBC) Object.assign(window.__SBC, { ABS, HIRE, HIREHOST, NET40 });
+if (window.__SBC) Object.assign(window.__SBC, { ABS, HIRE, HIREHOST, NET40, FARE, CRIMEX });
 LIFE2.reg({ key: 'wealthPhone', phone() { return { ic: '', t: '재벌 랭킹', p: 0, d: `순자산 ${WEALTH.fmt(WEALTH.nw)} · ${WEALTH.TIERS[WEALTH.tier][1]}`, fn: () => setTimeout(() => WEALTH.open(), 30) }; } });
 
 // ================= 폰 버튼 배치 v3: 작게, 오른쪽 아래 한 덩어리 · 소지품 칸은 맨 아래 가운데 =================
