@@ -6977,8 +6977,9 @@ function tryAttack() {
   FX.muzzle(_m, _d); sfx(W.sfx, ME.x, ME.z, 0.9);
   CAM.pitch -= (W.scope ? 0.03 : w === 'shotgun' ? 0.05 : 0.012) * (INP.aim ? 0.6 : 1); CAM.shake = Math.min(0.4, CAM.shake + (w === 'shotgun' || w === 'sniper' ? 0.25 : 0.06));
   // public gunfire -> police
-  if (G.isHost) panicAround(ME.x, ME.z, 35); else NET.send({ t: 'panic', x: ME.x, z: ME.z });
-  if (PEDS.some(q => q.kind === 'police' && q.state !== 'dead' && q.state !== 'parked' && Math.hypot(q.x - ME.x, q.z - ME.z) < 40) && ME.wanted < 1) addWanted(1);
+  const surfHeard = !LVL.ug(ME.y) || LVL.nearOpen(ME.x, ME.z); // 땅 밑 총소리는 땅 위 사람 · 경찰이 못 듣는다
+  if (surfHeard) { if (G.isHost) panicAround(ME.x, ME.z, 35); else NET.send({ t: 'panic', x: ME.x, z: ME.z, y: ME.y }); }
+  if (surfHeard && PEDS.some(q => q.kind === 'police' && q.state !== 'dead' && q.state !== 'parked' && Math.hypot(q.x - ME.x, q.z - ME.z) < 40) && ME.wanted < 1) addWanted(1);
   UI.updateWeapon();
 }
 function meleeResolve() {
@@ -7180,7 +7181,7 @@ function updatePlayer(dt) {
     if (ME.y <= gy) { const fv = ME.vy; const wasAir = !ME.grounded; ME.y = gy; ME.vy = 0; ME.grounded = true; if (wasAir) landed(fv); if (fv < -7) { CAM.shake = Math.min(0.5, CAM.shake + (-fv - 7) / 30); sfx('step'); } }
     else if (ME.y - gy < 0.25 && ME.vy <= 0 && ME.grounded) { ME.y = gy; ME.vy = 0; }
     else { if (ME.grounded || ME.fallTop == null) ME.fallTop = Math.max(ME.y, ME.fallTop ?? -1e9); ME.grounded = false; ME.fallTop = Math.max(ME.fallTop, ME.y); }
-    if (ME.y < -0.25 && terrainH(ME.x, ME.z) < LAND - 1.6) { if (ME.fallTop != null && ME.fallTop - ME.y > 4) toast(`물에 떨어졌다 — 다치지 않았다 (${(ME.fallTop - ME.y).toFixed(1)}m)`, 1800); ME.swim = true; ME.fallTop = null; }
+    if (ME.y < -0.25 && terrainH(ME.x, ME.z) < LAND - 1.6 && !(typeof METRO !== 'undefined' && (METRO.isUnder || METRO.ride))) { if (ME.fallTop != null && ME.fallTop - ME.y > 4) toast(`물에 떨어졌다 — 다치지 않았다 (${(ME.fallTop - ME.y).toFixed(1)}m)`, 1800); ME.swim = true; ME.fallTop = null; }
   }
   // footsteps
   if (ME.grounded && ME.spd > 1) { ME.stepT -= dt * ME.spd; if (ME.stepT <= 0) { ME.stepT = 1.6; sfx('step'); } }
@@ -9090,7 +9091,7 @@ const NET = {
       case 'free': if (m.to === ME.id && f && isAdminId(f)) LAW.release('관리자님이 무료로 석방해 주셨다'); break; // 인증된 관리자가 보낸 것만
       case 'adm': ADMIN.onNet(Object.assign({}, m, { f }), conn); break;
       case 'kicked': if (!G.isHost && !ADMIN.on && conn === this.hostConn) { this.kicked = true; this.recovering = false; announce(m.ban ? '밴당했다' : '추방당했다', '로비로 돌아갑니다'); setTimeout(() => location.replace(cleanUrl()), 1800); } break;
-      case 'panic': if (G.isHost) panicAround(m.x, m.z, 35); break;
+      case 'panic': if (G.isHost && !(LVL.ug(m.y) && !LVL.nearOpen(m.x, m.z))) panicAround(m.x, m.z, 35); break;
       case 'adopt': if (G.isHost) { const a = ANIMALS[m.a]; if (a && !a.owner) { a.owner = f; a.state = 'follow'; notifyPlayer(f, { t: 'adopted', a: a.id }); } } break;
       case 'pet': { const a = ANIMALS[m.a]; if (a) FX.emoji('', a.x, a.y + 1.2, a.z); break; }
       case 'outfit': { const rp = G.players.get(f); if (rp) setRemoteOutfit(rp, m.o); break; }
@@ -9508,7 +9509,7 @@ const UI = {
     if (G.raid) { const s = clampS(toS(G.raid.x, G.raid.z)); mapBadge(x, 'raid', s[0], s[1], S / 13); }
     if (this.waypoint) { const s = clampS(toS(this.waypoint.x, this.waypoint.z)); mapPin(x, s[0], s[1], S / 9); }
     JOBS.drawMini(x, toS, clampS);
-    for (const rp of G.players.values()) { const ra = anchorOf(rp); const s = clampS(toS(ra.x, ra.z)); x.fillStyle = '#ffd34a'; x.beginPath(); x.arc(s[0], s[1], S / 45, 0, TAU); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 2; x.stroke(); }
+    for (const rp of G.players.values()) { if (!LVL.rpOk(rp)) continue; const ra = anchorOf(rp); const s = clampS(toS(ra.x, ra.z)); x.fillStyle = '#ffd34a'; x.beginPath(); x.arc(s[0], s[1], S / 45, 0, TAU); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 2; x.stroke(); }
     // player arrow
     const ang = -(ME.vehicle ? ME.vehicle.yaw : ME.yaw) + CAM.yaw; x.save(); x.translate(cx, cx); x.rotate(ang); x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -S / 22); x.lineTo(S / 32, S / 30); x.lineTo(0, S / 60); x.lineTo(-S / 32, S / 30); x.closePath(); x.stroke(); x.fill(); x.restore();
     // north
@@ -9557,7 +9558,7 @@ const UI = {
     if (this.waypoint) { const s = P(this.waypoint.x, this.waypoint.z); mapPin(x, s[0], s[1], 28); }
     x.font = '20px sans-serif'; JOBS.drawBig(x, P);
     TAXI.drawRoute(x, P); if (TAXI.cab) { const s = P(TAXI.cab.x, TAXI.cab.z); mapBadge(x, 'taxi', s[0], s[1], 18); }
-    for (const rp of G.players.values()) { const ra = anchorOf(rp); const s = P(ra.x, ra.z); x.fillStyle = '#ffd34a'; x.beginPath(); x.arc(s[0], s[1], 7, 0, TAU); x.fill(); x.fillStyle = '#fff'; x.font = 'bold 13px sans-serif'; x.fillText(rp.name, s[0], s[1] - 14); const bt = ECON.E.bounty && ECON.E.bounty[rp.id]; if (bt) { x.fillStyle = '#ff4a4a'; x.font = 'bold 12px sans-serif'; x.fillText('현상금 ' + fmtMoney(bt.amt), s[0], s[1] + 16); } }
+    for (const rp of G.players.values()) { if (!LVL.rpOk(rp)) continue; const ra = anchorOf(rp); const s = P(ra.x, ra.z); x.fillStyle = '#ffd34a'; x.beginPath(); x.arc(s[0], s[1], 7, 0, TAU); x.fill(); x.fillStyle = '#fff'; x.font = 'bold 13px sans-serif'; x.fillText(rp.name, s[0], s[1] - 14); const bt = ECON.E.bounty && ECON.E.bounty[rp.id]; if (bt) { x.fillStyle = '#ff4a4a'; x.font = 'bold 12px sans-serif'; x.fillText('현상금 ' + fmtMoney(bt.amt), s[0], s[1] + 16); } }
     const MA = anchorOf(ME); const me = P(MA.x, MA.z); x.fillStyle = '#ff3d6a'; x.beginPath(); x.arc(me[0], me[1], 8, 0, TAU); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke(); x.fillStyle = '#fff'; x.font = 'bold 14px sans-serif'; x.fillText('나', me[0], me[1] - 16);
     x.textAlign = 'left'; x.font = '13px sans-serif'; x.fillStyle = 'rgba(255,255,255,.8)'; x.fillText('지도를 클릭하면 목적지 설정 · 숫자 = 16개 구역 (택시 목적지)', 14, H - 16); { let lx = 430; for (const [k, t] of [['plotEmpty', '매물'], ['plotBuild', '공사중'], ['plotMine', '내 건물'], ['taxi', '택시'], ['court', '법원'], ['army', '군부대']]) { mapBadge(x, k, lx, H - 20, 15); x.fillStyle = 'rgba(255,255,255,.85)'; x.textAlign = 'left'; x.font = '13px sans-serif'; x.fillText(t, lx + 12, H - 16); lx += 30 + t.length * 13; } }
   },
@@ -13146,9 +13147,9 @@ const GRENADE = {
   // 종류: g 수류탄(2.4초) · tb 시한폭탄(붙는다, 6초) · mine 지뢰(밟으면 폭발)
   KIND: { g: { t: 2.4, R: 8, D: 140 }, tb: { t: 6, R: 11, D: 230 }, mine: { t: 600, R: 7, D: 190 }, missile: { t: 0, R: 15, D: 320 } },
   // 던지는 위치·방향 (차를 타고 있어도 된다 — 운전자가 아닌 동승자만)
-  origin() { const a = anchorOf(ME); const cp = Math.cos(CAM.pitch), sp = Math.sin(CAM.pitch); const fx = Math.sin(CAM.yaw) * cp, fz = Math.cos(CAM.yaw) * cp; return { a, fx, fz, up: clamp(-sp + 0.35, 0.15, 1) }; },
+  origin() { const a = INTERIOR.cur || (typeof METRO !== 'undefined' && METRO.isUnder) ? { x: ME.x, y: ME.y, z: ME.z } : anchorOf(ME); /* 실내·지하에서는 내 진짜 위치에서 던진다 */ const cp = Math.cos(CAM.pitch), sp = Math.sin(CAM.pitch); const fx = Math.sin(CAM.yaw) * cp, fz = Math.cos(CAM.yaw) * cp; return { a, fx, fz, up: clamp(-sp + 0.35, 0.15, 1) }; },
   can(k) {
-    if (!G.started || ME.dead || ME.jail || INTERIOR.cur || winOpen()) return false;
+    if (!G.started || ME.dead || ME.jail || GPHYS.noIndoor() || winOpen()) return false;
     if (ME.vehicle && ME.seat === 'd') { toast('운전 중에는 던질 수 없다 — 동승자가 던져야 한다'); return false; }
     const key = { g: 'grenade', tb: 'tbomb', mine: 'mine' }[k];
     if ((ME.inv[key] | 0) <= 0) { toast({ g: '수류탄이 없다', tb: '시한폭탄이 없다', mine: '지뢰가 없다' }[k] + ' — 총포사에서 산다'); return false; }
@@ -13190,9 +13191,7 @@ const GRENADE = {
         const v = g.stick.v, dy = v.yaw - g.stick.yaw, c = Math.cos(dy), s = Math.sin(dy); g.x = v.x + g.stick.ox * c + g.stick.oz * s; g.z = v.z - g.stick.ox * s + g.stick.oz * c; g.y = v.y + g.stick.oy;
       } else if (g.k === 'mine' && g.age > 0.4 && g.vx === 0 && g.vz === 0) { g.y = floorAt(g.x, g.z, g.y + 0.3) + 0.05; }
       else {
-        g.vy -= 20 * dt; g.x += g.vx * dt; g.y += g.vy * dt; g.z += g.vz * dt;
-        const fl = floorAt(g.x, g.z, g.y + 0.3); if (g.y < fl + 0.08) { g.y = fl + 0.08; if (g.vy < -2) sfx('step', g.x, g.z, 0.4); g.vy = -g.vy * 0.32; g.vx *= 0.6; g.vz *= 0.6; if (g.k === 'tb') { g.vx *= 0.3; g.vz *= 0.3; } if (g.k === 'mine') { g.vx = g.vz = g.vy = 0; } }
-        const r = resolveCircle(g.x, g.z, 0.1, g.y, 0.2); if (r.hit) { g.x = r.x; g.z = r.z; g.vx *= -0.4; g.vz *= -0.4; }
+        GPHYS.step(g, dt); // 벽·천장에 튕기고 바닥에서 구른다 (실내 벽·층 포함)
         if (g.k === 'tb' && g.age > 0.15) this.stickTo(g);
       }
       g.m.position.set(g.x, g.y, g.z); if (g.k === 'g') g.m.rotation.x += dt * 8;
@@ -19096,7 +19095,7 @@ if (window.__SBC) Object.assign(window.__SBC, { SKY2 });
 // ================= 법정 판결 컷신 · 병원 침대 회복 · 공중 체포 불가 · 군부대 전투기 초계 =================
 // ---------- 공중 판정 (체포 불가) ----------
 // 하늘에 떠 있음 = 헬기·전투기가 떠 있거나, 발이 땅에서 떨어져 있거나, 높은 곳(지면보다 6m 이상 — 지붕 위 등)
-function aglAt(x, y, z) { const g = groundHeight(x, z, y); return Number.isFinite(g) ? y - g : 0; }
+function aglAt(x, y, z) { let g = groundHeight(x, z, y); if (Number.isFinite(g) && y < g - 0.8) { const f = floorAt(x, z, y + 0.6); if (Number.isFinite(f) && f <= y + 0.2) g = f; } return Number.isFinite(g) ? y - g : 0; } // 땅 밑(지하철 대합실·승강장·선로)은 그 층 바닥에서 잰다
 function inAirMe() {
   if (typeof INTERIOR !== 'undefined' && INTERIOR.cur) return false; if (ME.jail || ME.dead) return false;
   const v = ME.vehicle; if (v) return v.kind === 'heli' && aglAt(v.x, v.y, v.z) > 1.5;
@@ -20193,7 +20192,7 @@ damageArea = function (x, y, z, r, dmg, by) {
 // ---------- 수류탄·폭탄 본체 바꾸기 ----------
 Object.assign(GRENADE.KIND, { g: { t: 3, R: 8, D: 150 }, tb: { t: 8, R: 11, D: 240 }, mine: { t: 1e9, R: 6.5, D: 200 }, c4: { t: 1e9, R: 10, D: 260 } });
 GRENADE.can = function (k) {
-  if (!G.started || ME.dead || ME.jail || INTERIOR.cur || winOpen()) return false;
+  if (!G.started || ME.dead || ME.jail || GPHYS.noIndoor() || winOpen()) return false;
   if (ME.vehicle && ME.seat === 'd') { toast('운전 중에는 쓸 수 없다 — 동승자가 던져야 한다'); return false; }
   const key = BLAST.KEY[k]; if ((ME.inv[key] | 0) <= 0) { toast(`${BLAST.NAME[k]}이(가) 없다 — 총포사에서 산다 (화약류 취급 면허 필요)`); return false; }
   if (k !== 'g') { const a = anchorOf(ME), s = BLAST.safeAt(a.x, a.z); if (s && !ADMIN.on) { toast(`${s} 주변은 폭발물 설치 금지 구역이다`); return false; } const cap = BLAST.CAP[k]; if (cap && BLAST.mine(ME.id, k) >= cap) { toast(`${BLAST.NAME[k]}은(는) 한 번에 ${cap}개까지 설치할 수 있다`); return false; } }
@@ -21609,7 +21608,7 @@ const METRO = {
         v.y = this.floor(s, v.x, v.z, v.y + 0.3); }
       }
       const d = Math.hypot(ME.x - v.x, ME.z - v.z); if (d < 0.6 && d > 0.01 && Math.abs(ME.y - v.y) < 1.2 && !this.ride) { ME.x += (ME.x - v.x) / d * (0.6 - d) * 0.6; ME.z += (ME.z - v.z) / d * (0.6 - d) * 0.6; }
-      v.ch.root.position.set(v.x, v.y, v.z); v.ch.root.rotation.y = v.yaw; v.ch.setDetail && v.ch.setDetail(d < 20); v.ch.root.visible = Math.abs(v.y - ME.y) < 12;
+      v.ch.root.position.set(v.x, v.y, v.z); v.ch.root.rotation.y = v.yaw; v.ch.setDetail && v.ch.setDetail(d < 20); v.ch.root.visible = Math.abs(v.y - ME.y) < 12 && LVL.sees(v.x, v.y, v.z);
       v.ch.update(dt, { speed: v.moving ? v.spd : 0, grounded: true, state: 'normal', idleLook: 0.3 });
     }
   },
@@ -22255,7 +22254,7 @@ ADM2.NADES = ['grenade', 'tbomb', 'smoke', 'molotov', 'flash'];
 {
   const c0 = GRENADE.can; GRENADE.can = function (k) {
     if (k === 'sm' || k === 'fb' || k === 'mo') {
-      if (!G.started || ME.dead || ME.jail || INTERIOR.cur || winOpen()) return false;
+      if (!G.started || ME.dead || ME.jail || GPHYS.noIndoor() || winOpen()) return false;
       if (ME.vehicle && ME.seat === 'd') { toast('운전 중에는 쓸 수 없다 — 동승자가 던져야 한다'); return false; }
       if ((ME.inv[BLAST.KEY[k]] | 0) <= 0) { toast(`${BLAST.NAME[k]}이(가) 없다 — 총포사에서 산다`); return false; }
       if (k === 'mo') { const a = anchorOf(ME), s = BLAST.safeAt(a.x, a.z); if (s && !ADMIN.on) { toast(`${s} 주변에서는 화염병을 쓸 수 없다`); return false; } }
@@ -23564,4 +23563,148 @@ const UGCULL = {
 };
 { const tk3 = METRO.tick; METRO.tick = function (dt) { const r = tk3.apply(this, arguments); try { UGCULL.tick(dt); } catch (e) { if (!UGCULL._e) { UGCULL._e = 1; console.warn('ugcull', e); } } return r; }; }
 if (window.__SBC) Object.assign(window.__SBC, { UGCULL });
+// ---- 8) 수류탄 물리: 벽·건물·천장에 튕기고(반발 · 마찰) 바닥에서 구른다 · 실내에서도 던지고 그 안에서 터진다 ----
+const GPHYS = {
+  E: 0.42, // 벽 반발
+  noIndoor() { const I = INTERIOR.cur; if (!I) return false; const k = I.b && I.b.kind; if (['hospital', 'police'].includes(k) && !ADMIN.on) { if (G.t > (this._tT || 0)) { this._tT = G.t + 2; toast('병원·경찰서 안에서는 폭발물을 쓸 수 없다'); } return true; } return false; },
+  normal(c, hx, hy, hz) {
+    if (c.circle) { const dx = hx - c.x, dz = hz - c.z, d = Math.hypot(dx, dz) || 1; return [dx / d, 0, dz / d]; }
+    const y0 = c.y0 ?? -1e9, y1 = c.y1 ?? 1e9; const L = [[Math.abs(hx - c.x0), -1, 0, 0], [Math.abs(hx - c.x1), 1, 0, 0], [Math.abs(hz - c.z0), 0, 0, -1], [Math.abs(hz - c.z1), 0, 0, 1], [Math.abs(hy - y0), 0, -1, 0], [Math.abs(hy - y1), 0, 1, 0]];
+    let b = L[0]; for (const q of L) if (q[0] < b[0]) b = q; return [b[1], b[2], b[3]];
+  },
+  bounce(g, n, k) { const vn = g.vx * n[0] + g.vy * n[1] + g.vz * n[2]; if (vn >= 0) return; g.vx -= (1 + k) * vn * n[0]; g.vy -= (1 + k) * vn * n[1]; g.vz -= (1 + k) * vn * n[2]; const f = 0.82; g.vx *= f; g.vz *= f; if (-vn > 3 && G.t > (g._snd || 0)) { g._snd = G.t + 0.08; LVL.hint(g.y); sfx('step', g.x, g.z, clamp(-vn / 14, 0.2, 0.6)); } },
+  step(g, dt) {
+    const spd = Math.hypot(g.vx, g.vy, g.vz), n = Math.min(10, Math.max(1, Math.ceil(spd * dt / 0.15))), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      g.vy -= 20 * h; const sp = Math.hypot(g.vx, g.vy, g.vz);
+      if (sp > 0.05) {
+        const dx = g.vx / sp, dy = g.vy / sp, dz = g.vz / sp, L = sp * h + 0.1; let r = null; try { r = rayColliders(g.x, g.y, g.z, dx, dy, dz, L); } catch (e) { }
+        if (r && r.c && r.t < L && !r.c.ceiling) { const t = Math.max(0, r.t - 0.1); g.x += dx * t; g.y += dy * t; g.z += dz * t; const nn = this.normal(r.c, g.x + dx * 0.1, g.y + dy * 0.1, g.z + dz * 0.1); if (nn[1] > 0.5) { g.y = Math.max(g.y, (r.c.y1 ?? g.y) + 0.08); } this.bounce(g, nn, nn[1] !== 0 ? 0.35 : this.E); if (g.k === 'mine' && nn[1] > 0.5) g.vx = g.vy = g.vz = 0; continue; }
+        if (r && r.c && r.c.ceiling && r.t < L) { g.vy = -Math.abs(g.vy) * 0.3; }
+      }
+      const py = g.y, pf = Number.isFinite(g._pf) ? g._pf : floorAt(g.x, g.z, g.y + 0.3);
+      g.x += g.vx * h; g.y += g.vy * h; g.z += g.vz * h;
+      let fl = floorAt(g.x, g.z, g.y + 0.3);
+      // 위층 바닥(실내 천장 · 지하 대합실 바닥)을 아래에서 뚫고 올라가지 않는다
+      if (g.vy > 0 && fl > pf + 1.2 && py < fl - 0.02) { g.y = Math.min(py, fl - 0.3); g.vy = -Math.abs(g.vy) * 0.3; fl = floorAt(g.x, g.z, g.y + 0.3); if (!(fl < g.y)) fl = pf; }
+      // 지하(역 · 터널)에서는 천장에 맞고 떨어진다 (출구 계단 구멍 근처는 하늘이 뚫려 있다)
+      if (g.vy > 0 && LVL.ug(g.y) && typeof METRO !== 'undefined' && METRO.ready && !LVL.nearOpen(g.x, g.z, 9)) { const top = fl + (fl > LAND + METRO.B1 - 1 ? 4.4 : 5.4); if (g.y > top) { g.y = top; g.vy = -Math.abs(g.vy) * 0.3; } }
+      g._pf = fl;
+      if (g.y < fl + 0.08) {
+        g.y = fl + 0.08;
+        if (g.vy < -2.5) { if (G.t > (g._snd || 0)) { g._snd = G.t + 0.08; LVL.hint(g.y); sfx('step', g.x, g.z, 0.4); } g.vy = -g.vy * 0.36; g.vx *= 0.72; g.vz *= 0.72; }
+        else { g.vy = 0; const f = Math.exp(-(g.k === 'tb' ? 9 : g.k === 'g' ? 1.6 : 4) * h); g.vx *= f; g.vz *= f; if (Math.hypot(g.vx, g.vz) < 0.06) g.vx = g.vz = 0; g.roll = Math.hypot(g.vx, g.vz); }
+        if (g.k === 'tb') { g.vx *= 0.3; g.vz *= 0.3; } if (g.k === 'mine') { g.vx = g.vz = g.vy = 0; break; }
+      }
+      const q = resolveCircle(g.x, g.z, 0.1, g.y, 0.2); if (q.hit) { const ex = q.x - g.x, ez = q.z - g.z, d = Math.hypot(ex, ez); g.x = q.x; g.z = q.z; if (d > 1e-4) this.bounce(g, [ex / d, 0, ez / d], this.E); }
+    }
+    if (g.m && g.k === 'g' && g.roll > 0.1) g.m.rotation.z -= g.roll * dt * 3;
+  },
+};
+// ---- 12) 땅 밑 ↔ 땅 위: 서로 보이지도 · 들리지도 · 알아채지도 않는다 (출구 계단 근처만 예외) ----
+const LVL = {
+  hy: null,
+  ug(y) { return Number.isFinite(y) && y < LAND - 2.5; },
+  // 출구 계단 구멍 근처 (지상 · 계단 · 지하 1층 출구 통로)
+  nearOpen(x, z, R = 13) {
+    const M = typeof METRO !== 'undefined' ? METRO : null; if (!(M && M.ready)) return false;
+    for (const s of M.S) { if (!s.exits || Math.abs(x - s.O.x) > 90 || Math.abs(z - s.O.z) > 90) continue; for (const e of s.exits) { const h = e.hole; if (Math.hypot(x - (h.x0 + h.x1) / 2, z - (h.z0 + h.z1) / 2) < R) return true; } }
+    return false;
+  },
+  // 나(듣는 사람 · 보는 사람)가 (x, y, z)에 있는 것을 알아챌 수 있나
+  sees(x, y, z) {
+    if (!Number.isFinite(y) || typeof ME === 'undefined') return true; const a = this.ug(y), b = this.ug(ME.y); if (a === b) return true;
+    return Math.hypot(x - ME.x, z - ME.z) < 32 && this.nearOpen(x, z) && this.nearOpen(ME.x, ME.z);
+  },
+  hint(y) { this.hy = y; if (!this._q) { this._q = true; queueMicrotask(() => { this.hy = null; this._q = false; }); } },
+  // 소리 높이를 모를 때: 가까이 있는 사람(나 · 다른 사람 · 지하철 시민 · 길 사람)의 높이로 짐작
+  guessY(x, z) {
+    if (Math.hypot(x - ME.x, z - ME.z) < 1.6) return ME.y;
+    try { for (const rp of G.players.values()) if (Math.abs(rp.x - x) < 1.6 && Math.abs(rp.z - z) < 1.6) return rp.y; } catch (e) { }
+    try { if (METRO.ready) for (const v of METRO.crowd) if (Math.abs(v.x - x) < 1.6 && Math.abs(v.z - z) < 1.6) return v.y; } catch (e) { }
+    // 지하에 있는데 누가 냈는지 모르는 소리 → 땅 위 소리로 본다 (지하 소리는 위에서 다 높이를 알려 준다)
+    if (this.ug(ME.y)) return LAND;
+    return null;
+  },
+  rpOk(rp) { if (!rp) return true; if ((rp.bi ?? -1) >= 0) return true; return this.sees(rp.x, rp.y ?? ME.y, rp.z); },
+};
+{
+  const sfx0 = sfx; sfx = function (type, x, z, vol) {
+    let y = LVL.hy; LVL.hy = null;
+    if (Number.isFinite(x) && Number.isFinite(z) && typeof ME !== 'undefined' && G.started) { if (y == null) y = LVL.guessY(x, z); if (y != null && !LVL.sees(x, y, z)) return; }
+    return sfx0.apply(this, arguments);
+  };
+  const ss0 = showShot; showShot = function (a, b) { if (a && b && !LVL.sees(a.x, a.y, a.z) && !LVL.sees(b.x, b.y, b.z)) return; if (a) LVL.hint(a.y); return ss0.apply(this, arguments); };
+  const fx0 = FX.explosion; FX.explosion = function (x, y, z) { LVL.hint(y); if (!LVL.sees(x, y, z)) return; const r = fx0.apply(this, arguments); LVL.hint(y); return r; };
+  try { const vp0 = VOICE.pain; VOICE.pain = function (ch) { const p = ch && ch.root && ch.root.position; if (p && !LVL.sees(p.x, p.y, p.z)) return; return vp0.apply(this, arguments); }; } catch (e) { }
+  // 땅 위 경찰 · 갱 · 군인은 땅 밑 사람을 노리지 못한다 (반대도)
+  const tp0 = targetPos; targetPos = function (tg) { const r = tp0.apply(this, arguments); if (r && tg && (tg.kind === 'me' || tg.kind === 'player') && LVL.ug(r.y) && !LVL.nearOpen(r.x, r.z)) return null; return r; };
+  // 계단 근처에서는 위아래 사람이 보인다
+  const sp0 = sameSpace; sameSpace = function (rp) { if (sp0(rp)) return true; if ((rp.bi ?? -1) >= 0 || myBi() >= 0) return false; return LVL.ug(rp.y ?? ME.y) !== LVL.ug(ME.y) && LVL.sees(rp.x, rp.y ?? ME.y, rp.z); };
+}
+// ---- 13) 출구 계단: 검은 덮개 대신 진짜 구멍 · 계단에 불 · 계단 구멍이 화면에 있을 때만 역을 그린다 ----
+const STAIRV = {
+  MAX: 24, U: null, N: { value: 0 }, Y: { value: null }, mats: new Set(), ok: true,
+  init() {
+    if (this.U) return; this.U = { value: Array.from({ length: this.MAX }, () => new THREE.Vector4(1e7, 1e7, 1e7, 1e7)) }; this.Y.value = new THREE.Vector2(LAND - 3, LAND + 0.6);
+  },
+  patch(m) {
+    if (!m || m.isShaderMaterial || m.userData.stairH) return; this.init(); m.userData.stairH = true; const U = this.U, N = this.N, Y = this.Y, self = this;
+    const ob = m.onBeforeCompile, ok = m.customProgramCacheKey;
+    m.onBeforeCompile = function (sh, r) {
+      if (ob) ob.call(this, sh, r);
+      const vs = sh.vertexShader, fs = sh.fragmentShader;
+      if (!vs.includes('#include <project_vertex>') || !fs.includes('#include <clipping_planes_fragment>')) { self.ok = false; return; }
+      sh.uniforms.uSH = U; sh.uniforms.uSHN = N; sh.uniforms.uSHY = Y;
+      sh.vertexShader = vs.replace('#include <common>', '#include <common>\nvarying vec3 vSHW;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 shw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nshw = instanceMatrix * shw;\n#endif\nvSHW = (modelMatrix * shw).xyz; }');
+      sh.fragmentShader = fs.replace('#include <common>', `#include <common>\nvarying vec3 vSHW; uniform vec4 uSH[${self.MAX}]; uniform int uSHN; uniform vec2 uSHY;`).replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (vSHW.y > uSHY.x && vSHW.y < uSHY.y) { for (int i = 0; i < ${self.MAX}; i++) { if (i >= uSHN) break; vec4 q = uSH[i]; if (vSHW.x > q.x && vSHW.x < q.y && vSHW.z > q.z && vSHW.z < q.w) discard; } }`);
+      m.userData.stairOK = true;
+    };
+    m.customProgramCacheKey = function () { return 'stairH|' + (ob ? String(ob).length : 0) + '|' + (ok ? ok.call(this) : ''); };
+    m.needsUpdate = true; this.mats.add(m);
+  },
+  // 계단 덮개 그림: 검은색 대신 밝은 계단 (멀리 있는 · 아직 안 지은 역에서만 쓴다)
+  capTex() {
+    if (this._tex) return this._tex;
+    return (this._tex = canvasTex(64, 256, (c) => { const g = c.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#c4beb2'); g.addColorStop(1, '#8f8a80'); c.fillStyle = g; c.fillRect(0, 0, 64, 256); for (let i = 0; i < 256; i += 14) { c.fillStyle = 'rgba(60,56,50,.28)'; c.fillRect(0, i, 64, 3); c.fillStyle = 'rgba(242,194,58,.8)'; c.fillRect(0, i + 3, 30, 1.5); } c.fillStyle = '#9aa0a8'; c.fillRect(30, 0, 4, 256); }, { repeat: false }));
+  },
+  _f: null, _m: null, _b: null,
+  inView(s) {
+    // 출구 구멍(땅 높이 ~ 지하 1층) 상자가 카메라 화면 안에 있나
+    const f = this._f || (this._f = new THREE.Frustum()), m = this._m || (this._m = new THREE.Matrix4()), b = this._b || (this._b = new THREE.Box3());
+    m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); f.setFromProjectionMatrix(m);
+    for (const e of s.exits) { const h = e.hole; b.min.set(h.x0 - 1, LAND + METRO.B1 - 1, h.z0 - 1); b.max.set(h.x1 + 1, LAND + 3.5, h.z1 + 1); if (f.intersectsBox(b)) return true; }
+    return false;
+  },
+  tick() {
+    const M = typeof METRO !== 'undefined' ? METRO : null; if (!(M && M.ready) || !G.started || typeof camera === 'undefined') return;
+    if (!this._p && M.clipMats && M.clipMats.size) { this._p = true; for (const m of M.clipMats) this.patch(m); }
+    if (!this._c) { this._c = true; const t = this.capTex(); for (const s of M.S) for (const e of s.exits) if (e.cap && e.cap.material) { e.cap.material.map = t; e.cap.material.needsUpdate = true; } }
+    const U = this.U; let n = 0; const surf = !(M.isUnder || LVL.ug(ME.y));
+    for (const s of M.S) {
+      if (!s.b) continue; const g = s.b.group;
+      // 땅 위: 출구 가까이(26m) + 계단 구멍이 화면 안에 있을 때만 역을 그린다 (구멍이 문 노릇)
+      if (surf) { const want = this._near(s) && this.inView(s); if (g.visible !== want) g.visible = want; }
+      if (g.visible && this.ok && U) for (const e of s.exits) { if (n >= this.MAX) break; const h = e.hole; U.value[n++].set(h.x0, h.x1, h.z0, h.z1); if (e.cap) e.cap.visible = false; }
+    }
+    this.N.value = n;
+  },
+  _near(s) { for (const e of s.exits) if (Math.hypot(e.top.x - ME.x, e.top.z - ME.z) < 26) return true; return false; },
+  // 계단 벽에 등 (지상 쪽 열린 계단도 밤에 밝게) · 역마다 한 덩어리
+  lights(s) {
+    try {
+      const gl = new MB(), O = s.O, B1 = this.B1v();
+      for (const e of s.exits) for (const sb of [-1, 1]) for (let i = 0; i < 13; i += 2) { const a = 2.5 + i, y = LAND + B1 + i * 0.5 + 1.35; const p = METRO.EX(e, a, sb * 3.47); const w = Math.abs(e.ux) * 0.7 + Math.abs(e.uz) * 0.05, d = Math.abs(e.uz) * 0.7 + Math.abs(e.ux) * 0.05; gl.box(O.x + p.x, y, O.z + p.z, w, 0.07, d, C(0xfff2d8)); }
+      const m = new THREE.Mesh(gl.geo(), MAT.glow); m.userData.metro = true; s.b.group.add(m);
+    } catch (er) { console.warn('stair lights', er); }
+  },
+  B1v() { return METRO.B1; },
+};
+{
+  const bd0 = METRO.build; METRO.build = function (s) { const r = bd0.apply(this, arguments); if (s && s.b && s.b.group) STAIRV.lights(s); return r; };
+  const mt0 = METRO.tick; METRO.tick = function () { const r = mt0.apply(this, arguments); try { STAIRV.tick(); } catch (e) { } return r; };
+  // 땅 위에서 역을 숨기는 일은 STAIRV가 매 프레임 한다 (VIEWR는 지하에 있을 때만)
+  const vt0 = VIEWR.tick; VIEWR.tick = function () { const M = METRO; if (M && M.ready && !(M.isUnder || LVL.ug(ME.y))) { const keep = M.S.map(s => s.b && s.b.group.visible); const r = vt0.apply(this, arguments); M.S.forEach((s, i) => { if (s.b) s.b.group.visible = !!keep[i]; }); return r; } return vt0.apply(this, arguments); };
+}
+if (window.__SBC) Object.assign(window.__SBC, { LVL, STAIRV, GPHYS });
 // ================= FIX27 끝 =================
