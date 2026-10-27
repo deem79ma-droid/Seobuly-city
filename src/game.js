@@ -21155,8 +21155,8 @@ const METRO = {
         try { const p = this.EX(e, 16.3, 5.2); const sp = textSprite(`${s.n} ${e.no}번 출구`, '#ffffff', 'rgba(40,30,70,.9)', 44); sp.position.set(O.x + p.x, y + 4.7, O.z + p.z); sp.scale.multiplyScalar(0.62); g.add(sp); const q = this.EX(e, 15.5, 0); const sp2 = textSprite(`↓ ${lines} 타는 곳`, '#ffffff', 'rgba(24,136,74,.9)', 34); sp2.position.set(O.x + q.x, y + 3.35, O.z + q.z); sp2.scale.multiplyScalar(0.5); g.add(sp2); } catch (er) { }
       }
     }
-    g.add(new THREE.Mesh(mb.geo(), MAT.plain), new THREE.Mesh(gl.geo(), MAT.glow)); const gm = new THREE.Mesh(gs.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false })); g.add(gm);
-    g.children[0].material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.2 }); // 땅 뚫기 영향을 안 받게 따로
+    const em = new THREE.Mesh(mb.geo(), MAT.plain); g.add(em, new THREE.Mesh(gl.geo(), MAT.glow)); const gm = new THREE.Mesh(gs.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false })); g.add(gm);
+    em.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.2 }); // 땅 뚫기 영향을 안 받게 따로 (예전: children[0]이 첫 출구 표지판 스프라이트여서 그 표지판이 조명 재질로 바뀌어 NaN → 블룸이 화면을 검게 칠했다)
     scene.add(g); this.entG = g;
   },
   // 가까운 출구 한 곳만 땅(지형 · 도로 · 인도)을 상자 모양으로 잘라낸다 (클리핑 평면 6개의 교집합)
@@ -23707,4 +23707,77 @@ const STAIRV = {
   const vt0 = VIEWR.tick; VIEWR.tick = function () { const M = METRO; if (M && M.ready && !(M.isUnder || LVL.ug(ME.y))) { const keep = M.S.map(s => s.b && s.b.group.visible); const r = vt0.apply(this, arguments); M.S.forEach((s, i) => { if (s.b) s.b.group.visible = !!keep[i]; }); return r; } return vt0.apply(this, arguments); };
 }
 if (window.__SBC) Object.assign(window.__SBC, { LVL, STAIRV, GPHYS });
+// ---- (c2) 성능: 큰 건물 뒤에 완전히 가려진 것은 그리지 않는다 (가림 컬링 · 그림자는 그대로) ----
+// 건물 상자(충돌 상자를 조금 줄인 것) 하나가 카메라에서 물체 상자의 8 꼭짓점을 모두 가리면 그 물체는 화면에 한 점도 안 보인다 (볼록 집합의 그림자 영역도 볼록)
+const OCC = {
+  on: true, hid: [], occ: [], _bb: new WeakMap(), _c: { x: 1e9, y: 0, z: 1e9 }, _t: 0, n: 0, _w: false,
+  // 물체의 세계 상자: 고정된 것은 한 번 · 움직이는 것은 위치 + 모양 상자 (5초마다 다시)
+  box(o) {
+    let b = this._bb.get(o); const dyn = o.matrixAutoUpdate !== false;
+    if (b === undefined || (dyn && b && G.t - b.t > 5)) {
+      try { const B = this._B || (this._B = new THREE.Box3()); B.setFromObject(o); if (!Number.isFinite(B.min.x) || B.isEmpty()) b = null; else { const sx = B.max.x - B.min.x, sz = B.max.z - B.min.z, sy = B.max.y - B.min.y; if (Math.max(sx, sz) > 110 || sy > 400) b = null; else { const p = o.position; b = { t: G.t, dyn, a: [B.min.x - p.x, B.min.y - p.y, B.min.z - p.z, B.max.x - p.x, B.max.y - p.y, B.max.z - p.z] }; } } } catch (e) { b = null; }
+      this._bb.set(o, b);
+    }
+    if (!b) return null; const p = o.position, a = b.a; return [p.x + a[0], p.y + a[1], p.z + a[2], p.x + a[3], p.y + a[4], p.z + a[5]];
+  },
+  pickOcc(cx, cz) {
+    const L = this.occ; L.length = 0; const R2 = 230 * 230;
+    for (const c of COLLIDERS) {
+      if (c.circle || c.type !== 'bld' || !c.x1) continue; const w = c.x1 - c.x0, d = c.z1 - c.z0; if (w < 6 || d < 6) continue;
+      const mx = (c.x0 + c.x1) / 2 - cx, mz = (c.z0 + c.z1) / 2 - cz; if (mx * mx + mz * mz > R2) continue;
+      let gy = c._gy; if (gy === undefined) { gy = c._gy = Math.max(groundHeight(c.x0, c.z0), groundHeight(c.x1, c.z1), groundHeight(c.x0, c.z1), groundHeight(c.x1, c.z0)); }
+      const top = (c.y1 ?? 100); if (top - gy < 6 || top > 600 || (c.y0 ?? -50) > gy + 0.5) continue;
+      L.push([c.x0 + 0.45, Math.min(c.y0 ?? -50, gy - 2), c.z0 + 0.45, c.x1 - 0.45, top - 0.8, c.z1 - 0.45]);
+    }
+  },
+  // 선분 c→p 가 상자 o를 지나 p 앞에서 빠져나가나
+  seg(cx, cy, cz, px, py, pz, o) {
+    let t0 = 0, t1 = 1; const d = [px - cx, py - cy, pz - cz], s = [cx, cy, cz];
+    for (let i = 0; i < 3; i++) { const lo = o[i], hi = o[i + 3]; if (Math.abs(d[i]) < 1e-9) { if (s[i] <= lo || s[i] >= hi) return false; continue; } let a = (lo - s[i]) / d[i], b = (hi - s[i]) / d[i]; if (a > b) { const t = a; a = b; b = t; } if (a > t0) t0 = a; if (b < t1) t1 = b; if (t0 > t1) return false; }
+    return t0 > 0 && t1 < 0.999;
+  },
+  hiddenBy(cx, cy, cz, b) {
+    const m = 0.3, x0 = b[0] - m, y0 = b[1] - m, z0 = b[2] - m, x1 = b[3] + m, y1 = b[4] + m, z1 = b[5] + m; const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
+    for (const o of this.occ) {
+      if (!this.seg(cx, cy, cz, mx, my, mz, o)) continue;
+      if (this.seg(cx, cy, cz, x0, y0, z0, o) && this.seg(cx, cy, cz, x1, y0, z0, o) && this.seg(cx, cy, cz, x0, y1, z0, o) && this.seg(cx, cy, cz, x1, y1, z0, o) && this.seg(cx, cy, cz, x0, y0, z1, o) && this.seg(cx, cy, cz, x1, y0, z1, o) && this.seg(cx, cy, cz, x0, y1, z1, o) && this.seg(cx, cy, cz, x1, y1, z1, o)) return true;
+    }
+    return false;
+  },
+  active() { return this.on && G.started && typeof camera !== 'undefined' && !INTERIOR.cur && !(typeof METRO !== 'undefined' && METRO.isUnder) && camera.position.y < LAND + 70 && !(typeof PHOTO !== 'undefined' && PHOTO.on); },
+  update() {
+    const H = this.hid; H.length = 0; if (!this.active()) { this.n = 0; return; }
+    const c = camera.position, cx = c.x, cy = c.y, cz = c.z; this.pickOcc(cx, cz);
+    // 카메라가 들어가 있는 상자는 가리개로 안 쓴다
+    for (let i = this.occ.length - 1; i >= 0; i--) { const o = this.occ[i]; if (cx > o[0] - 0.5 && cx < o[3] + 0.5 && cz > o[2] - 0.5 && cz < o[5] + 0.5 && cy < o[4] + 0.5) this.occ.splice(i, 1); }
+    if (!this.occ.length) { this.n = 0; return; }
+    const me = ME.char && ME.char.root, mv = ME.vehicle && ME.vehicle.mesh;
+    for (const o of scene.children) {
+      if (!o.visible || o === me || o === mv || o.isLight || o.isCamera || (o.userData && o.userData.metro)) continue;
+      if (!(o.isMesh || o.isGroup || o.isPoints || o.isSprite || o.isLine)) continue; if (o.material && (o.material.isShaderMaterial || o.material.isRawShaderMaterial)) continue;
+      const b = this.box(o); if (!b) continue; const dx = (b[0] + b[3]) / 2 - cx, dz = (b[2] + b[5]) / 2 - cz; if (dx * dx + dz * dz < 64) continue;
+      if (this.hiddenBy(cx, cy, cz, b)) H.push(o);
+    }
+    this.n = H.length;
+  },
+  wrap() {
+    if (this._w || typeof renderer === 'undefined' || !renderer) return; this._w = true; const self = this;
+    const r0 = renderer.render.bind(renderer); const prev = [];
+    const sm = renderer.shadowMap, s0 = sm.render.bind(sm);
+    // 그림자 그릴 때는 다시 보이게 (가려져도 그림자는 보이는 곳에 떨어질 수 있다)
+    sm.render = function () { if (!self._in) return s0.apply(null, arguments); const H = self.hid; for (let i = 0; i < H.length; i++) H[i].visible = prev[i]; try { return s0.apply(null, arguments); } finally { for (let i = 0; i < H.length; i++) H[i].visible = false; } };
+    renderer.render = function (sc, cam) {
+      if (sc !== scene || cam !== camera || !self.hid.length) return r0(sc, cam);
+      const H = self.hid; prev.length = 0; for (let i = 0; i < H.length; i++) { prev.push(H[i].visible); H[i].visible = false; } self._in = true;
+      try { return r0(sc, cam); } finally { self._in = false; for (let i = 0; i < H.length; i++) H[i].visible = prev[i]; }
+    };
+  },
+  tick() {
+    this.wrap(); if (!this.active()) { this.hid.length = 0; this.n = 0; return; }
+    const c = camera.position, L = this._c; const t = performance.now();
+    if (Math.abs(c.x - L.x) + Math.abs(c.y - L.y) + Math.abs(c.z - L.z) > 0.6 || t - this._t > 150) { L.x = c.x; L.y = c.y; L.z = c.z; this._t = t; this.update(); }
+  },
+};
+{ const tk4 = METRO.tick; METRO.tick = function () { const r = tk4.apply(this, arguments); try { OCC.tick(); } catch (e) { if (!OCC._e) { OCC._e = 1; console.warn('occ', e); } OCC.hid.length = 0; } return r; }; }
+if (window.__SBC) Object.assign(window.__SBC, { OCC });
 // ================= FIX27 끝 =================
