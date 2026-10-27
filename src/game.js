@@ -21259,7 +21259,7 @@ const METRO = {
     const addC = (x0, z0, x1, z1, y1, y0) => { const c = addCollider(x0, z0, x1, z1, y1, 'int', null, y0); c.metro = true; return c; };
     const B = (x, y, z, w, h, d, c, solid, bo) => { mb.box(O.x + x, O.y + y, O.z + z, w, h, d, C(c), null, bo ? { bottom: true } : undefined); if (solid) cols.push(addC(O.x + x - w / 2, O.z + z - d / 2, O.x + x + w / 2, O.z + z + d / 2, O.y + y + h, O.y + y - 0.3)); };
     const Lt = (x, y, z, w, h, d, c) => gl.box(O.x + x, O.y + y, O.z + z, w, h, d, C(c));
-    const GLS = (x, y, z, w, h, d, c = 0xbfe4f4) => gs.box(O.x + x, O.y + y, O.z + z, w, h, d, C(c));
+    const GLS = (x, y, z, w, h, d, c = 0xbfe4f4) => { const a = gs.p.length; gs.box(O.x + x, O.y + y, O.z + z, w, h, d, C(c)); if (typeof GLASS !== 'undefined') GLASS.rec(s, a, gs.p.length, O.x + x, O.y + y, O.z + z, w, h, d); }; // 유리 한 장씩 기억 → 깨질 수 있다
     const CY = (x, y, z, r, h, c, seg = 12) => mb.cyl(O.x + x, O.y + y, O.z + z, r, h, C(c), seg, r);
     const col = (x0, z0, x1, z1, y0, y1) => cols.push(addC(O.x + Math.min(x0, x1), O.z + Math.min(z0, z1), O.x + Math.max(x0, x1), O.z + Math.max(z0, z1), O.y + y1, O.y + y0));
     const plat = (x0, x1, z0, z1, y) => plats.push({ x0: O.x + x0, x1: O.x + x1, z0: O.z + z0, z1: O.z + z1, y: O.y + y });
@@ -21418,7 +21418,7 @@ const METRO = {
     // ===== 계단 위 천장 · 계단 사이 =====
     const g = mb.geo(); const nor = g.attributes.normal, cl = g.attributes.color; for (let i = 0; i < cl.count; i++) { const ny = nor.getY(i), f = ny > 0.5 ? 1.0 : ny < -0.5 ? 0.8 : 0.86 + nor.getX(i) * 0.05 + nor.getZ(i) * 0.03; cl.setXYZ(i, cl.getX(i) * f, cl.getY(i) * f, cl.getZ(i) * f); }
     group.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true })), new THREE.Mesh(gl.geo(), MAT.glow));
-    const gm = new THREE.Mesh(gs.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false })); gm.renderOrder = 2; group.add(gm);
+    const gm = new THREE.Mesh(gs.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false })); gm.renderOrder = 2; group.add(gm); if (typeof GLASS !== 'undefined') GLASS.bind(s, gm);
     const slat = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.03, 1), new THREE.MeshBasicMaterial({ color: 0xd8c050 }), 220); slat.frustumCulled = false; group.add(slat);
     const staff = new Character(randomOutfit(mulberry32(hashStr('metro' + s.i)), 'civ'), { shadow: false }); staff.setName('역무원', '#ffe9a8'); staff.root.position.set(O.x + 25.5, O.y + B1, O.z + 14.0); staff.root.rotation.y = Math.PI; group.add(staff.root);
     scene.add(group);
@@ -23547,4 +23547,207 @@ const GPHYS = {
     if (g.m && g.k === 'g' && g.roll > 0.1) g.m.rotation.z -= g.roll * dt * 3;
   },
 };
+// ---------- 지하철 사람들: 맞고 · 놀라 도망가고 · 신고하고 · 목적 있게 오르내린다 ----------
+// · 역 안 사람(대합실·승강장)과 객차 안 승객 모두 총·주먹·도끼·폭발에 맞는다 (거리 사람과 같은 피해·같은 법: 처음 때리면 폭행 ★1, 죽이면 ★ 하나 더)
+// · 맞거나 총소리가 나면 왔던 길을 되짚어 출구로 뛰어 나간다 · 객차 안에서는 일어나 반대쪽 끝으로 피했다가 다음 역에서 내린다
+// · 객차 승객은 몇 정거장 앉아 가다가 일어나 문으로 내리고, 역마다 새 승객이 문으로 타서 빈 자리에 앉거나 손잡이 쪽에 서 간다
+// · 환승역에서 내린 사람 일부는 개찰구로 나가지 않고 다른 노선 승강장으로 갈아탄다
+const MNPC = {
+  seq: 0, byId: new Map(), dead: [], _p: new THREE.Vector3(),
+  on() { return typeof METRO !== 'undefined' && METRO.ready && (METRO.isUnder || !!METRO.ride); },
+  reg(v, pax) { if (v._mid) return v; v._mid = 'm' + (++this.seq); v.hp = 100; v.pax = !!pax; this.byId.set(v._mid, v); return v; },
+  pos(v) { if (v.pax) { v.ch.root.getWorldPosition(this._p); return { x: this._p.x, y: this._p.y, z: this._p.z }; } return { x: v.x, y: v.y, z: v.z }; },
+  alive(v) { return v && !v.dead && v.ch && v.ch.root.visible !== false; },
+  list() { const a = []; const M = METRO; for (const v of M.crowd) if (this.alive(v)) a.push(this.reg(v)); if (M.ride) for (const p of M.ride.pax) if (this.alive(p)) a.push(this.reg(p, true)); return a; },
+  // 피해: 거리 사람(pedDamage)과 같은 규칙
+  hit(v, amt, from, opts = {}) {
+    if (!v || v.dead) return; v.hp -= amt; v.ch.flash = 0.2; v.act = 'hit';
+    const P = this.pos(v); try { if (typeof VOICE !== 'undefined') VOICE.pain(v.ch, P.x, P.z, v.hp <= 0); } catch (e) { }
+    if (from === ME.id) {
+      const first = !v._hitBy; v._hitBy = 1; const add = (first ? 1 : 0) + (v.hp <= 0 ? 1 : 0);
+      if (add) handlePersonal({ t: 'wanted', add, c: first && v.hp > 0 ? 'assault' : undefined });
+      if (v.hp <= 0) handlePersonal({ t: 'kill', k: 'civ' });
+    }
+    if (v.hp <= 0) this.kill(v); else { if (Math.random() < 0.5) v.ch.say(pick(['아야! 왜 때려요!', '살려주세요!', '경찰! 경찰 불러요!', '뭐하는 거예요!']), 3); this.flee(v, P); }
+    this.panic(P.x, P.y, P.z, opts.kind === 'gun' || v.hp <= 0 ? 30 : 8, v);
+  },
+  kill(v) { v.dead = true; v.deadT = 25; v.wait = null; v.boarding = null; v.path = []; v.moving = false; if (!v.pax) { const i = METRO.crowd.indexOf(v); if (i >= 0) METRO.crowd.splice(i, 1); this.dead.push(v); } },
+  // 도망: 역 안 사람은 왔던 길을 거꾸로 (출구까지) · 승객은 객차 반대쪽 끝으로
+  flee(v, P) {
+    if (v.dead || v.fleeing) return; v.fleeing = true;
+    if (v.pax) { v.sit = false; v.stops = 0; const mx = ME.x - P.x, mz = ME.z - P.z; v.tg = [{ x: clamp(v.ch.root.position.x + (v.ch.root.position.x > 0 ? 1 : -1) * 6 * (Math.abs(mx) + Math.abs(mz) > 0 ? 1 : 1), -8, 8), z: 0 }]; v.spd = 3; return; }
+    const full = v.full || []; const done = Math.max(0, full.length - (v.path ? v.path.length : 0)); const back = full.slice(0, Math.max(1, done)).reverse();
+    if (v.then === 'out') { v.spd = 3.2; } else { v.path = back; v.then = 'out'; v.spd = 3.2; }
+    v.wait = null; v.boarding = null; v.pause = 0;
+  },
+  panic(x, y, z, r, skip) { if (!this.on()) return; for (const v of this.list()) { if (v === skip) continue; const P = this.pos(v); if (Math.abs(P.y - y) < 5 && Math.hypot(P.x - x, P.z - z) < r) { if (!v.fleeing && Math.random() < 0.4) v.ch.say(pick(['꺄악!', '총이다!', '도망쳐!', '경찰 불러요!']), 2.5); this.flee(v, P); } } },
+  sph(o, d, v, best) {
+    const P = this.pos(v); const sit = v.pax && v.sit; const hy = sit ? 1.15 : 1.63, by = sit ? 0.8 : 1.18, ly = sit ? 0.45 : 0.55;
+    const t1 = raySphere(o, d, P.x, P.y + hy, P.z, 0.16), t2 = raySphere(o, d, P.x, P.y + by, P.z, 0.32), t3 = raySphere(o, d, P.x, P.y + ly, P.z, 0.3);
+    for (const [t, head] of [[t1, true], [t2, false], [t3, false]]) if (t !== null && t >= 0 && t < best.t) best = { t, kind: 'ped', ref: { id: v._mid }, head };
+    return best;
+  },
+  tick(dt) {
+    for (let i = this.dead.length - 1; i >= 0; i--) { const v = this.dead[i]; v.deadT -= dt; const vis = Math.abs(v.y - ME.y) < 12 && METRO.cur && METRO.isUnder; v.ch.root.visible = !!vis; if (vis) { v.ch.root.position.set(v.x, v.y, v.z); v.ch.update(dt, { state: 'dead', speed: 0, grounded: true }); } if (v.deadT <= 0 || !METRO.isUnder) { METRO.rmNpc(v, true); this.byId.delete(v._mid); this.dead.splice(i, 1); } }
+    if (this.byId.size > 200) for (const [k, v] of this.byId) if (!v.ch || !v.ch.root.parent) this.byId.delete(k);
+  },
+};
+{
+  const M = METRO;
+  // 길 기록 (도망칠 때 되짚어 가려고)
+  const mk0 = M.mkNpc; M.mkNpc = function (path, then) { const v = mk0.apply(this, arguments); v.full = [{ x: v.x, z: v.z }, ...v.path.map(p => ({ x: p.x, z: p.z }))]; MNPC.reg(v); return v; };
+  const rm0 = M.rmNpc; M.rmNpc = function (v) { if (v && v._mid) MNPC.byId.delete(v._mid); return rm0.apply(this, arguments); };
+  // 환승: 환승역에서 내린 사람 일부는 다른 노선 승강장으로
+  const al0 = M.alight; M.alight = function (s, lv, side, term) {
+    const n0 = this.crowd.length; const r = al0.apply(this, arguments);
+    try {
+      const others = s.lv.filter(q => q !== lv); if (!others.length) return r;
+      for (const v of this.crowd.slice(n0)) {
+        if (Math.random() > 0.35) continue; const O = s.O; const lv2 = pick(others); const dirs = [1, -1].filter(d => d > 0 ? lv2.L.S[lv2.li + 1] : lv2.L.S[lv2.li - 1]); if (!dirs.length) continue;
+        const side2 = this.side(lv2, pick(dirs)); const dx = pick(this.doorsX()), sd = dx < 0 ? -1 : 1; const ez = side === 'S' ? this.ZC - this.HW + 2.1 : this.ZC + this.HW - 2.1;
+        const dn = this.down(lv, sd).slice().reverse(), dn2 = this.down(lv2, sd), l2 = dn2[dn2.length - 1]; const ez2 = side2 === 'S' ? this.ZC - this.HW + 2.1 : this.ZC + this.HW - 2.1, wz2 = side2 === 'S' ? this.ZC - this.HW + 0.7 : this.ZC + this.HW - 0.7; const dx2 = pick(this.doorsX());
+        const loc = [{ x: dx, z: side === 'S' ? this.ZC - this.HW + 0.8 : this.ZC + this.HW - 0.8 }, { x: dx, z: ez }, { x: dn[0].x, z: ez }, ...dn, ...dn2, { x: l2.x, z: ez2 }, { x: dx2, z: ez2 }, { x: dx2 + rnd(-0.5, 0.5), z: wz2 }];
+        v.path = loc.map(p => ({ x: O.x + p.x, z: O.z + p.z })); v.full = [{ x: v.x, z: v.z }, ...v.path.map(p => ({ x: p.x, z: p.z }))]; v.then = 'wait'; v.side = side2; v.lv = lv2; v.dx = dx2; v.xfer = 1;
+        if (Math.random() < 0.3) v.delaySay = 1;
+      }
+    } catch (e) { }
+    return r;
+  };
+  // 역 사람: 죽은 사람은 따로 · 도망치는 사람은 빨리
+  const ct0 = M.crowdTick; M.crowdTick = function (dt) { const r = ct0.apply(this, arguments); for (const v of this.crowd) if (v.delaySay && !(v.delay > 0)) { v.delaySay = 0; v.ch.say(pick(['갈아타야지', '환승 통로가 어디였더라', '이쪽이 2호선인가']), 3); } return r; };
+  const tk1 = M.tick; M.tick = function (dt) { const r = tk1.apply(this, arguments); try { MNPC.tick(dt); } catch (e) { } return r; };
+  // 객차 승객: 앉거나 서서 몇 정거장 가다가 내린다 · 역마다 새로 탄다
+  const SEATX = [-7.2, -5.8, -4.35, -2.9, -0.1, 1.3, 2.9, 4.35, 5.8, 7.2];
+  const freeSeat = (R) => { const used = new Set(R.pax.filter(p => p.sit || p.seat != null).map(p => p.seat)); const opts = []; for (let i = 0; i < SEATX.length; i++) for (const sz of [-1, 1]) { const k = i * 2 + (sz > 0 ? 1 : 0); if (!used.has(k)) opts.push({ k, x: SEATX[i], z: sz * 1.15 }); } return opts.length ? pick(opts) : null; };
+  const ap0 = M.addPax; M.addPax = function (c) {
+    const R = this.ride; const n0 = R ? R.pax.length : 0; const r = ap0.apply(this, arguments); if (!R) return r;
+    try { const st = R.L.trains[R.k].s_; R._dw = st.st + ':' + (st.ei ?? 0); } catch (e) { } // 탄 역에서 바로 내리지 않게
+    for (const p of R.pax.slice(n0)) { MNPC.reg(p, true); const pos = p.ch.root.position; p.stops = 1 + Math.floor(Math.random() * 4); p.spd = rnd(1.1, 1.5);
+      if (Math.random() < 0.3) { p.sit = false; p.seat = null; pos.z = rnd(-0.4, 0.4); p.ch.root.rotation.y = Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2; }
+      else { p.sit = true; let bi = 0, bd = 1e9; for (let i = 0; i < SEATX.length; i++) { const d = Math.abs(SEATX[i] - pos.x); if (d < bd) { bd = d; bi = i; } } p.seat = bi * 2 + (pos.z > 0 ? 1 : 0); pos.x = SEATX[bi]; } }
+    return r;
+  };
+  const boardPax = (R, car, side, n) => {
+    for (let i = 0; i < n; i++) { const ch = new Character(randomOutfit(mulberry32((Math.random() * 1e9) | 0), 'civ'), { shadow: false }); if (ch.nameTag) ch.nameTag.visible = false; const dx = pick(M.DOFF);
+      ch.root.position.set(dx, 0, side * 1.6); car.g.add(ch.root); const p = { ch, car, stops: 1 + Math.floor(Math.random() * 4), spd: rnd(1.1, 1.5), sit: false, seat: null, delay: i * 0.7 + rnd(0.2, 1.2) }; ch.root.visible = false;
+      const s = Math.random() < 0.7 ? freeSeat(R) : null; if (s) { p.seat = s.k; p.tg = [{ x: dx, z: 0 }, { x: s.x, z: 0 }, { x: s.x, z: s.z }]; p.goSit = true; } else p.tg = [{ x: dx, z: side * 0.6 }, { x: dx + rnd(-1.5, 1.5), z: rnd(-0.4, 0.4) }];
+      MNPC.reg(p, true); R.pax.push(p); }
+  };
+  const rt0 = M.rideTick; M.rideTick = function (dt) {
+    const R = this.ride; if (!R) return rt0.apply(this, arguments);
+    // 원래 rideTick은 승객을 모두 '앉음'으로 그린다 → 앉아 있는 사람만 넘기고, 나머지는 아래에서 직접 그린다
+    const all = R.pax; R.pax = all.filter(p => p.sit && !p.dead && !(p.delay > 0)); let r; try { r = rt0.apply(this, arguments); } finally { const shown = R.pax; R.pax = all; if (this.ride !== R) { for (const p of all) if (!shown.includes(p)) { try { p.car.g.remove(p.ch.root); if (p.ch.nameTag) { disposeSprite(p.ch.nameTag); p.ch.nameTag = null; } Character.all.delete(p.ch); MNPC.byId.delete(p._mid); } catch (e) { } } R.pax = []; } }
+    if (this.ride !== R) return r;
+    try {
+      const L = R.L, T = L.trains[R.k], st = T.s_; const dwell = st.e && st.e.k === 'dwell' && st.open > 0.8; const key = st.st + ':' + (st.ei ?? 0);
+      let side = 1; if (dwell) { const at = L.S[st.st], lv = this.lvOf(at, L); if (at && lv) { const o = {}; this.carT(L, R.k, R.c, 0, o); const platDir = this.side(lv, st.dir) === 'N' ? -1 : 1; side = Math.sign(platDir * (o.tx || 1)) || 1; } }
+      if (dwell && R._dw !== key) { R._dw = key; const car = T.cars[R.c];
+        for (const p of R.pax) { if (p.dead) continue; if (--p.stops <= 0 || p.fleeing) { const pos = p.ch.root.position; let bx = M.DOFF[0], bd = 1e9; for (const x of M.DOFF) { const d = Math.abs(x - pos.x); if (d < bd) { bd = d; bx = x; } } p.sit = false; p.seat = null; p.tg = [{ x: pos.x, z: clamp(pos.z, -0.5, 0.5) }, { x: bx, z: 0 }, { x: bx, z: side * 1.9 }]; p.leave = true; p.delay = rnd(0, 1.2); } }
+        const live = R.pax.filter(p => !p.dead && !p.leave).length; const n = Math.max(0, Math.min(10 - live, Math.floor(rnd(0, 3.5)))); if (car && n) boardPax(R, car, side, n);
+      }
+      for (const p of R.pax.slice()) {
+        const c = p.ch, pos = c.root.position; let mv = false;
+        if (p.dead) { c.update(dt, { state: 'dead', speed: 0, grounded: true }); continue; }
+        if (p.delay > 0) { p.delay -= dt; if (!p.leave) { c.root.visible = false; continue; } }
+        c.root.visible = true;
+        const w = p.tg && p.tg[0];
+        if (w && !(p.leave && !dwell && !p.fleeing && p.tg.length === 1)) { const dx = w.x - pos.x, dz = w.z - pos.z, d = Math.hypot(dx, dz); if (d < 0.15) p.tg.shift(); else { const s = Math.min((p.spd || 1.3) * dt, d); pos.x += dx / d * s; pos.z += dz / d * s; c.root.rotation.y = Math.atan2(dx, dz); mv = true; } }
+        else if (!w) { if (p.leave) { if (dwell) { p.car.g.remove(c.root); if (c.nameTag) { disposeSprite(c.nameTag); c.nameTag = null; } Character.all.delete(c); MNPC.byId.delete(p._mid); R.pax.splice(R.pax.indexOf(p), 1); continue; } }
+          else if (p.goSit) { p.goSit = false; p.sit = true; c.root.rotation.y = pos.z > 0 ? Math.PI : 0; } else if (p.fleeing && !p.sit) { /* 웅크린 채 서 있다 */ } }
+        if (!p.sit && !mv && !p._rot) { p._rot = 1; }
+        // 이미 원래 rideTick이 'sit'으로 한 번 그렸다 → 서 있거나 걷는 사람만 다시
+        if (!p.sit) c.update(dt, { state: 'normal', speed: mv ? (p.fleeing ? 3 : p.spd || 1.3) : 0, grounded: true, idleLook: 0.3 });
+      }
+    } catch (e) { if (!MNPC._e) { MNPC._e = 1; console.warn('mnpc', e); } }
+    return r;
+  };
+  // 총: 역 사람·승객도 맞는다
+  // 땅 밑: 지형·물(지표 기준)은 빼고, 같은 층 사람·역 사람·승객·벽만 본다 (원래 판정은 땅 밑에서 바로 '지형'이나 '물'에 맞아 버렸다)
+  const rw0 = raycastWorld; raycastWorld = function (o, d, maxD, opt = {}) {
+    if (!(MNPC.on() && o.y < LAND - 2.5)) return rw0.apply(this, arguments);
+    let best = { t: maxD, kind: 'none' }; const test = (t, kind, ref, head) => { if (t !== null && t < best.t && t >= 0) best = { t, kind, ref, head }; };
+    const near = (x, z) => { const px = x - o.x, pz = z - o.z; const al = px * d.x + pz * d.z; if (al < -3 || al > maxD + 3) return false; return Math.abs(px * d.z - pz * d.x) < 4; };
+    for (const [id, rp] of G.players) { if (id === ME.id || rp.dead || rp.veh || !sameSpace(rp) || !near(rp.x, rp.z)) continue; test(raySphere(o, d, rp.x, rp.y + 1.63, rp.z, 0.16), 'player', rp, true); test(raySphere(o, d, rp.x, rp.y + 1.18, rp.z, 0.32), 'player', rp); test(raySphere(o, d, rp.x, rp.y + 0.55, rp.z, 0.3), 'player', rp); }
+    if (opt.self) test(raySphere(o, d, ME.x, ME.y + 1.2, ME.z, 0.35), 'me', ME);
+    for (const v of MNPC.list()) { const P = MNPC.pos(v); if (!near(P.x, P.z) || Math.abs(P.y - o.y) > 6) continue; best = MNPC.sph(o, d, v, best); }
+    const rc = rayColliders(o.x, o.y, o.z, d.x, d.y, d.z, best.t); if (rc.c && rc.t < best.t) best = { t: rc.t, kind: 'world', ref: rc.c };
+    // 바닥·천장 (그 층)
+    if (d.y < -1e-3) { const f = floorAt(o.x, o.z, o.y + 0.1); if (Number.isFinite(f) && f < o.y) { const tf = (f - o.y) / d.y; if (tf < best.t) { const fx = o.x + d.x * tf, fz = o.z + d.z * tf, f2 = floorAt(fx, fz, o.y + 0.1); if (Math.abs(f2 - f) < 1.5) best = { t: tf, kind: 'world' }; } } }
+    best.p = new THREE.Vector3(o.x + d.x * best.t, o.y + d.y * best.t, o.z + d.z * best.t); return best;
+  };
+  const dd1 = dealDamage; dealDamage = function (tg, amt, from, opts = {}) { if (tg && tg.kind === 'ped' && typeof tg.id === 'string' && tg.id[0] === 'm') { const v = MNPC.byId.get(tg.id); if (v) { if (opts.kind === 'gun') amt = shotDamage(opts.w || 'pistol', !!opts.head); if (opts.kind === 'melee' && opts.w === 'fist') amt = 3; MNPC.hit(v, amt, from, opts); } return; } return dd1.apply(this, arguments); };
+  // 주먹·도끼·칼
+  const mr1 = meleeResolve; meleeResolve = function () {
+    if (MNPC.on() && !ME.dead) { const W = WEAPONS[ME.weapon]; const fx = Math.sin(ME.yaw), fz = Math.cos(ME.yaw), R = (W && W.range) || 1.5; let best = null, bd = 1e9;
+      for (const v of MNPC.list()) { const P = MNPC.pos(v); const dx = P.x - ME.x, dz = P.z - ME.z, d = Math.hypot(dx, dz); if (d < R + 0.5 && d < bd && Math.abs(P.y - ME.y) < 1.6 && (dx * fx + dz * fz) / (d || 1) > 0.4) { best = v; bd = d; } }
+      let pl = false; for (const [id, rp] of G.players) { if (id === ME.id || rp.dead || rp.veh || Math.abs(rp.y - ME.y) > 2) continue; const dx = rp.x - ME.x, dz = rp.z - ME.z, d = Math.hypot(dx, dz); if (d < bd && d < R + 0.4 && (dx * fx + dz * fz) / (d || 1) > 0.45) { pl = true; break; } }
+      if (best && !pl) { const P = MNPC.pos(best); dealDamage({ kind: 'ped', id: best._mid }, ME.weapon === 'fist' ? 3 : W.dmg, ME.id, { kind: 'melee', w: ME.weapon }); sfx('punch', P.x, P.z); UI.hitMarker && UI.hitMarker(); if (!best.pax && !best.dead) { best.x += (P.x - ME.x) / (bd || 1) * 0.6; best.z += (P.z - ME.z) / (bd || 1) * 0.6; } return; } }
+    return mr1.apply(this, arguments);
+  };
+  // 폭발
+  const da1 = damageArea; damageArea = function (x, y, z, r, dmg, by) { const res = da1.apply(this, arguments); try { if (MNPC.on() && y < LAND - 2.5) for (const v of MNPC.list()) { const P = MNPC.pos(v); const d = Math.hypot(P.x - x, P.z - z); if (d < r && Math.abs(P.y - y) < 5) MNPC.hit(v, dmg * (1 - d / r), by || 'n', { kind: 'boom' }); } } catch (e) { } return res; };
+  // 총소리 → 주변 사람이 놀라 도망
+  const os0 = RULES.onShot; RULES.onShot = function () { try { if (MNPC.on()) MNPC.panic(ME.x, ME.y, ME.z, 28); } catch (e) { } return os0.apply(this, arguments); };
+  const cp0 = M.clearPax; M.clearPax = function () { const R = this.ride; if (R) for (const p of R.pax) if (p._mid) MNPC.byId.delete(p._mid); return cp0.apply(this, arguments); };
+}
+if (window.__SBC) Object.assign(window.__SBC, { MNPC, raycastWorld, dealDamage, meleeResolve, damageArea, GPHYS, ABSPAY });
+// ---------- 깨지는 유리 (지하철역: 스크린도어 · 매점·사무실 유리 · 난간 유리 · 개찰구 유리) ----------
+// · 총알 · 도끼(맨손 말고 들고 치는 무기) · 폭발로 깨진다 → 조각이 튀고 소리가 나고, 같은 방 사람 모두에게 깨진다
+// · 90초 뒤 새 유리로 바뀐다 · 사람이 보는 데서 깨면 '기물 파손'(경범죄) 기록 · 안전지대에서는 안 깨진다
+// · 역 유리는 원래대로 한 덩어리로 그리고, 깨진 장만 꼭짓점을 접어서 숨긴다 → 그리는 비용은 그대로
+if (typeof CRIMES !== 'undefined' && !CRIMES.vandal) CRIMES.vandal = { name: '기물 파손', s: 20, f: 6000, c: 1 };
+const GLASS = {
+  RESPAWN: 90, st: new Map(), panes: new Map(), shards: null, sh: [], _cur: null,
+  rec(s, a, b, x, y, z, w, h, d) { if (this._cur !== s) { this._cur = s; this.panes.set(s.i, []); } const L = this.panes.get(s.i); L.push({ k: s.i + ':' + L.length, a, b, x, y, z, w, h, d, s, broken: false }); },
+  bind(s, gm) { this._cur = null; const L = this.panes.get(s.i) || []; const arr = gm.geometry.attributes.position.array; for (const p of L) { p.mesh = gm; p.orig = arr.slice(p.a, p.b); const u = this.st.get(p.k); if (u && u > G.t) this.breakLocal(p, true); } },
+  list() { const M = typeof METRO !== 'undefined' ? METRO : null; if (!M || !M.ready) return []; const out = []; for (const s of M.S) { if (!s.b) continue; const L = this.panes.get(s.i); if (L && Math.hypot(s.O.x - ME.x, s.O.z - ME.z) < 260) out.push(L); } return out; },
+  breakLocal(p, silent) {
+    if (p.broken || !p.mesh) return; p.broken = true; const A = p.mesh.geometry.attributes.position, arr = A.array, cy = p.y + p.h / 2;
+    for (let i = p.a; i < p.b; i += 3) { arr[i] = p.x; arr[i + 1] = cy; arr[i + 2] = p.z; } A.needsUpdate = true;
+    if (!silent) { this.burst(p); this.snd(p.x, p.z); }
+  },
+  restore(p) { if (!p.broken || !p.mesh) return; p.broken = false; const A = p.mesh.geometry.attributes.position; A.array.set(p.orig, p.a); A.needsUpdate = true; },
+  hit(p, by) {
+    if (!p || p.broken) return false; try { if (typeof BLAST !== 'undefined' && BLAST.safeAt && BLAST.safeAt(p.x, p.z)) return false; } catch (e) { }
+    this.breakLocal(p); this.st.set(p.k, G.t + this.RESPAWN); NET.send({ t: 'glass', k: p.k });
+    if (by === ME.id) { let seen = false; try { for (const v of MNPC.list()) { const P = MNPC.pos(v); if (Math.hypot(P.x - p.x, P.z - p.z) < 25 && Math.abs(P.y - p.y) < 5) { seen = true; if (!v.fleeing && Math.random() < 0.5) v.ch.say(pick(['유리 깨졌어!', '뭐야, 미쳤나 봐!', '역무원 불러요!']), 2.5); MNPC.flee(v, P); } } } catch (e) { }
+      if (seen && G.t > (this._cT || 0)) { this._cT = G.t + 20; try { JOBS.crime('vandal', true); toast('목격자가 기물 파손을 신고했다', 2500); } catch (e) { } } }
+    return true;
+  },
+  // 총알: 가는 길에 있는 유리는 깨지고 총알은 계속 간다
+  ray(o, d, maxT, by) { let n = 0; for (const L of this.list()) for (const p of L) { if (p.broken) continue; const t = rayBox(o.x, o.y, o.z, d.x, d.y, d.z, p.x - p.w / 2, p.y, p.z - p.d / 2, p.x + p.w / 2, p.y + p.h, p.z + p.d / 2); if (t !== null && t >= 0 && t < maxT) { if (this.hit(p, by)) n++; } } return n; },
+  near(x, y, z, r) { const out = []; for (const L of this.list()) for (const p of L) { if (p.broken) continue; const dx = Math.max(Math.abs(x - p.x) - p.w / 2, 0), dz = Math.max(Math.abs(z - p.z) - p.d / 2, 0), dy = y < p.y ? p.y - y : y > p.y + p.h ? y - p.y - p.h : 0; if (Math.hypot(dx, dy, dz) < r) out.push(p); } return out; },
+  snd(x, z) { try { const c = AU.ctx; if (!c) return; const s = AU.spatial(x, z, 60); const v = s.v; if (v < 0.01) return; const t = c.currentTime; AU.noiseHit(t, 0.45, 5200, 0.8, 0.9 * v, s.p, 'highpass'); for (let i = 0; i < 4; i++) AU.tone(t + i * 0.035 + Math.random() * 0.03, 0.18, 2600 + Math.random() * 2600, 1800 + Math.random() * 1200, 0.18 * v, s.p, 'triangle'); } catch (e) { } },
+  // 조각: 작은 판 120개를 한 번에 그린다 (하나의 InstancedMesh)
+  burst(p) {
+    if (!this.shards) { const g = new THREE.PlaneGeometry(0.12, 0.09); const m = new THREE.MeshBasicMaterial({ color: 0xcfeaf6, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }); this.shards = new THREE.InstancedMesh(g, m, 120); this.shards.frustumCulled = false; this.shards.count = 0; this.shards.renderOrder = 3; scene.add(this.shards); this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(); this._v = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1); }
+    const n = clamp(Math.round(p.w * p.h * 5), 8, 24); for (let i = 0; i < n; i++) { if (this.sh.length >= 120) this.sh.shift(); const nx = p.d < p.w ? 0 : 1, sgn = Math.random() < 0.5 ? -1 : 1; this.sh.push({ x: p.x + rnd(-p.w / 2, p.w / 2), y: p.y + rnd(0.2, p.h), z: p.z + rnd(-p.d / 2, p.d / 2), vx: (nx ? sgn * rnd(0.5, 2.5) : rnd(-1, 1)), vy: rnd(-0.5, 2), vz: (nx ? rnd(-1, 1) : sgn * rnd(0.5, 2.5)), rx: rnd(0, 6), ry: rnd(0, 6), wr: rnd(-8, 8), t: rnd(1.6, 2.6), fy: floorAt(p.x, p.z, p.y + 0.3) }); }
+  },
+  tick(dt) {
+    for (const L of this.panes.values()) for (const p of L) if (p.broken && G.t > (this.st.get(p.k) || 0)) this.restore(p);
+    if (this.st.size > 400) for (const [k, u] of this.st) if (u < G.t) this.st.delete(k);
+    if (!this.shards) return; let i = 0; const S = this.shards;
+    for (let j = this.sh.length - 1; j >= 0; j--) { const q = this.sh[j]; q.t -= dt; if (q.t <= 0) { this.sh.splice(j, 1); continue; } }
+    for (const q of this.sh) { q.vy -= 14 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (Number.isFinite(q.fy) && q.y < q.fy + 0.02) { q.y = q.fy + 0.02; q.vy = Math.abs(q.vy) * 0.25; q.vx *= 0.6; q.vz *= 0.6; q.wr *= 0.5; } q.rx += q.wr * dt; q.ry += q.wr * 0.7 * dt; this._e.set(q.rx, q.ry, 0); this._q.setFromEuler(this._e); this._v.set(q.x, q.y, q.z); this._m.compose(this._v, this._q, this._s); S.setMatrixAt(i++, this._m); }
+    S.count = i; S.instanceMatrix.needsUpdate = i > 0; S.visible = i > 0;
+  },
+};
+{
+  // 역을 새로 지을 때마다 그 역 유리 목록을 새로
+  const b0 = METRO.build; METRO.build = function (s) { GLASS._cur = null; GLASS.panes.delete(s.i); return b0.apply(this, arguments); };
+  const tk2 = METRO.tick; METRO.tick = function (dt) { const r = tk2.apply(this, arguments); try { GLASS.tick(dt); } catch (e) { if (!GLASS._e) { GLASS._e = 1; console.warn('glass', e); } } return r; };
+  // 받기
+  const od2 = NET.onData; NET.onData = function (m, conn) {
+    if (m && m.t === 'glass') { const f = m.f || (conn && conn.peer) || '?'; if (typeof m.k !== 'string' || m.k.length > 12 || !/^\d+:\d+$/.test(m.k) || !NET.rate('glass' + f, 30, 10)) return; GLASS.st.set(m.k, G.t + GLASS.RESPAWN); const [si, pi] = m.k.split(':').map(Number); const L = GLASS.panes.get(si); if (L && L[pi]) GLASS.breakLocal(L[pi]); }
+    return od2.apply(this, arguments);
+  };
+  // 총알 (땅 밑 판정 안에서) · 근접 무기 · 폭발
+  const rw2 = raycastWorld; raycastWorld = function (o, d, maxD, opt) { const best = rw2.apply(this, arguments); try { if (GLASS.panes.size && o.y < LAND - 1) GLASS.ray(o, d, best.t + 0.3, ME.id); } catch (e) { } return best; };
+  const mr2 = meleeResolve; meleeResolve = function () {
+    try { if (GLASS.panes.size && !ME.dead && ME.weapon !== 'fist' && ME.y < LAND - 1) { const W = WEAPONS[ME.weapon]; if (W && W.range && W.melee) { const R = W.range + 0.4, fx = Math.sin(ME.yaw), fz = Math.cos(ME.yaw); for (const p of GLASS.near(ME.x + fx * R * 0.6, ME.y + 1.1, ME.z + fz * R * 0.6, R * 0.6)) { GLASS.hit(p, ME.id); } } } } catch (e) { }
+    return mr2.apply(this, arguments);
+  };
+  const da2 = damageArea; damageArea = function (x, y, z, r, dmg, by) { const res = da2.apply(this, arguments); try { if (GLASS.panes.size && y < LAND - 1 && by === ME.id) for (const p of GLASS.near(x, y, z, Math.min(r, 9))) GLASS.hit(p, by); } catch (e) { } return res; };
+}
+if (window.__SBC) Object.assign(window.__SBC, { GLASS, raycastWorld, meleeResolve, damageArea });
 // ================= FIX27 끝 =================
