@@ -24641,7 +24641,7 @@ var NPCCAR2 = {
     for (let tries = 0; tries < 6 && peds.length; tries++) {
       const p = pick(peds); const dpl = nearestPlayerDist(p.x, p.z); if (dpl < 12 || dpl > 140) continue;
       const E = EDGES[p.e], dir = p.side, t0 = p.t + (p.dir || 1) * rnd(7, 12); if (t0 < 8 || t0 > E.len - 10) continue;
-      const v = TRAFFIC.find(q => q.ai && !q.ai.stop && !q.driver && !q.dead && !q.npcPaxOn && q.model !== 'taxi' && q.model !== 'police' && !q.taxiCab && q.kind !== 'heli' && (q.ai.parked || nearestPlayerDist(q.x, q.z) > 220)); if (!v) return null;
+      const v = TRAFFIC.find(q => q.ai && !q.ai.stop && !q.driver && !q.dead && !q.npcPaxOn && q.model !== 'taxi' && q.model !== 'police' && !q.taxiCab && q.kind === 'car' && (q.ai.parked || nearestPlayerDist(q.x, q.z) > 220)); if (!v) return null;
       const keep = { x: v.x, z: v.z, vis: v.mesh.visible, ai: v.ai };
       trafficPlace(v, p.e, t0, dir); if (!v.ai || v.ai.parked) { v.ai = keep.ai; continue; }
       const cx = -Math.cos(v.yaw) * 0.95, cz = Math.sin(v.yaw) * 0.95; v.x += cx; v.z += cz; v.speed = 0; if (v.mesh) { v.mesh.position.x = v.x; v.mesh.position.z = v.z; }
@@ -24702,5 +24702,10 @@ if (window.__SBC) Object.assign(window.__SBC, { CDOOR, NPCCAR, NPCCAR2, TRAFFIC,
     try { if (m && m.t === 'w' && fromHost() && Array.isArray(m.vs)) for (const s of m.vs) { if (!Array.isArray(s) || s.length < 15) continue; const v = vehicles.get(s[0]); if (!v || !v.isTraffic || v.driver === ME.id) continue; if (v.npcDriver && s[12]) v.npcDriver.root.visible = !!s[13]; if (s[14] === 1 || s[14] === -1) CDOOR.open(v, s[14], 0.5); } } catch (e) { }
     return r;
   };
+}
+// ---------- (f3) 보통 NPC 머리 위 이름표는 디버그에서만 (손님·직원 등 역할 이름은 그대로) ----------
+{
+  const sn = Character.prototype.setName; const DBG_TAGS = DEV && !!URLP.get('debug') && URLP.get('tags') !== '0';
+  Character.prototype.setName = function (text, color) { if (!DBG_TAGS && typeof text === 'string' && /^NPC\d+$/.test(text)) { if (this.nameTag) { disposeSprite(this.nameTag); this.nameTag = null; } this.nameText = text; return; } return sn.apply(this, arguments); };
 }
 // ================= FIX27 끝 =================
