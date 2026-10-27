@@ -338,7 +338,7 @@ export class GameRoom {
     if (peers.size >= MAX_PLAYERS) { this.send(server, { sys: 'full' }); try { server.close(4001, 'full'); } catch (e) { } return new Response(null, { status: 101, webSocket: client }); }
     const pf = /^gst:[0-9a-f]{24}$/.test(req.headers.get('X-Prof') || '') ? req.headers.get('X-Prof') : null, ps = (await sha('ps:' + sk)).slice(0, 16);
     const adm = req.headers.get('X-Adm') === '1' ? 1 : 0;
-    server.serializeAttachment({ id, t: Date.now(), sk, pf, ps, ih: String(req.headers.get('X-IPH') || '').slice(0, 24), adm, admOn: adm });
+    server.serializeAttachment({ id, t: Date.now(), sk, pf, ps, ih: String(req.headers.get('X-IPH') || '').slice(0, 24), adm, admOn: adm, n: String(url.searchParams.get('n') || '').normalize('NFC').trim().slice(0, 16) });
     if (!this.host || !peers.has(this.host)) { this.host = id; await this.ctx.storage.put('host', id); }
     const save = (await this.ctx.storage.get('save')) || null;
     let P = null; if (pf) { const r = await profCall(this.env, pf, { op: 'gload', sid: ps }); if (r.ok) P = r; }
@@ -557,6 +557,7 @@ export class GameRoom {
       if (d.sys === 'save' && isHost && d.v && typeof d.v === 'object' && !Array.isArray(d.v)) { const v = this.cleanWorld(d.v); if (v) await this.ctx.storage.put('save', v); } // 방 상태 저장 (방장만 · 모양 검사)
       else if (d.sys === 'psave' && a.pf && d.v && typeof d.v === 'object' && !Array.isArray(d.v)) { if (msg.length > 110000) return; this.pq(a).v = d.v; await this.pflush(ws, a, !!d.end); } // 내 진행 저장 → 서버(손님 저장소)
       else if (d.sys === 'pimport' && a.pf) await this.pimport(ws, a, d.v);
+      else if (d.sys === 'admAuth' && typeof d.ast === 'string' && /^[0-9a-f]{48}$/.test(d.ast)) { let j = {}; try { j = await (await this.env.GAME_ROOMS.get(this.env.GAME_ROOMS.idFromName('__admin__')).fetch(new Request('https://adm/adm', { method: 'POST', body: JSON.stringify({ op: 'chk', ast: d.ast, nick: a.n }) }))).json(); } catch (e) { } if (j.ok) { a.adm = 1; a.admOn = 1; ws.serializeAttachment(a); } this.send(ws, { sys: 'admAuth', ok: j.ok ? 1 : 0 }); }
       else if (d.sys === 'admOn') { if (a.adm) { a.admOn = d.on ? 1 : 0; ws.serializeAttachment(a); } }
       else if (d.sys === 'sethost' && isHost && !this.admOk(d.id)) { /* (g2) 관리자 세션이 켜진 사람에게만 방장을 넘긴다 */ }
       else if (d.sys === 'sethost' && isHost) { const peers = this.peers(); if (peers.has(d.id)) { this.host = d.id; await this.ctx.storage.put('host', d.id); for (const w of peers.values()) this.send(w, { sys: 'host', id: d.id }); } } // 관리자에게 방장 넘기기
