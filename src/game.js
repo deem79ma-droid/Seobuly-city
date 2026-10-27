@@ -10796,7 +10796,7 @@ const ACCT = {
         n.value = this.nick; n.disabled = true; $('#acctName').innerHTML = ''; const b = document.createElement('b'); b.textContent = this.nick; $('#acctName').append('로그인: ', b, this.offline ? ' (서버 확인 못 함)' : '');
         if (this.data && this.data.outfit && typeof preview !== 'undefined' && preview) { lobbyOutfit = Object.assign({}, this.data.outfit); preview.ch.setOutfit(lobbyOutfit); buildCustomizer($('#cust'), lobbyOutfit, o => preview.ch.setOutfit(o)); }
         msg(this.data ? `저장된 돈 ${fmtMoney(this.data.money || 0)} · 어느 기기에서든 이어서 해요` : '새 계정 — 지금부터 진행 상황이 서버에 저장돼요', '#7fd88a');
-      } else { n.disabled = false; msg('닉네임 + 비밀번호로 가입하면 돈·집·옷·직업이 서버에 저장돼요 (안 해도 손님으로 플레이 가능)'); }
+      } else { n.disabled = false; msg('닉네임 + 비밀번호로 가입하면 돈·집·옷·직업이 서버에 저장되고 멀티플레이를 할 수 있어요'); }
     };
     const go = async kind => {
       const nick = $('#nameIn').value.normalize('NFC').trim(), pw = $('#acctPw').value;
