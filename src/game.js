@@ -25560,3 +25560,176 @@ if (window.__SBC) Object.assign(window.__SBC, { SIG, lightState, pedLightState, 
 
 if (window.__SBC) Object.assign(window.__SBC, { TRAFFIC_LAW });
 // ================= FIX29TRAFFIC i2 끝 =================
+
+
+// ================= FIX29TRAFFIC i3: 버스 왕복 노선 확장 · ○○행 · 시간대 · 다음정류장 · 신호 대기 =================
+// 위치는 G.time 공유 시계로 계산 → 멀티 동기화. 신호 대기는 교차로마다 고정 대기(평균 빨간불)를 스케줄에 넣어 동기 유지.
+(function patchBuses() {
+  if (typeof BUS2 === 'undefined') return;
+
+  // ---- 정류장 추가: 구역 + 지하철 환승(이름에 '역') + 터미널 ----
+  const MORE = [
+    { id: 'tPlaza', n: '광장 터미널', x: 0, z: 40 },
+    { id: 'tSeb', n: '서불리 터미널', x: 760, z: 80 },
+    { id: 'tJio', n: '지올레 터미널', x: -360, z: -700 },
+    { id: 'tDis', n: '디산베이 터미널', x: -1050, z: 40 },
+    { id: 'tChi', n: '치가케렌 터미널', x: -100, z: 2100 },
+    { id: 'mCent', n: '서불리중앙역', x: 760, z: -40 },
+    { id: 'mPlaza', n: '광장역', x: -40, z: -40 },
+    { id: 'mJio', n: '지올레역', x: -360, z: -400 },
+    { id: 'mKai', n: '캥지베시장역', x: -360, z: 400 },
+    { id: 'mHar', n: '서불리항역', x: 1120, z: 400 },
+    { id: 16 }, { id: 23 }, { id: 8 }, { id: 3 }, { id: 6 },
+  ];
+  const _extra = BUS2.EXTRA || [];
+  BUS2.EXTRA = _extra.concat(MORE.filter(m => !_extra.some(q => q.id === m.id)));
+
+  // ---- 노선: 간선(파랑) · 지선(초록) · 순환(노랑) · 광역(빨강) · 심야(남색) ----
+  BUS2.DEF = [
+    { no: '271', col: 0x2a6ad0, css: '#2a6ad0', kind: '간선', D: ['tJio', 7, 9, 'mJio', 'pN', 1, 'mPlaza', 'tPlaza', 4, 'mCent', 3], N: 3, SP: 11 },
+    { no: '472', col: 0x2a6ad0, css: '#2a6ad0', kind: '간선', D: ['tSeb', 4, 5, 6, 'mHar', 3, 2, 'tSeb'], N: 3, SP: 11 },
+    { no: '7016', col: 0x239a4a, css: '#239a4a', kind: '지선', D: [11, 12, 10, 'mKai', 1, 5, 6], N: 3, SP: 11 },
+    { no: '6411', col: 0x239a4a, css: '#239a4a', kind: '지선', D: [15, 14, 'tDis', 13, 8, 2], N: 2, SP: 12 },
+    { no: '5511', col: 0x239a4a, css: '#239a4a', kind: '지선', D: [9, 8, 'pN', 1, 10, 12], N: 2, SP: 11 },
+    { no: '02', col: 0xe0a81e, css: '#e0a81e', kind: '순환', D: [2, 3, 'sM', 6, 5, 4, 'mCent', 2], N: 2, SP: 11 },
+    { no: '05', col: 0xe0a81e, css: '#e0a81e', kind: '순환', D: ['tPlaza', 1, 9, 10, 5, 4, 'tPlaza'], N: 2, SP: 10 },
+    { no: '9401', col: 0xc8283a, css: '#c8283a', kind: '광역', D: [19, 17, 'tPlaza', 1, 20, 'tChi', 21], N: 2, SP: 16 },
+    { no: '9700', col: 0xc8283a, css: '#c8283a', kind: '광역', D: [18, 17, 'pN', 22, 'tChi'], N: 2, SP: 16 },
+    { no: 'N26', col: 0x1a2a6a, css: '#1a2a6a', kind: '심야', D: ['tPlaza', 1, 4, 5, 12, 10, 9, 'tPlaza'], N: 1, SP: 13, night: 1 },
+  ];
+
+  // 시간대: 출퇴근 배차↑ · 심야는 N노선만 · 낮 보통
+  BUS2.schedMul = function () {
+    const h = ((typeof G !== 'undefined' ? G.time : 12) % 24 + 24) % 24;
+    if (h >= 23 || h < 5) return { active: 'night', dwell: 1.35, hideDay: true }; // 심야
+    if ((h >= 7 && h < 9) || (h >= 17.5 && h < 19.5)) return { active: 'rush', dwell: 0.85, hideDay: false };
+    if (h >= 5 && h < 7) return { active: 'dawn', dwell: 1.1, hideDay: false };
+    return { active: 'day', dwell: 1, hideDay: false };
+  };
+
+  // init 래핑: 정류장 추가 후 원본 1회, 신호 평균 대기 세그먼트 삽입
+  const _init = BUS2.init.bind(BUS2);
+  BUS2._patchSigSegs = function () {
+    if (!this.lines || this._sigSeg) return; this._sigSeg = true;
+    for (const L of this.lines) {
+      const segs = [];
+      for (const s of L.segs) {
+        if (s.k === 'dr' && s.P && s.P.pts) {
+          let lights = 0;
+          try {
+            const seen = new Set();
+            for (const p of s.P.pts) {
+              for (const n of NODES) {
+                if (!n.light || seen.has(n.id)) continue;
+                if (Math.abs(n.x - p.x) < 14 && Math.abs(n.z - p.z) < 14) { seen.add(n.id); lights++; break; }
+              }
+            }
+          } catch (e) { }
+          lights = Math.min(4, lights);
+          if (lights) { segs.push(s); segs.push({ k: 'sg', d: 2.6 * lights, dir: s.dir, from: s.from, to: s.to, P: s.P, hold: 1 }); continue; }
+        }
+        segs.push(s);
+      }
+      let t = 0; for (const q of segs) { q.t0 = t; t += q.d; } L.segs = segs; L.T = t;
+    }
+    for (const b of this.buses) b._night = !!(b.L && b.L.night);
+  };
+  BUS2.init = function () {
+    try {
+      if (this._stops && MORE.some(m => !MOVE.stops.some(q => q.id === m.id))) this._stops = false;
+      this.addStops && this.addStops();
+    } catch (e) { }
+    if (this.ready) { this._patchSigSegs(); return; } // 이미 만들어졌으면 세그먼트만
+    _init();
+    this._patchSigSegs();
+  };
+
+  // state: sg(신호대기) 세그먼트 = 직전 운전 끝 좌표에 정지
+  const _state = BUS2.state.bind(BUS2);
+  BUS2.state = function (i, out) {
+    const b = this.buses[i], L = b.L; if (!L || !L.segs) return _state(i, out);
+    const t = this.tau(b); let si = 0;
+    for (let j = 0; j < L.segs.length; j++) { const q = L.segs[j]; if (t >= q.t0 && t < q.t0 + q.d) { si = j; break; } }
+    const s = L.segs[si];
+    if (s && s.k === 'sg') {
+      // 직전 dr의 끝점
+      let prev = null; for (let j = si - 1; j >= 0; j--) if (L.segs[j].k === 'dr') { prev = L.segs[j]; break; }
+      if (prev && prev.P && prev.P.pts) {
+        const pp = prev.P.pts, e1 = pp[pp.length - 1], e0 = pp[Math.max(0, pp.length - 3)];
+        out.x = e1.x; out.z = e1.z; out.yaw = Math.atan2(e1.x - e0.x, e1.z - e0.z);
+        out.dw = null; out.next = s.to || prev.to; out.left = s.t0 + s.d - t; out.dir = s.dir; out.term = false; out.sg = true;
+        return out;
+      }
+    }
+    return _state(i, out);
+  };
+
+  // tick: 시간대에 따라 버스 표시 · 행선 ○○행 · 탑승 중 다음 정류장 HUD
+  const _tick = BUS2.tick.bind(BUS2);
+  BUS2.tick = function (dt) {
+    _tick(dt);
+    if (!this.ready || !this.buses) return;
+    const sch = this.schedMul();
+    for (const b of this.buses) {
+      if (!b.m) continue;
+      // 심야 버스는 밤만, 일반은 심야에 일부만
+      if (b._night) b.m.visible = b.m.visible && sch.active === 'night';
+      else if (sch.hideDay && b.m.visible) b.m.visible = (b.k % 3 === 0); // 심야엔 주간 버스 1/3만
+      // 행선 갱신
+      try { this.drawFront(b, b.dir || 1); } catch (e) { }
+    }
+    // 탑승 중 다음 정류장·행선 배너 보강
+    if (this.ride) {
+      const b = this.buses[this.ride.k]; if (!b) return;
+      const to = (b.dir || 1) > 0 ? b.L.S[b.L.S.length - 1] : b.L.S[0];
+      let el = document.getElementById('busNext');
+      if (!el) {
+        el = document.createElement('div'); el.id = 'busNext';
+        el.style.cssText = 'position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:17;padding:6px 14px;border-radius:10px;background:rgba(8,12,20,.78);color:#ffe9a0;font:700 13px/1.35 "Noto Sans KR",sans-serif;pointer-events:none;max-width:min(420px,90vw);text-align:center';
+        document.body.appendChild(el);
+      }
+      const nxt = b.dw ? `${b.dw.n}${b.term ? ' (종점)' : ''}` : (b.next ? b.next.n : '…');
+      const t = `<b style="color:${b.L.css}">${b.L.no}</b> ${to.n}행 · 다음 ${nxt}${b.sg ? ' · 신호 대기' : ''}${b.dw ? ` · ${Math.ceil(b.left)}초 후 출발` : b.left ? ` · ${Math.ceil(b.left)}초` : ''}`;
+      if (el._t !== t) { el._t = t; el.innerHTML = t; }
+      el.style.display = '';
+    } else {
+      const el = document.getElementById('busNext'); if (el) el.style.display = 'none';
+    }
+  };
+
+  // 정류장 메뉴에 행선·시간대 안내
+  const _it = BUS2.interact && BUS2.interact.bind(BUS2);
+  if (_it) BUS2.interact = function (cand) {
+    _it(cand);
+    if (this.ride || ME.vehicle || ME.dead || ME.jail) return;
+    for (const s of (this.L || [])) {
+      const d = Math.hypot(s.x - ME.x, s.z - ME.z); if (d >= 3.2) continue;
+      // 기존 노선 보기 후보 외에 시간표 한 줄
+      const sch = this.schedMul();
+      const label = sch.active === 'night' ? '심야 운행 중' : sch.active === 'rush' ? '출퇴근 배차 중' : '낮 배차';
+      cand(d + 2.2, { label: `${s.n} · ${label} · 노선/행선 보기`, key: 'E', fn: () => {
+        const E = this.etas(s).sort((a, b) => a.eta - b.eta);
+        UI.openMenu(`${s.n} 정류장`, `${label} · 간선·지선·순환·광역·심야`, E.length ? E.map(q => ({
+          ic: '', t: `${q.L.no}번 (${q.L.kind}) ${q.to.n}행`, p: '',
+          d: `${q.eta < 1 ? '정차 중' : Math.ceil(q.eta) + '초 뒤'} · ${q.L.S.map(x => x.n).join(' → ')}`,
+          dis: true, disMsg: q.eta < 1 ? '정차 중' : Math.ceil(q.eta) + '초 뒤',
+        })) : [{ ic: '', t: '이 시간에 오는 버스가 없다', p: '', dis: true }]);
+      } });
+      break;
+    }
+  };
+
+  // 탑승 토스트에 ○○행 명시 (원본 board 보강)
+  const _board = BUS2.board.bind(BUS2);
+  BUS2.board = function (k) {
+    _board(k);
+    if (!this.ride) return;
+    const b = this.buses[this.ride.k]; if (!b) return;
+    const to = (b.dir || 1) > 0 ? b.L.S[b.L.S.length - 1] : b.L.S[0];
+    try { this.drawFront(b, b.dir || 1); } catch (e) { }
+    toast(`${b.L.no}번 ${to.n}행 — 정류장마다 E로 내리기`, 2800);
+  };
+})();
+
+if (window.__SBC) Object.assign(window.__SBC, { BUS2 });
+// ================= FIX29TRAFFIC i3 끝 =================
