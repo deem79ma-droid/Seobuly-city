@@ -25104,3 +25104,329 @@ body.touch #admToggle{top:8px!important;right:58px!important}
   if (window.__SBC) Object.assign(window.__SBC, { FIRE_POOL, fix28: true, toast, announce });
 }
 // ================= FIX28PERF 끝 =================
+
+
+// ================= FIX29TRAFFIC i1: 신호등(차량·보행) · 횡단보도 · NPC 준수 · 건널목 훅 =================
+// 공유 시계(G.t)로 모든 플레이어 신호 위상이 같다. 맞은편 동시 초록 없음.
+// 건널목: crossingClosed(x,z) — 지상철 모듈이 RAILX.closedAt 을 넣으면 차가 멈춘다.
+const SIG = {
+  // 초 단위 주기 — X초록→노랑→전적 → 보행 → 점멸 → 전적 → Z초록… (맞은편 동시 초록 없음)
+  PHASES: [
+    { k: 'xg', d: 11 }, { k: 'xy', d: 3 }, { k: 'ar', d: 1.2 },
+    { k: 'ped', d: 6 }, { k: 'pf', d: 3 }, { k: 'ar', d: 1.2 },
+    { k: 'zg', d: 11 }, { k: 'zy', d: 3 }, { k: 'ar', d: 1.2 },
+    { k: 'ped', d: 6 }, { k: 'pf', d: 3 }, { k: 'ar', d: 1.2 },
+  ],
+  T: 0, heads: null, pedHeads: null, cams: [], CROSS: [],
+  init() { this.T = this.PHASES.reduce((s, p) => s + p.d, 0); },
+  clock() { return (typeof G !== 'undefined' && G.t) || 0; },
+  phase() {
+    const T = this.T || 1; const t = ((this.clock() % T) + T) % T; let a = 0;
+    for (const p of this.PHASES) { if (t < a + p.d) return { k: p.k, left: a + p.d - t, elapsed: t - a, t }; a += p.d; }
+    return { k: 'ar', left: 0, elapsed: 0, t };
+  },
+  // 차량 신호: 축(axis) 도로를 달리는 차
+  car(axis) {
+    const k = this.phase().k;
+    if (axis === 'x') return k === 'xg' ? 'g' : k === 'xy' ? 'y' : 'r';
+    return k === 'zg' ? 'g' : k === 'zy' ? 'y' : 'r';
+  },
+  // 보행 신호: 해당 축 도로를 건너는 사람 (그 축 차가 빨간일 때·전용 보행 때)
+  ped(axis) {
+    const p = this.phase();
+    if (p.k === 'ped') return { st: 'g', left: p.left, blink: false };
+    if (p.k === 'pf') return { st: 'g', left: p.left, blink: Math.sin(this.clock() * 10) > 0 };
+    // 병행: 맞은편 차가 초록이면 그 도로 횡단은 초록, 노랑이면 점멸
+    if (axis === 'x') {
+      if (p.k === 'zg') return { st: 'g', left: p.left, blink: false };
+      if (p.k === 'zy') return { st: 'g', left: p.left, blink: Math.sin(this.clock() * 9) > 0 };
+      return { st: 'r', left: p.left, blink: false };
+    }
+    if (p.k === 'xg') return { st: 'g', left: p.left, blink: false };
+    if (p.k === 'xy') return { st: 'g', left: p.left, blink: Math.sin(this.clock() * 9) > 0 };
+    return { st: 'r', left: p.left, blink: false };
+  },
+  // 단속 카메라가 있는 교차로인가 (신호 있는 교차로 = 카메라)
+  hasCam(n) { return !!(n && n.light); },
+};
+SIG.init();
+
+// 기존 lightState 덮어쓰기 (차량 AI · 법규가 씀)
+function lightState(axis) { return SIG.car(axis); }
+function pedLightState(axis) { return SIG.ped(axis); }
+
+// 지상철 건널목 훅 — RAILX.closedAt 이 있으면 닫힘. 없으면 항상 열림.
+function crossingClosed(x, z) {
+  try { if (typeof RAILX !== 'undefined' && RAILX && typeof RAILX.closedAt === 'function') return !!RAILX.closedAt(x, z); } catch (e) { }
+  return false;
+}
+
+// ---------- 신호등 머리·보행등·단속카메라 (buildStreetProps 뒤) ----------
+(function patchSignalsVisual() {
+  const _bsp = buildStreetProps;
+  buildStreetProps = function () {
+    _bsp.apply(this, arguments);
+    try { SIG.buildHeads(); } catch (e) { console.warn('SIG.buildHeads', e); }
+  };
+})();
+
+SIG.buildHeads = function () {
+  // 예전 단일 전구는 끄고, 3단 차량등 + 보행등 + 카메라로 교체
+  try { if (tlBulbs) { tlBulbs.visible = false; } } catch (e) { }
+  const list = (tlBulbs && tlBulbs.userData && tlBulbs.userData.list) || [];
+  if (!list.length) return;
+  // 기존 기둥은 남기고, 전구 위치에 3단 헤드를 InstancedMesh로
+  const N = list.length;
+  const bulbG = new THREE.SphereGeometry(0.11, 8, 6);
+  const bulbMat = () => new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const imR = new THREE.InstancedMesh(bulbG, bulbMat(), N);
+  const imY = new THREE.InstancedMesh(bulbG, bulbMat(), N);
+  const imG = new THREE.InstancedMesh(bulbG, bulbMat(), N);
+  // 보행등 2개(초록/빨강) — 각 신호등 옆
+  const pedG = new THREE.BoxGeometry(0.22, 0.28, 0.08);
+  const imPR = new THREE.InstancedMesh(pedG, bulbMat(), N);
+  const imPG = new THREE.InstancedMesh(pedG, bulbMat(), N);
+  // 카메라 하우징
+  const camG = new THREE.BoxGeometry(0.18, 0.12, 0.28);
+  const imCam = new THREE.InstancedMesh(camG, new THREE.MeshStandardMaterial({ color: 0x1a1e24, metalness: 0.5, roughness: 0.4 }), N);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1);
+  const up = new THREE.Vector3(0, 1, 0);
+  list.forEach((l, i) => {
+    q.setFromAxisAngle(up, l.yaw);
+    const fx = Math.sin(l.yaw), fz = Math.cos(l.yaw); // 신호등이 바라보는 쪽
+    // 차량 3단: 위 빨강 · 가운데 노랑 · 아래 초록 (기존 박스 안)
+    const bx = l.x + fx * 0.45, bz = l.z + fz * 0.45;
+    p.set(bx, l.y + 5.05, bz); m4.compose(p, q, s); imR.setMatrixAt(i, m4);
+    p.set(bx, l.y + 4.75, bz); m4.compose(p, q, s); imY.setMatrixAt(i, m4);
+    p.set(bx, l.y + 4.45, bz); m4.compose(p, q, s); imG.setMatrixAt(i, m4);
+    // 보행등: 기둥 옆면
+    const sx = -fz, sz = fx;
+    p.set(l.x + sx * 0.35, l.y + 3.35, l.z + sz * 0.35); m4.compose(p, q, s); imPR.setMatrixAt(i, m4);
+    p.set(l.x + sx * 0.35, l.y + 3.05, l.z + sz * 0.35); m4.compose(p, q, s); imPG.setMatrixAt(i, m4);
+    // 단속 카메라: 암 위
+    p.set(l.x + fx * 0.2, l.y + 5.55, l.z + fz * 0.2); m4.compose(p, q, s); imCam.setMatrixAt(i, m4);
+  });
+  for (const m of [imR, imY, imG, imPR, imPG, imCam]) { m.instanceMatrix.needsUpdate = true; m.frustumCulled = true; scene.add(m); }
+  this.heads = { list, imR, imY, imG, imPR, imPG, imCam };
+};
+
+SIG.paint = function () {
+  if (!this.heads) return;
+  const list = this.heads.list;
+  const onR = this._onR || (this._onR = new THREE.Color(0xff1a1a)), offR = this._offR || (this._offR = new THREE.Color(0x2a0505));
+  const onY = this._onY || (this._onY = new THREE.Color(0xffc010)), offY = this._offY || (this._offY = new THREE.Color(0x2a1a05));
+  const onG = this._onG || (this._onG = new THREE.Color(0x18ff60)), offG = this._offG || (this._offG = new THREE.Color(0x052a10));
+  const onPR = this._onPR || (this._onPR = new THREE.Color(0xff3030)), offPR = this._offPR || (this._offPR = new THREE.Color(0x2a0808));
+  const onPG = this._onPG || (this._onPG = new THREE.Color(0x20ff80)), offPG = this._offPG || (this._offPG = new THREE.Color(0x082a14));
+  const H = this.heads;
+  for (let i = 0; i < list.length; i++) {
+    const st = this.car(list[i].axis);
+    H.imR.setColorAt(i, st === 'r' ? onR : offR);
+    H.imY.setColorAt(i, st === 'y' ? onY : offY);
+    H.imG.setColorAt(i, st === 'g' ? onG : offG);
+    const pd = this.ped(list[i].axis);
+    const walk = pd.st === 'g' && (!pd.blink || Math.sin(this.clock() * 10) > 0);
+    H.imPR.setColorAt(i, walk ? offPR : onPR);
+    H.imPG.setColorAt(i, walk ? onPG : offPG);
+  }
+  H.imR.instanceColor.needsUpdate = true;
+  H.imY.instanceColor.needsUpdate = true;
+  H.imG.instanceColor.needsUpdate = true;
+  H.imPR.instanceColor.needsUpdate = true;
+  H.imPG.instanceColor.needsUpdate = true;
+};
+
+// updateEnv 의 구형 단일 전구 갱신을 SIG.paint 로
+(function patchEnvLights() {
+  const _ue = updateEnv;
+  updateEnv = function (dt, focus) {
+    _ue.apply(this, arguments);
+    try {
+      if (Math.floor(G.t * 4) !== (ENV._sigTick || -1)) { ENV._sigTick = Math.floor(G.t * 4); SIG.paint(); }
+    } catch (e) { }
+  };
+})();
+
+// ---------- 횡단보도 데이터 + 더 또렷한 흰 줄무늬 ----------
+(function patchCrosswalks() {
+  const _br = buildRoads;
+  buildRoads = function () {
+    _br.apply(this, arguments);
+    try { SIG.buildCrossData(); } catch (e) { console.warn('SIG.cross', e); }
+  };
+})();
+
+SIG.buildCrossData = function () {
+  this.CROSS = [];
+  for (const n of NODES) {
+    if (!n.light) continue;
+    const hw = Math.max(...n.edges.map(e => EDGES[e].w)) / 2;
+    // 네 방향 횡단보도 슬롯
+    for (const Eid of n.edges) {
+      const E = EDGES[Eid]; const a = NODES[E.a], b = NODES[E.b];
+      const other = E.a === n.id ? b : a;
+      const dx = (other.x - n.x), dz = (other.z - n.z); const len = Math.hypot(dx, dz) || 1;
+      const ux = dx / len, uz = dz / len; // 교차로 → 바깥
+      const px = -uz, pz = ux;
+      // 정지선 안쪽 횡단보도 중심
+      const cx = n.x + ux * (hw - 2.2), cz = n.z + uz * (hw - 2.2);
+      this.CROSS.push({
+        n: n.id, axis: E.axis, x: cx, z: cz, ux, uz, px, pz,
+        halfW: hw - 0.5, depth: 3.2, yaw: Math.atan2(ux, uz),
+      });
+    }
+  }
+};
+
+SIG.nearCross = function (x, z, r) {
+  let best = null, bd = r;
+  for (const c of this.CROSS) {
+    // 횡단보도 로컬 좌표
+    const dx = x - c.x, dz = z - c.z;
+    const along = dx * c.px + dz * c.pz; // 도로 폭 방향
+    const across = dx * c.ux + dz * c.uz; // 진행 방향
+    if (Math.abs(along) <= c.halfW && Math.abs(across) <= c.depth / 2) {
+      const d = Math.hypot(dx, dz); if (d < bd) { bd = d; best = c; }
+    }
+  }
+  return best;
+};
+
+// ---------- NPC: 횡단보도에서 보행 신호 대기 · 초록에 건넌다 ----------
+(function patchPedWalk() {
+  const _pw = pedWalk;
+  pedWalk = function (p, dt) {
+    // 대기 중
+    if (p.state === 'waitPed') {
+      const pl = pedLightState(p.waitAxis || 'x');
+      p.spd = 0;
+      if (pl.st === 'g' && !pl.blink) { p.state = 'cross'; p.crossT = 0; }
+      else if (pl.st === 'g' && pl.blink && pl.left < 1.2) { /* 점멸 끝 — 아직 안 건넌 사람은 대기 */ }
+      else if (p.waitT !== undefined) { p.waitT -= dt; if (p.waitT < -25) { p.state = 'walk'; } } // 너무 오래 기다리면 포기(밀집 방지)
+      p.y = groundHeight(p.x, p.z, p.y + 1);
+      return;
+    }
+    if (p.state === 'cross') {
+      p.crossT = (p.crossT || 0) + dt;
+      const pl = pedLightState(p.waitAxis || 'x');
+      // 빨간이 되면 뛰어서 마무리
+      p.spd = (pl.st === 'r' || (pl.blink && Math.sin(G.t * 10) < 0)) ? 3.4 : 1.9;
+      const tx = p.crossTx, tz = p.crossTz;
+      if (tx === undefined) { p.state = 'walk'; return; }
+      const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+      if (d < 0.45 || p.crossT > 9) {
+        p.state = 'walk'; p.crossTx = p.crossTz = undefined; snapToNearestEdge(p); return;
+      }
+      p.yaw = dampAng(p.yaw, Math.atan2(dx, dz), 8, dt);
+      p.x += Math.sin(p.yaw) * p.spd * dt; p.z += Math.cos(p.yaw) * p.spd * dt;
+      p.y = groundHeight(p.x, p.z, p.y + 1);
+      return;
+    }
+    // 교차로 직전: 신호 있는 노드에 가까우면 보행등 확인
+    try {
+      const E = EDGES[p.e]; if (E && !E.bridge) {
+        const a = NODES[E.a], b = NODES[E.b];
+        const nearEnd = p.t < 4 || p.t > E.len - 4;
+        if (nearEnd) {
+          const node = p.t < E.len / 2 ? a : b;
+          if (node.light && !p._sigSkip) {
+            // 성격 busy 는 가끔 무단횡단
+            const jay = p.personality === 'busy' && Math.random() < 0.04;
+            if (!jay) {
+              const pl = pedLightState(E.axis);
+              if (pl.st === 'r' || (pl.blink && pl.left > 1.5)) {
+                // 횡단 목표: 교차로 반대편 인도로
+                const other = node === a ? b : a;
+                // 잠깐 대기 후 초록에 건넌다
+                p.state = 'waitPed'; p.waitAxis = E.axis; p.waitT = 18;
+                const ux = (other.x - node.x), uz = (other.z - node.z); const L = Math.hypot(ux, uz) || 1;
+                const hw = Math.max(...node.edges.map(e => EDGES[e].w)) / 2;
+                const side = p.side || 1;
+                const px = -uz / L, pz = ux / L;
+                // 횡단 후 같은 side 인도
+                p.crossTx = node.x + (ux / L) * (hw + 2.8) + px * (E.w / 2 + 2.6) * side;
+                p.crossTz = node.z + (uz / L) * (hw + 2.8) + pz * (E.w / 2 + 2.6) * side;
+                p.spd = 0; return;
+              }
+            } else {
+              p._sigSkip = G.t + 8; // 무단횡단 한번 함
+            }
+          }
+        }
+      }
+      if (p._sigSkip && G.t > p._sigSkip) p._sigSkip = 0;
+    } catch (e) { }
+    return _pw.call(this, p, dt);
+  };
+  // hostUpdatePeds 상태 분기에서 waitPed/cross 처리
+  const _hup = hostUpdatePeds;
+  hostUpdatePeds = function (dt) {
+    // waitPed/cross 는 pedWalk 래퍼가 처리하도록 state를 walk로 위장하지 않고, 루프 전에 따로 돌린다
+    for (const p of PEDS) {
+      if (p.state === 'waitPed' || p.state === 'cross') {
+        // 아래 원본이 state를 모르면 스킵할 수 있어 임시로 walk 취급 방지: pedWalk 직접 호출
+        try { pedWalk(p, dt); } catch (e) { }
+        // 원본 루프가 다시 처리하지 않게 표시
+        p._sigHandled = true;
+      }
+    }
+    const r = _hup.call(this, dt);
+    for (const p of PEDS) p._sigHandled = false;
+    return r;
+  };
+  // 원본이 walk만 돌리므로 waitPed/cross는 이미 위에서 처리됨. 원본이 state를 리셋하지 않게 가드:
+  const _pw2 = pedWalk;
+  // (이미 래핑됨)
+})();
+
+// hostUpdatePeds 내부의 `if (p.state === 'walk')` 만 타므로 waitPed/cross는 원본이 무시 → 위에서 선처리 OK.
+// 다만 원본이 timer/perc 등만 갱신. 문제없으면 유지.
+
+// ---------- 차량 AI: 정지선 · 보행자 양보 · 드물게 난폭운전 · 건널목 ----------
+(function patchTrafficAI() {
+  const _ht = hostUpdateTraffic;
+  hostUpdateTraffic = function (dt) {
+    // reckless 플래그 부여
+    for (const v of TRAFFIC) {
+      if (!v.ai) continue;
+      if (v.ai.reckless === undefined) v.ai.reckless = Math.random() < 0.055;
+    }
+    const _ls = lightState;
+    // 난폭 차량은 이번 프레임 lightState를 속여 초록처럼 — 개별 처리가 어려워 후처리로
+    _ht.call(this, dt);
+    for (const v of TRAFFIC) {
+      if (!v.ai || v.ai.parked || v.dead || v.siren) continue;
+      const E = EDGES[v.ai.e]; if (!E) continue;
+      const len = E.len; const start = v.ai.dir > 0 ? NODES[E.a] : NODES[E.b];
+      const ux = (v.ai.dir > 0 ? 1 : -1) * (NODES[E.b].x - NODES[E.a].x) / len;
+      const uz = (v.ai.dir > 0 ? 1 : -1) * (NODES[E.b].z - NODES[E.a].z) / len;
+      const s = (v.x - start.x) * ux + (v.z - start.z) * uz;
+      const remain = len - s; const endN = edgeEndNode(v);
+      // 정지선: 빨간/노랑이면 교차로 앞에서 멈춤
+      if (endN && endN.light && remain < E.w + 12 && remain > E.w / 2 + 1.5) {
+        const ls = lightState(E.axis);
+        if (v.ai.reckless) {
+          // 난폭: 가끔 빨간불을 무시하고 통과
+          if (ls === 'r' && Math.random() < 0.7) v.speed = Math.max(v.speed, 9);
+        } else if (ls !== 'g') {
+          if (remain > E.w / 2 + 2) { v.speed = Math.min(v.speed, ls === 'y' && remain < E.w + 4 ? v.speed : 0.05); if (ls === 'r') v.speed = Math.min(v.speed, 0.02); }
+        }
+      }
+      // 횡단보도 위 보행자 양보
+      for (const q of PEDS) {
+        if (q.state !== 'cross' && q.state !== 'waitPed') continue;
+        if (Math.abs(q.x - v.x) > 14 || Math.abs(q.z - v.z) > 14) continue;
+        const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
+        const dx = q.x - v.x, dz = q.z - v.z; const f = dx * fx + dz * fz;
+        if (f > 0 && f < 16 && Math.abs(dx * fz - dz * fx) < 2.2) v.speed = Math.min(v.speed, Math.max(0, (f - 4) * 0.8));
+      }
+      // 건널목
+      if (crossingClosed(v.x + Math.sin(v.yaw) * 8, v.z + Math.cos(v.yaw) * 8) || crossingClosed(v.x, v.z)) {
+        v.speed = Math.min(v.speed, 0.05);
+      }
+    }
+  };
+})();
+
+if (window.__SBC) Object.assign(window.__SBC, { SIG, lightState, pedLightState, crossingClosed });
+// ================= FIX29TRAFFIC i1 끝 =================
