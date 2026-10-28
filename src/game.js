@@ -21007,7 +21007,7 @@ BOMBUI.opts = function () {
 };
 if (window.__SBC) Object.assign(window.__SBC, { THROWAIM, GRENADE });
 
-// ================= 지하철 v3 (진짜 지하) : 1호선 · 2호선 · 환승역 · 역마다 출구 여러 개 · 종착역 회차선 =================
+// ================= 지하철 (1~9호선 · 지하/고가 · ○○행 · 건널목 RAIL 훅) =================
 // · 역은 실제 그 자리 땅 밑에 있다. 지상 출구(유리 지붕)의 계단으로 내려가면 지하 1층 대합실 → 개찰구 → 승강장.
 // · 1호선(보라)은 지하 2층, 2호선(초록)은 더 깊은 지하 3층을 달린다. 광장역에서는 1호선 승강장 계단으로 더 내려가면 2호선으로 갈아탈 수 있다.
 // · 열차는 하루 종일 시간표대로 왕복한다. 종착역에서는 손님을 내리고 → 역 뒤 회차선으로 들어가 → 선로를 바꿔 → 반대쪽 승강장으로 다시 들어온다 (사라지지 않는다).
@@ -21020,14 +21020,14 @@ const METRO = {
   // D = 구역 id 순서(노선). 환승은 같은 구역을 여러 노선이 공유.
   LINES: [
     { id: 1, n: '1호선', col: 0x0052a4, css: '#0052A4', lit: 0x7ab8ff, NT: 3, depth: -13, D: [14, 9, 1, 4, 3, 6] },
-    { id: 2, n: '2호선', col: 0x00a84d, css: '#00A84D', lit: 0x7dffb0, NT: 3, depth: -21.5, loop: 1, D: [7, 8, 2, 3, 6, 5, 12, 11, 10, 9] },
-    { id: 3, n: '3호선', col: 0xef7c1c, css: '#EF7C1C', lit: 0xffc080, NT: 2, depth: -13, D: [17, 2, 1, 5, 20] },
-    { id: 4, n: '4호선', col: 0x00a5de, css: '#00A5DE', lit: 0x8adfff, NT: 2, depth: -21.5, D: [25, 24, 14, 1, 4, 27] },
-    { id: 5, n: '5호선', col: 0x996cac, css: '#996CAC', lit: 0xd0b0ff, NT: 2, depth: -30, D: [19, 13, 9, 10, 5, 22] },
-    { id: 6, n: '6호선', col: 0xcd7c2f, css: '#CD7C2F', lit: 0xffc090, NT: 2, depth: -21.5, D: [15, 14, 10, 1, 6, 16] },
-    { id: 7, n: '7호선', col: 0x747f00, css: '#747F00', lit: 0xc8d060, NT: 2, depth: -30, D: [18, 17, 8, 1, 12, 20] },
-    { id: 8, n: '8호선', col: 0xe6186c, css: '#E6186C', lit: 0xff90c0, NT: 2, depth: -13, D: [26, 24, 9, 4, 3, 28] },
-    { id: 9, n: '9호선', col: 0xbdb092, css: '#BDB092', lit: 0xffe8c0, NT: 2, depth: -30, express: 1, D: [24, 1, 4, 6, 16] },
+    { id: 2, n: '2호선', col: 0x00a84d, css: '#00A84D', lit: 0x7dffb0, NT: 3, depth: -21.5, loop: 1, elev: 1, D: [7, 8, 2, 3, 6, 5, 12, 11, 10, 9] },
+    { id: 3, n: '3호선', col: 0xef7c1c, css: '#EF7C1C', lit: 0xffc080, NT: 3, depth: -13, D: [17, 2, 1, 5, 20] },
+    { id: 4, n: '4호선', col: 0x00a5de, css: '#00A5DE', lit: 0x8adfff, NT: 3, depth: -21.5, D: [25, 24, 14, 1, 4, 27] },
+    { id: 5, n: '5호선', col: 0x996cac, css: '#996CAC', lit: 0xd0b0ff, NT: 3, depth: -30, D: [19, 13, 9, 10, 5, 22] },
+    { id: 6, n: '6호선', col: 0xcd7c2f, css: '#CD7C2F', lit: 0xffc090, NT: 3, depth: -21.5, D: [15, 14, 10, 1, 6, 16] },
+    { id: 7, n: '7호선', col: 0x747f00, css: '#747F00', lit: 0xc8d060, NT: 3, depth: -30, D: [18, 17, 8, 1, 12, 20] },
+    { id: 8, n: '8호선', col: 0xe6186c, css: '#E6186C', lit: 0xff90c0, NT: 3, depth: -13, D: [26, 24, 9, 4, 3, 28] },
+    { id: 9, n: '9호선', col: 0xbdb092, css: '#BDB092', lit: 0xffe8c0, NT: 3, depth: -30, express: 1, elev: 1, grade: 1, D: [24, 1, 4, 6, 16] },
   ],
   NAMES: {
     1: '광장', 2: '서불리북', 3: '금융', 4: '서불리중앙', 5: '남시장', 6: '항구',
@@ -21176,7 +21176,7 @@ const METRO = {
     if (e.k === 'dwell') { o.path = e.path; o.s = e.s; o.st = e.st; o.dir = e.dir; o.open = clamp(Math.min((el - 2) / 1.4, (e.d - 2.5 - el) / 1.4), 0, 1); o.turn = false; }
     else if (e.k === 'run') { o.path = e.path; o.s = this.runS(e.path.L, el); o.st = -1; o.dir = e.dir; o.open = 0; o.turn = false; }
     else { o.path = e.path; o.s = e.k === 'trev' ? e.path.L : this.runS(e.path.L, el); o.st = e.st; o.dir = e.st === 0 ? 1 : -1; o.open = 0; o.turn = true; }
-    o.hide = false; o.to = o.dir > 0 ? L.S[L.S.length - 1].st : L.S[0].st; return o;
+    o.hide = false; { const termI = o.dir > 0 ? ((L.shortAt != null && L.trains[k] && k === 0) ? L.shortAt : L.S.length - 1) : 0; o.to = L.S[termI] || L.S[0]; o.dest = o.to ? (o.to.n + '행') : ''; } return o;
   },
   // 이 역 · 이 방향에 다음 열차가 설 때까지 (초) · 지금 서 있는 열차
   board4(L, i, dir) {
@@ -21286,7 +21286,7 @@ const METRO = {
       for (let k = 0; k < L.NT; k++) { const cars = []; for (let c = 0; c < 5; c++) { const g = new THREE.Group(); g.userData.metro = true; const d = new THREE.Mesh(G4.gD, doorM); g.add(new THREE.Mesh(G4.gB, bodyM), new THREE.Mesh(G4.gG, glassM), d, new THREE.Mesh(G4.gL, MAT.glow)); if (c === 0 || c === 4) g.add(new THREE.Mesh(G4.gN, bodyM), new THREE.Mesh(G4.gNL, MAT.glow)); g.visible = false; scene.add(g); cars.push({ g, d, x: 0, z: 0, tx: 1, tz: 0 }); } L.trains.push({ k, L, cars, s_: {} }); }
     }
   },
-  carT(L, k, c, s, out = {}) { const T = L.trains[k], st = T.s_; if (!st.path) return null; this.at(st.path, st.s + this.CARS[c], out); out.y = LAND + (L.depth || (L.id === 1 ? this.B2 : this.B3)); return out; },
+  carT(L, k, c, s, out = {}) { const T = L.trains[k], st = T.s_; if (!st.path) return null; this.at(st.path, st.s + this.CARS[c], out); const elev = !!L.elev && !(st.e && st.e.k === 'dwell'); out.y = elev ? (LAND + 8.15) : (LAND + (L.depth || (L.id === 1 ? this.B2 : this.B3))); return out; },
   // ---------- 지하인가? 바닥 높이 ----------
   inHole(s, x, z) { for (const e of s.exits) { const h = e.hole; if (x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1) return true; } return false; },
   inBox(s, x, z) { const lx = x - s.O.x, lz = z - s.O.z; return lx > -this.TX - 2 && lx < this.TX + 2 && lz > this.ZC - 12.5 && lz < this.CZ1 + 17; },
@@ -21369,9 +21369,9 @@ const METRO = {
     for (let i = 0; i < 4; i++) { const x = -6 + i * 2; B(x, B1, CZ1 - 0.55, 1.4, 1.95, 0.7, 0x2a5ad0, true); B(x, B1 + 1.95, CZ1 - 0.55, 1.45, 0.08, 0.72, 0x1a3a90); Lt(x, B1 + 1.2, CZ1 - 0.91, 0.9, 0.6, 0.02, 0x6ad8ff); B(x + 0.45, B1 + 0.85, CZ1 - 0.91, 0.25, 0.06, 0.02, 0x111111); B(x - 0.3, B1 + 0.6, CZ1 - 0.92, 0.5, 0.12, 0.03, 0x222222); }
     sign(['승차권 발매 · 교통카드 충전', 'TICKETS'], 6.4, 0.7, -3, B1 + 2.9, CZ1 - 0.1, Math.PI, '#2a5ad0', '#ffffff');
     item(-3, B1, CZ1 - 1.8, '발매기 (교통카드 · 노선 요금)', () => this.ticketMenu(), 2.6);
-    { const t = canvasTex(1024, 420, (c) => { c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, 1024, 420); c.fillStyle = '#1c2a3a'; c.font = '900 42px "Noto Sans KR",sans-serif'; c.textAlign = 'left'; c.fillText('Sebellion 도시철도 노선도', 36, 58);
-        this.LINES.forEach((L, li) => { const y = 160 + li * 150, n = L.S.length; c.strokeStyle = L.css; c.lineWidth = 16; c.beginPath(); c.moveTo(90, y); c.lineTo(940, y); c.stroke(); c.fillStyle = L.css; c.font = '900 26px "Noto Sans KR",sans-serif'; c.fillText(L.n, 20, y - 26);
-          L.S.forEach((q, i) => { const x = 90 + i * 850 / Math.max(1, n - 1), me = q === s, xf = q.lv.length > 1; c.fillStyle = '#fff'; c.strokeStyle = xf ? '#1c2a3a' : L.css; c.lineWidth = 8; c.beginPath(); c.arc(x, y, me ? 24 : 17, 0, 6.29); c.fill(); c.stroke(); c.fillStyle = me ? '#d0202a' : '#1c2a3a'; c.font = `${me ? 900 : 700} 28px "Noto Sans KR",sans-serif`; c.textAlign = 'center'; c.fillText(q.n + (me ? ' (현재)' : '') + (xf ? ' 환승' : ''), x, y + 54); c.textAlign = 'left'; }); });
+    { const t = canvasTex(1024, 420, (c) => { c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, 1024, 420); c.fillStyle = '#1c2a3a'; c.font = '900 42px "Noto Sans KR",sans-serif'; c.textAlign = 'left'; c.fillText('Sebellion 도시철도 노선도 (1~9호선)', 36, 42);
+        this.LINES.forEach((L, li) => { const y = 100 + li * 34, n = L.S.length; c.strokeStyle = L.css; c.lineWidth = 8; c.beginPath(); c.moveTo(90, y); c.lineTo(940, y); c.stroke(); c.fillStyle = L.css; c.font = '900 16px "Noto Sans KR",sans-serif'; c.fillText(L.n, 8, y + 5);
+          L.S.forEach((q, i) => { const x = 90 + i * 850 / Math.max(1, n - 1), me = q === s, xf = q.lv.length > 1; c.fillStyle = '#fff'; c.strokeStyle = xf ? '#1c2a3a' : L.css; c.lineWidth = 8; c.beginPath(); c.arc(x, y, me ? 9 : 6, 0, 6.29); c.fill(); c.stroke(); c.fillStyle = me ? '#d0202a' : '#1c2a3a'; c.font = `${me ? 800 : 600} 11px "Noto Sans KR",sans-serif`; c.textAlign = 'center'; c.fillText(q.n + (me ? ' (현재)' : '') + (xf ? ' 환승' : ''), x, y + 54); c.textAlign = 'left'; }); });
       }, { repeat: false });
       const m = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 2.2), new THREE.MeshBasicMaterial({ map: t })); m.position.set(O.x + 5.6, O.y + B1 + 2.1, O.z + CZ1 - 0.04); m.rotation.y = Math.PI; group.add(m); B(5.6, B1 + 0.95, CZ1 - 0.02, 5.6, 2.4, 0.02, 0x2a2e36); }
     B(25.5, B1, 13.25, 11, 1.1, 0.4, 0xe8e2d4, true); B(25.5, B1 + 1.1, 13.25, 11.1, 0.06, 0.6, 0x8a6a4a); GLS(25.5, B1 + 1.16, 13.25, 11, 1.6, 0.04, 0xcfeaf6); B(25.5, B1 + 2.76, 13.25, 11.2, CH - 2.76, 0.3, PANEL); B(20.05, B1, 14.1, 0.3, CH, 1.8, PANEL, true); B(30.95, B1, 14.1, 0.3, CH, 1.8, PANEL, true);
@@ -21510,8 +21510,8 @@ const METRO = {
   },
   trainVis(und) {
     const cam = camera.position, o = {};
-    for (const L of this.LINES) for (let k = 0; k < L.NT; k++) { const T = L.trains[k], st = T.s_; const show = und && !!st.path; const Y = LAND + (L.id === 1 ? this.B2 : this.B3);
-      for (let c = 0; c < 5; c++) { const car = T.cars[c]; if (!show) { car.g.visible = false; continue; } this.carT(L, k, c, 0, o); car.x = o.x; car.z = o.z; car.tx = o.tx; car.tz = o.tz; const vis = Math.hypot(o.x - cam.x, o.z - cam.z) < 260 && Math.abs(cam.y - Y) < 9; car.g.visible = vis; if (!vis) continue; car.g.position.set(o.x, Y, o.z); car.g.rotation.y = Math.atan2(-o.tz, o.tx) + (c === 0 ? Math.PI : 0); car.d.visible = st.open < 0.5; } }
+    for (const L of this.LINES) for (let k = 0; k < L.NT; k++) { const T = L.trains[k], st = T.s_; const elevRun = !!L.elev && !(st.e && st.e.k === 'dwell'); const show = (und || elevRun) && !!st.path; const Y = elevRun ? (LAND + 8.15) : (LAND + (L.depth || (L.id === 1 ? this.B2 : this.B3)));
+      for (let c = 0; c < 5; c++) { const car = T.cars[c]; if (!show) { car.g.visible = false; continue; } this.carT(L, k, c, 0, o); car.x = o.x; car.z = o.z; car.tx = o.tx; car.tz = o.tz; const vis = Math.hypot(o.x - cam.x, o.z - cam.z) < (elevRun ? 420 : 260) && Math.abs(cam.y - Y) < (elevRun ? 40 : 9); car.g.visible = vis; if (!vis) continue; car.g.position.set(o.x, Y, o.z); car.g.rotation.y = Math.atan2(-o.tz, o.tx) + (c === 0 ? Math.PI : 0); car.d.visible = st.open < 0.5; } }
   },
   vText(V) { return V.term && V.ph !== 'dwell' ? '이 승강장은 종착역입니다' : V.ph === 'away' ? `${V.to ? V.to.n + '행 · ' : ''}${Math.max(1, Math.ceil(V.t + 9))}초 후 도착` : V.ph === 'in' ? `${V.to ? V.to.n + '행 ' : ''}열차가 들어오고 있습니다` : V.ph === 'dwell' ? (V.term ? '종착역입니다 · 모두 내리세요' : `${V.to.n}행 · 문이 열렸습니다`) : '열차가 출발합니다'; },
   stationTick(s, dt, isCur) {
@@ -21519,7 +21519,7 @@ const METRO = {
     // 승강장 두 쪽의 열차 상태 (전광판 · 스크린도어 · 사람들이 쓴다)
     for (const lv of s.lv) for (const dir of [1, -1]) { const L = lv.L, sd = this.side(lv, dir), V = lv.T[sd], q = this.board4(L, lv.li, dir); const wasDw = V.ph === 'dwell';
       if (q.dw) { V.ph = 'dwell'; V.t = q.dw.s.left; V.open = q.dw.s.open; V.k = q.dw.k; } else if (q.next.eta < 11) { V.ph = 'in'; V.t = q.next.eta; V.open = 0; } else if (q.out) { V.ph = 'out'; V.t = 9 - q.out.ago; V.open = 0; } else { V.ph = 'away'; V.t = q.next.eta - 9; V.open = 0; }
-      const has = dir > 0 ? !!L.S[lv.li + 1] : !!L.S[lv.li - 1]; V.to = has ? (dir > 0 ? L.S[L.S.length - 1].st : L.S[0].st) : null; V.term = !has;
+      const has = dir > 0 ? !!L.S[lv.li + 1] : !!L.S[lv.li - 1]; const termI = dir > 0 ? ((L.shortAt != null && has && lv.li < L.shortAt) ? L.shortAt : L.S.length - 1) : 0; V.to = has ? L.S[termI] : null; V.term = !has; V.dest = V.to ? (V.to.n + '행') : '종착';
       if (!wasDw && V.ph === 'dwell' && isCur) this.alight(s, lv, sd, V.term); }
     if (!isCur) return; const und = this.isUnder;
     const lz = ME.z - O.z, lx = ME.x - O.x;
@@ -25153,7 +25153,7 @@ body.touch #admToggle{top:8px!important;right:58px!important}
 // ================= FIX28PERF 끝 =================
 
 
-// ================= FIX29TRAFFIC i1: 신호등(차량·보행) · 횡단보도 · NPC 준수 · 건널목 훅 =================
+// 
 // 공유 시계(G.t)로 모든 플레이어 신호 위상이 같다. 맞은편 동시 초록 없음.
 // 건널목: crossingClosed(x,z) — 지상철 모듈이 RAILX.closedAt 을 넣으면 차가 멈춘다.
 const SIG = {
@@ -25799,3 +25799,345 @@ if (window.__SBC) Object.assign(window.__SBC, { BUS2 });
 })();
 if (window.__SBC) Object.assign(window.__SBC, { balI4: true });
 // ================= FIX29TRAFFIC i4 끝 =================
+
+// ================= METROX_M2: 중간역 · 지상/고가 · ○○행 · 건널목 훅 =================
+// 교통 패치 FIX29TRAFFIC: RAILX.closedAt(x,z) 제공 → crossingClosed가 차를 세움. RAIL.xingClosed도 유지.
+{
+  const TAGS = ['입구', '시장', '공원', '대학', '병원', '교차로', '광장', '터미널', '교', '사거리', '마을', '단지'];
+  METRO.EXTRA = METRO.EXTRA || {};
+  METRO.XINGS = [];
+  METRO.EY = 8.15; // 고가 궤도 높이 (LAND 위)
+
+  METRO._coord = function (d) {
+    if (this.EXTRA[d]) return this.EXTRA[d];
+    const D = DISTRICTS.find(q => q.id === d);
+    return D ? { x: D.cx, z: D.cz } : null;
+  };
+
+  METRO.expandStations = function () {
+    if (this._expDone) return; this._expDone = 1;
+    let ti = 0;
+    for (const L of this.LINES) {
+      if (L._exp) continue; L._exp = 1;
+      const nd = [];
+      for (let i = 0; i < L.D.length; i++) {
+        nd.push(L.D[i]);
+        if (i >= L.D.length - 1) continue;
+        const a = L.D[i], b = L.D[i + 1];
+        const A = this._coord(a), B = this._coord(b);
+        if (!A || !B) continue;
+        const dist = Math.hypot(B.x - A.x, B.z - A.z);
+        const nMid = dist > 1100 ? 2 : dist > 480 ? 1 : 0;
+        for (let m = 1; m <= nMid; m++) {
+          const t = m / (nMid + 1);
+          const id = `m${L.id}_${i}_${m}`;
+          const an = this.NAMES[a] || String(a), bn = this.NAMES[b] || String(b);
+          const base = (an.length <= bn.length ? an : bn).replace(/\s+/g, '');
+          let nm = base + TAGS[ti++ % TAGS.length];
+          if (Object.values(this.NAMES).includes(nm) || Object.values(this.EXTRA).some(e => e.n === nm)) nm = `${base}${TAGS[ti % TAGS.length]}${L.id}`;
+          const x = A.x + (B.x - A.x) * t, z = A.z + (B.z - A.z) * t;
+          this.EXTRA[id] = { n: nm, x, z };
+          this.NAMES[id] = nm;
+          nd.push(id);
+        }
+      }
+      L.D = nd;
+    }
+  };
+
+  // 단기 운행(○○행 회차): 긴 노선 열차 0번은 중간역에서 회차
+  METRO.applyShortTurns = function () {
+    for (const L of this.LINES) {
+      if (L.S.length < 6 || L.NT < 2) continue;
+      const mid = Math.floor(L.S.length / 2);
+      L.shortAt = mid;
+      try { this.mkShortSeq(L, mid); } catch (e) { console.warn('shortSeq', L.n, e); }
+    }
+  };
+
+  METRO.mkShortSeq = function (L, mid) {
+    const seq = [], K = L.links;
+    if (!K || K.length < mid) return;
+    for (let i = 0; i <= mid; i++) {
+      seq.push({ k: 'dwell', st: i, dir: 1, d: (i === 0 || i === mid) ? 28 : 20, path: i < mid ? K[i].fwd : K[i - 1].fwd, s: i < mid ? 0 : null });
+      if (i < mid) seq.push({ k: 'run', dir: 1, path: K[i].fwd, d: this.runT(K[i].fwd.L), from: i, to: i + 1 });
+    }
+    // 중간 종착: 꼬리선 없이 같은 선로에서 방향 전환
+    seq.push({ k: 'trev', st: mid, path: K[mid - 1].fwd, d: 14 });
+    for (let i = mid; i >= 0; i--) {
+      seq.push({ k: 'dwell', st: i, dir: -1, d: (i === mid || i === 0) ? 28 : 20, path: i > 0 ? K[i - 1].bwd : K[0].bwd, s: i > 0 ? 0 : null });
+      if (i > 0) seq.push({ k: 'run', dir: -1, path: K[i - 1].bwd, d: this.runT(K[i - 1].bwd.L), from: i, to: i - 1 });
+    }
+    seq.push({ k: 'trev', st: 0, path: K[0].bwd, d: 14 });
+    for (const e of seq) if (e.k === 'dwell' && e.s === null) e.s = e.path.L;
+    const P = seq.reduce((a, e) => a + e.d, 0);
+    const k = Math.max(1, Math.round(1440 / P));
+    const extra = (1440 / k - P) / 2;
+    for (const e of seq) if (e.k === 'trev') e.d += extra;
+    let t = 0; for (const e of seq) { e.t0 = t; t += e.d; }
+    L.seqShort = seq; L.PShort = t;
+  };
+
+  const _state0 = METRO.state;
+  METRO.state = function (L, k, o = {}) {
+    // 열차 0번 + 단기 시간표가 있으면 그걸 쓴다
+    if (L.seqShort && L.PShort && k === 0) {
+      const P = L.PShort; const tau = (((this.clock() + k * P / Math.max(1, L.NT)) % P) + P) % P;
+      let e = L.seqShort[0], ei = 0;
+      for (let i = 0; i < L.seqShort.length; i++) { const q = L.seqShort[i]; if (tau >= q.t0 && tau < q.t0 + q.d) { e = q; ei = i; break; } }
+      const el = tau - e.t0; o.e = e; o.ei = ei; o.el = el; o.left = e.d - el; o.tau = tau; o.L = L;
+      if (e.k === 'dwell') { o.path = e.path; o.s = e.s; o.st = e.st; o.dir = e.dir; o.open = clamp(Math.min((el - 2) / 1.4, (e.d - 2.5 - el) / 1.4), 0, 1); o.turn = false; }
+      else if (e.k === 'run') { o.path = e.path; o.s = this.runS(e.path.L, el); o.st = -1; o.dir = e.dir; o.open = 0; o.turn = false; }
+      else { o.path = e.path; o.s = e.k === 'trev' ? e.path.L : this.runS(e.path.L, el); o.st = e.st; o.dir = e.st === 0 ? 1 : -1; o.open = 0; o.turn = true; }
+      o.hide = false;
+      const termI = o.dir > 0 ? (L.shortAt != null ? L.shortAt : L.S.length - 1) : 0;
+      o.to = L.S[termI] || L.S[0]; o.dest = o.to ? (o.to.n + '행') : '';
+      return o;
+    }
+    return _state0.call(this, L, k, o);
+  };
+
+  // 고가 궤도 · 교각 (2·9호선). 도로와 만나면 고가(육교)로 건너고, grade 구간만 건널목.
+  METRO.buildElevated = function () {
+    if (this.elevG) { try { scene.remove(this.elevG); } catch (e) { } this.elevG = null; }
+    const mb = new MB(), gl = new MB();
+    const Y = LAND + this.EY;
+    const deck = C(0x4a4e56), pier = C(0x6a6e76), rail = C(0x9aa0a8), glow = C(0xffe2a0);
+    for (const L of this.LINES) {
+      if (!L.elev || !L.links) continue;
+      for (const K of L.links) {
+        const pts = K.center && K.center.pts; if (!pts || pts.length < 2) continue;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1];
+          const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1;
+          const tx = dx / len, tz = dz / len;
+          const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+          // 도로 위면 고가 유지 (육교). 건널목은 grade 노선 + 도로 교차에서만.
+          const nearRoad = (typeof roadDistAt === 'function') ? roadDistAt(mx, mz) < 6 : false;
+          const atGrade = !!L.grade && nearRoad && Math.random() < 0; // 건널목은 buildXings에서 별도 배치
+          const y = atGrade ? LAND + 0.35 : Y;
+          this.obox(mb, mx, y - 0.25, mz, len + 0.4, 0.35, 5.2, tx, tz, deck);
+          // 레일 두 줄
+          this.obox(mb, mx, y + 0.05, mz, len + 0.2, 0.08, 0.18, tx, tz, rail);
+          // 교각 (고가일 때만, 간격)
+          if (!atGrade && i % 2 === 0) {
+            mb.box(mx, LAND, mz, 0.9, y - LAND, 0.9, pier);
+          }
+          // 노선색 띠
+          this.obox(gl, mx, y + 0.2, mz, len * 0.6, 0.04, 0.12, tx, tz, C(L.col));
+        }
+      }
+    }
+    const g = new THREE.Group(); g.userData.metro = true; g.userData.elev = true;
+    g.add(new THREE.Mesh(mb.geo(), new THREE.MeshBasicMaterial({ vertexColors: true })));
+    g.add(new THREE.Mesh(gl.geo(), MAT.glow));
+    scene.add(g); this.elevG = g;
+  };
+
+  // 건널목: grade 노선 경로가 도로와 교차하는 지점. 교통 시스템이 조회할 훅 제공.
+  METRO.buildXings = function () {
+    this.XINGS = [];
+    const mb = new MB();
+    for (const L of this.LINES) {
+      if (!L.grade || !L.links) continue;
+      for (const K of L.links) {
+        const pts = K.center && K.center.pts; if (!pts) continue;
+        for (let i = 1; i < pts.length - 1; i += 2) {
+          const p = pts[i];
+          if (typeof roadDistAt !== 'function' || roadDistAt(p.x, p.z) > 3.5) continue;
+          // 너무 가까운 건널목 합치기
+          if (this.XINGS.some(x => Math.hypot(x.x - p.x, x.z - p.z) < 40)) continue;
+          const a = pts[i - 1], b = pts[i + 1] || pts[i];
+          let tx = b.x - a.x, tz = b.z - a.z; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+          const rx = -tz, rz = tx; // 도로 횡단 방향 추정
+          // 차단기 기둥 · 바닥 노란 줄
+          mb.box(p.x, LAND, p.z, 8.5, 0.06, 0.45, C(0xf2c23a));
+          mb.box(p.x + rx * 4.2, LAND, p.z + rz * 4.2, 0.25, 1.1, 0.25, C(0x2a2e36));
+          mb.box(p.x - rx * 4.2, LAND, p.z - rz * 4.2, 0.25, 1.1, 0.25, C(0x2a2e36));
+          const armL = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.12, 0.18), new THREE.MeshBasicMaterial({ color: 0xc8201a }));
+          const armR = armL.clone();
+          armL.position.set(p.x + rx * 2.5, LAND + 0.95, p.z + rz * 2.5);
+          armR.position.set(p.x - rx * 2.5, LAND + 0.95, p.z - rz * 2.5);
+          armL.rotation.y = Math.atan2(rx, rz); armR.rotation.y = Math.atan2(rx, rz);
+          const xing = { x: p.x, z: p.z, tx, tz, rx, rz, L, closed: false, arms: [armL, armR], warn: 0 };
+          this.XINGS.push(xing);
+          if (this.XINGS.length >= 24) break;
+        }
+        if (this.XINGS.length >= 24) break;
+      }
+    }
+    if (this.xingG) { try { scene.remove(this.xingG); } catch (e) { } }
+    const g = new THREE.Group(); g.userData.metro = true;
+    g.add(new THREE.Mesh(mb.geo(), new THREE.MeshBasicMaterial({ vertexColors: true })));
+    for (const x of this.XINGS) { g.add(x.arms[0]); g.add(x.arms[1]); }
+    scene.add(g); this.xingG = g;
+  };
+
+  METRO.xingTick = function (dt) {
+    if (!this.XINGS.length) return;
+    for (const x of this.XINGS) {
+      let close = false, warn = false;
+      // 이 건널목 근처를 지나는 열차가 있으면 닫힘 (접근 80m / 통과 중)
+      for (const L of this.LINES) {
+        if (!L.grade && L !== x.L) continue;
+        for (let k = 0; k < L.NT; k++) {
+          const T = L.trains[k]; if (!T || !T.s_ || !T.s_.path) continue;
+          const o = {}; this.carT(L, k, 2, 0, o); // 중간 칸
+          if (!o || o.x == null) continue;
+          const d = Math.hypot(o.x - x.x, o.z - x.z);
+          if (d < 28) close = true;
+          else if (d < 80) warn = true;
+        }
+      }
+      x.closed = close; x.warn = warn ? 1 : 0;
+      const ang = close ? Math.PI / 2 : (warn ? Math.PI / 5 : 0);
+      for (const arm of x.arms) {
+        // 차단기: 열림=수평(도로 위), 닫힘=내려옴 — rotation.z
+        arm.rotation.z = ang;
+        arm.material.color.setHex(close || warn ? 0xc8201a : 0x888888);
+      }
+    }
+  };
+
+  // 교통·버스·신호 패치가 쓸 공개 훅
+  const RAIL = {
+    xings: () => METRO.XINGS,
+    /** 건널목이 닫혀 있으면 true. r 기본 6 */
+    xingClosed(x, z, r = 6) {
+      if (!METRO.XINGS || !METRO.XINGS.length) return false;
+      for (const q of METRO.XINGS) {
+        if (!q.closed && !q.warn) continue;
+        if (Math.hypot(q.x - x, q.z - z) < r + (q.closed ? 4 : 0)) return !!q.closed || !!q.warn;
+      }
+      return false;
+    },
+    /** 닫힘 여부만 (경고 제외) */
+    xingBlocked(x, z, r = 8) {
+      if (!METRO.XINGS) return false;
+      for (const q of METRO.XINGS) if (q.closed && Math.hypot(q.x - x, q.z - z) < r) return true;
+      return false;
+    }
+  };
+  METRO.RAIL = RAIL;
+  try { window.RAIL = RAIL; } catch (e) { }
+
+  // 교통 패치(#34) 훅: crossingClosed → RAILX.closedAt
+  try {
+    window.RAILX = {
+      closedAt(x, z) {
+        try { return !!(RAIL.xingBlocked(x, z, 10) || RAIL.xingClosed(x, z, 8)); } catch (e) { return false; }
+      },
+      xings: () => METRO.XINGS
+    };
+  } catch (e) { }
+
+
+  // 열차 앞·옆 ○○행 LED
+  METRO.mkDestTex = function (text, css) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+    const x = c.getContext('2d');
+    x.fillStyle = '#0a0d12'; x.fillRect(0, 0, 256, 64);
+    x.fillStyle = css || '#ff9a2a';
+    x.font = '900 28px "Noto Sans KR",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(text || '', 128, 32);
+    const tex = new THREE.CanvasTexture(c); tex.needsUpdate = true;
+    return { canvas: c, ctx: x, tex };
+  };
+
+  METRO.attachDestDisplays = function () {
+    for (const L of this.LINES) {
+      if (!L.trains) continue;
+      for (const T of L.trains) {
+        for (const ci of [0, 4]) {
+          const car = T.cars[ci]; if (!car || car._dest) continue;
+          const pack = this.mkDestTex((L.S[L.S.length - 1] || { n: L.n }).n + '행', L.css);
+          const mat = new THREE.MeshBasicMaterial({ map: pack.tex });
+          const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.38), mat);
+          mesh.position.set(ci === 0 ? 8.6 : -8.6, 2.55, 0);
+          mesh.rotation.y = ci === 0 ? Math.PI / 2 : -Math.PI / 2;
+          car.g.add(mesh);
+          // 옆면
+          const pack2 = this.mkDestTex('', L.css);
+          const side = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.32), new THREE.MeshBasicMaterial({ map: pack2.tex }));
+          side.position.set(0, 2.55, 1.55); car.g.add(side);
+          const sideB = side.clone(); sideB.material = side.material.clone(); sideB.material.map = pack2.tex; sideB.position.z = -1.55; sideB.rotation.y = Math.PI; car.g.add(sideB);
+          car._dest = { pack, pack2, mesh, side, sideB, last: '' };
+        }
+      }
+    }
+  };
+
+  METRO.updateDestDisplays = function () {
+    for (const L of this.LINES) {
+      if (!L.trains) continue;
+      for (let k = 0; k < L.NT; k++) {
+        const T = L.trains[k]; if (!T || !T.s_) continue;
+        const dest = T.s_.dest || (T.s_.to ? T.s_.to.n + '행' : L.n);
+        for (const ci of [0, 4]) {
+          const car = T.cars[ci]; if (!car || !car._dest) continue;
+          if (car._dest.last === dest) continue;
+          car._dest.last = dest;
+          const draw = (pack, text) => {
+            const x = pack.ctx; x.fillStyle = '#0a0d12'; x.fillRect(0, 0, 256, 64);
+            x.fillStyle = L.css; x.font = '900 26px "Noto Sans KR",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+            x.fillText(text, 128, 32); pack.tex.needsUpdate = true;
+          };
+          draw(car._dest.pack, dest);
+          draw(car._dest.pack2, `${L.n} ${dest}`);
+        }
+      }
+    }
+  };
+
+  // init 래핑: 중간역 주입 → 원본 init → 단기·고가·건널목·행선 LED
+  const _init0 = METRO.init.bind(METRO);
+  METRO.init = function () {
+    if (this.ready || !MOVE.subs || MOVE.subs.length < 2 || !G.started) return;
+    this.expandStations();
+    const fake = [];
+    for (const [id, e] of Object.entries(this.EXTRA)) fake.push({ id, name: e.n, cx: e.x, cz: e.z, region: 'metro', _metroExtra: 1 });
+    DISTRICTS.push(...fake);
+    try { _init0(); } finally {
+      for (let i = DISTRICTS.length - 1; i >= 0; i--) if (DISTRICTS[i]._metroExtra) DISTRICTS.splice(i, 1);
+    }
+    if (!this.ready) return;
+    try { this.applyShortTurns(); } catch (e) { console.warn('metro short', e); }
+    try { this.buildElevated(); } catch (e) { console.warn('metro elev', e); }
+    try { this.buildXings(); } catch (e) { console.warn('metro xing', e); }
+    try { this.attachDestDisplays(); } catch (e) { console.warn('metro dest', e); }
+    try { if (window.__SBC) Object.assign(window.__SBC, { METRO, RAIL, fix29metro: true }); } catch (e) { }
+  };
+
+  // tick에 건널목·행선 갱신 훅
+  const _tick0 = METRO.tick.bind(METRO);
+  METRO.tick = function (dt) {
+    const r = _tick0(dt);
+    try { if (this.ready) { this.xingTick(dt); if ((this._destT = (this._destT || 0) - dt) <= 0) { this._destT = 1.2; this.updateDestDisplays(); } } } catch (e) { }
+    return r;
+  };
+
+  // HUD·안내방송 ○○행 보강 (to가 역 객체일 때)
+  const _vText = METRO.vText.bind(METRO);
+  METRO.vText = function (V) {
+    if (V && V.to && !V.dest) V.dest = V.to.n + '행';
+    return _vText(V);
+  };
+
+  // ride HUD: st.to.n 이 역 객체의 n
+  const _hud = METRO.hud.bind(METRO);
+  METRO.hud = function () {
+    _hud();
+    try {
+      const el = document.getElementById('mtBan'); if (!el || !this.ride) return;
+      const R = this.ride, st = R.L.trains[R.k].s_;
+      if (st && st.e && st.e.k === 'run' && st.dest) {
+        const nx = R.L.S[st.e.to];
+        const t = `${R.L.n} ${st.dest} · 다음 ${nx ? nx.n : ''} · ${Math.ceil(st.left)}초`;
+        if (el._t !== t) { el._t = t; el.textContent = t; }
+      }
+    } catch (e) { }
+  };
+}
+// ================= METROX_M2 끝 =================
+
+
