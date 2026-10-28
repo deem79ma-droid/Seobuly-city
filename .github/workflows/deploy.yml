@@ -9,7 +9,7 @@ concurrency:
   group: deploy
   cancel-in-progress: true
 env:
-  PAGES_PROJECT: seobuly-city
+  PAGES_PROJECT: absolute-thing
 jobs:
   deploy:
     env:
@@ -24,7 +24,7 @@ jobs:
       - name: Cloudflare 시크릿 확인
         if: ${{ env.CF_TOKEN == '' }}
         run: echo "::error::CLOUDFLARE_API_TOKEN 시크릿이 없어 배포할 수 없습니다" && exit 1
-      # 사이트(Cloudflare Pages) 프로젝트 준비 — 없으면 만들고, 실제 주소(xxx.pages.dev)를 알아낸다
+      # 사이트(Cloudflare Pages) 프로젝트 준비 — absolute-thing. 없으면 만들고, 실제 주소(xxx.pages.dev)를 알아낸다
       - name: Pages 프로젝트 준비
         id: pages
         env:
@@ -63,7 +63,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: server
-          command: deploy --var EXTRA_ORIGINS:${{ steps.pages.outputs.site }} --var ADMIN_PUB:${{ steps.adm.outputs.pub }}
+          command: deploy --var EXTRA_ORIGINS:${{ steps.pages.outputs.site }},https://seobuly-city.pages.dev --var ADMIN_PUB:${{ steps.adm.outputs.pub }}
       - name: Build (관리자 비밀번호는 저장소 Secret ADMIN_PW 에서만 읽음)
         env:
           ADMIN_PW: ${{ secrets.ADMIN_PW }}

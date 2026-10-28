@@ -79,7 +79,7 @@ os.makedirs(out_dir, exist_ok=True)
 open(os.path.join(out_dir, 'game.mjs'), 'w', encoding='utf-8').write(js)
 tpl = open(os.path.join(src, 'template.html'), encoding='utf-8').read()
 # ---- 사이트 주소 (canonical · og:url · og:image · sitemap). GitHub Actions가 Cloudflare Pages 주소를 넣어준다 ----
-site = (os.environ.get('SITE_URL', '').strip() or 'https://seobuly-city.pages.dev').rstrip('/')
+site = (os.environ.get('SITE_URL', '').strip() or 'https://absolute-thing.pages.dev').rstrip('/')
 if not site.startswith('http'): site = 'https://' + site
 tpl = tpl.replace('__SITE_URL__', site.replace('"', ''))
 # ---- 이모티콘 전부 지우기 (저퀄리티 느낌 → 글씨·직접 그린 아이콘으로) ----
