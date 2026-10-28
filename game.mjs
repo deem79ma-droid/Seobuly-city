@@ -19381,7 +19381,7 @@ const BUS2 = {
     const lines = [];
     for (const D of this.DEF) {
       const S = D.D.map(id => MOVE.stops.find(q => q.id === id)).filter(Boolean); if (S.length < 2) continue;
-      const legs = []; let ok = true; const plan = (a, b) => { let P = null; try { P = ROUTE.plan(a.x, a.z, b.x, b.z); } catch (e) { P = null; } return P && P.pts && P.pts.length >= 2 && P.len < 6000 ? P : null; };
+      const legs = []; let ok = true; const maxLen = (D.SP || 11) >= 15 ? 18000 : 8000; const plan = (a, b) => { let P = null; try { P = ROUTE.plan(a.x, a.z, b.x, b.z); } catch (e) { P = null; } return P && P.pts && P.pts.length >= 2 && P.len < maxLen ? P : null; };
       for (let i = 0; i < S.length - 1 && ok; i++) { const f = plan(S[i], S[i + 1]), b = plan(S[i + 1], S[i]); if (!f || !b) ok = false; else legs.push({ f, b }); }
       if (!ok) continue;
       const L = Object.assign({}, D, { S, segs: [], T: 0 }); const n = S.length; let t = 0; const seg = (o) => { o.t0 = t; t += o.d; L.segs.push(o); };
@@ -23561,10 +23561,10 @@ setInterval(() => { try { const el = WEALTH.el; if (!el || !G.started || IS_TOUC
 // 화면 글자(DOM) · 캔버스 글씨(지도 · 표지판 · 말풍선) 모두 같은 표로 바꾼다
 const KONAME = {
   L: [['Sebellion Capital', '세벨리온 수도'], ['Sebellion Union', '세벨리온 연합'], ['Union Capitol', '연합 의사당'], ['Capitol Hill', '의사당 언덕'], ['Capital North', '수도 북부'], ['Capital South', '수도 남부'], ['Ironhaven Docks', '아이언헤이븐 부두'], ['Ironhaven Foundry', '아이언헤이븐 제철소'], ['Ironhaven', '아이언헤이븐'], ['Sebellion', '세벨리온'],
-    ['Event Plaza', '이벤트광장'], ['EVENT PLAZA', '이벤트광장'], ['Seobuly Central', '서불리 중앙'], ['Seobuly North', '서불리 북부 주거지'], ['Seobuly Financial District', '서불리 금융가'], ['Seobuly Downtown', '서불리 다운타운'], ['Seobuly South Market', '서불리 남부 상가'], ['Seobuly Harbor', '서불리 항구'], ['Seobuly', '서불리'],
-    ['Jiolle West Industrial', '지올르 서부 공단'], ['Jiolle Logistics Park', '지올르 물류단지'], ['Jiolle Residential', '지올르 주택가'], ['Jiolle', '지올르'], ['Kaengjibe Market', '캥지베 시장통'], ['Kaengjibe', '캥지베'], ['Red Crew Turf', '레드 크루 구역'], ['Blue Dogs Turf', '블루 독스 구역'], ['Red Crew', '레드 크루'], ['Blue Dogs', '블루 독스'],
-    ['Disan Bay Lakeside', '디산베이 호숫가'], ['Disan Bay Town', '디산베이 읍내'], ['Disan Bay Ranch', '디산베이 목장'], ['Disan Bay', '디산베이'], ['Simone Island', '시모느 아일랜드'], ['Simone', '시모느'], ['Kualpsd Ski Village', '쿠알프스드 스키 마을'], ['Kualpsd Snow Peaks', '쿠알프스드 설봉 지대'], ['Kualpsd Ice Lake', '쿠알프스드 빙호'], ['Kualpsd', '쿠알프스드'],
-    ['Chigakeren Old Town', '치가커렌 구시가'], ['Chigakeren Oasis', '치가커렌 오아시스'], ['Chigakeren Mesa Canyon', '치가커렌 메사 협곡'], ['Chigakeren', '치가커렌'], ['Agaton Island', '아가톤섬'], ['Agaton', '아가톤'], ['Plaza', '광장']],
+    ['Event Plaza', '이벤트광장'], ['EVENT PLAZA', '이벤트광장'], ['Seobuly Central', '서불리 중앙'], ['Seobuly North', '서불리 북부'], ['Seobuly Financial District', '서불리 금융가'], ['Seobuly Downtown', '서불리 도심'], ['Seobuly South Market', '서불리 남시장'], ['Seobuly Harbor', '서불리항'], ['Seobuly', '서불리'],
+    ['Jiolle West Industrial', '지올레 서부공단'], ['Jiolle Logistics Park', '지올레 물류단지'], ['Jiolle Residential', '지올레 주거단지'], ['Jiolle', '지올레'], ['Kaengjibe Market', '캥지베시장'], ['Kaengjibe', '캥지베'], ['Red Crew Turf', '레드크루 구역'], ['Blue Dogs Turf', '블루독스 구역'], ['Red Crew', '레드 크루'], ['Blue Dogs', '블루 독스'],
+    ['Disan Bay Lakeside', '디산베이 호수'], ['Disan Bay Town', '디산베이 타운'], ['Disan Bay Ranch', '디산베이 목장'], ['Disan Bay', '디산베이'], ['Simone Island', '시모네섬'], ['Simone', '시모네'], ['Kualpsd Ski Village', '쿠알프스드 스키마을'], ['Kualpsd Snow Peaks', '쿠알프스드 설봉'], ['Kualpsd Ice Lake', '쿠알프스드 빙호'], ['Kualpsd', '쿠알프스드'],
+    ['Chigakeren Old Town', '치가케렌 구시가지'], ['Chigakeren Oasis', '치가케렌 오아시스'], ['Chigakeren Mesa Canyon', '치가케렌 메사협곡'], ['Chigakeren', '치가케렌'], ['Agaton Island', '아가톤섬'], ['Agaton', '아가톤'], ['Plaza', '광장']],
   rx: null, cache: new Map(), on: false,
   init() {
     try { this.on = !(typeof I18N !== 'undefined' && I18N.lang === 'en'); } catch (e) { this.on = true; } if (!this.on) return;
@@ -25644,7 +25644,7 @@ if (window.__SBC) Object.assign(window.__SBC, { TRAFFIC_LAW });
     { no: '5511', col: 0x239a4a, css: '#239a4a', kind: '지선', D: [9, 8, 'pN', 1, 10, 12], N: 2, SP: 11 },
     { no: '02', col: 0xe0a81e, css: '#e0a81e', kind: '순환', D: [2, 3, 'sM', 6, 5, 4, 'mCent', 2], N: 2, SP: 11 },
     { no: '05', col: 0xe0a81e, css: '#e0a81e', kind: '순환', D: ['tPlaza', 1, 9, 10, 5, 4, 'tPlaza'], N: 2, SP: 10 },
-    { no: '9401', col: 0xc8283a, css: '#c8283a', kind: '광역', D: [19, 17, 'tPlaza', 1, 20, 'tChi', 21], N: 2, SP: 16 },
+    { no: '9401', col: 0xc8283a, css: '#c8283a', kind: '광역', D: [19, 17, 'tPlaza', 1, 20, 'tChi', 22], N: 2, SP: 16 },
     { no: '9700', col: 0xc8283a, css: '#c8283a', kind: '광역', D: [18, 17, 'pN', 22, 'tChi'], N: 2, SP: 16 },
     { no: 'N26', col: 0x1a2a6a, css: '#1a2a6a', kind: '심야', D: ['tPlaza', 1, 4, 5, 12, 10, 9, 'tPlaza'], N: 1, SP: 13, night: 1 },
   ];
@@ -26331,3 +26331,450 @@ const METROMAP = {
 // - 구역 영문 정류장명을 버스 ○○행/옆면 표기에 한국어로 매핑
 if (window.__SBC) Object.assign(window.__SBC, { busFixI5: true });
 // ================= FIX29TRAFFIC i5 끝 =================
+
+// ================= FIX29TRAFFIC i6: 버스 실내·행선 배너·9401·구역 한국어 =================
+(function patchBusI6() {
+  if (typeof BUS2 === 'undefined') return;
+
+  // ---- 구역 한국어 (DISTRICTS / 지도 / 존 HUD) — KO_STOP·메트로와 맞춤 ----
+  const DKO = {
+    1: '이벤트광장', 2: '서불리 북부', 3: '서불리 금융가', 4: '서불리 도심', 5: '서불리 남시장', 6: '서불리항',
+    7: '지올레 서부공단', 8: '지올레 물류단지', 9: '지올레 주거단지', 10: '캥지베시장', 11: '레드크루 구역', 12: '블루독스 구역',
+    13: '디산베이 호수', 14: '디산베이 타운', 15: '디산베이 목장', 16: '시모네섬',
+    17: '쿠알프스드 스키마을', 18: '쿠알프스드 설봉', 19: '쿠알프스드 빙호',
+    20: '치가케렌 구시가지', 21: '치가케렌 오아시스', 22: '치가케렌 메사협곡', 23: '아가톤섬',
+  };
+  const RKO = { plaza: '이벤트광장', seoburi: '서불리', jiolle: '지올레', kaengjibe: '캥지베', disanbay: '디산베이', simone: '시모네', agaton: '아가톤', kualp: '쿠알프스드', chiga: '치가케렌', capital: '세벨리온 수도', ironhaven: '아이언헤이븐', sea: '바다' };
+  window.districtLabel = function (d) {
+    if (!d) return '';
+    const en = typeof I18N !== 'undefined' && I18N.lang === 'en';
+    if (en) return d.nameEn || d.name;
+    return d.nameKo || DKO[d.id] || d.name;
+  };
+  function applyDistrictKo() {
+    const en = typeof I18N !== 'undefined' && I18N.lang === 'en';
+    for (const d of DISTRICTS) {
+      if (!d.nameEn) d.nameEn = d.name;
+      d.nameKo = DKO[d.id] || (BUS2.KO_STOP && BUS2.KO_STOP[d.nameEn]) || d.nameEn;
+      d.name = en ? d.nameEn : d.nameKo;
+    }
+    try {
+      for (const k of Object.keys(CITY_NAME || {})) if (RKO[k]) CITY_NAME[k] = en ? ({ seoburi: 'Seobuly', jiolle: 'Jiolle', kaengjibe: 'Kaengjibe', disanbay: 'Disan Bay', kualp: 'Kualpsd', chiga: 'Chigakeren' }[k] || CITY_NAME[k]) : RKO[k];
+      if (typeof REGIONS !== 'undefined') for (const k of Object.keys(REGIONS)) if (RKO[k] && REGIONS[k]) { if (!REGIONS[k].nameEn) REGIONS[k].nameEn = REGIONS[k].name; REGIONS[k].name = en ? REGIONS[k].nameEn : RKO[k]; }
+    } catch (e) { }
+  }
+  applyDistrictKo();
+  try { addEventListener('DOMContentLoaded', () => { try { applyDistrictKo(); } catch (e) {} }); } catch (e) {}
+  try { if (typeof I18N !== 'undefined' && I18N.set) { const _set = I18N.set.bind(I18N); I18N.set = function (l) { try { localStorage.setItem('sbc3d_lang', l); } catch (e) { } location.reload(); }; } } catch (e) { }
+
+  // ---- 행선·다음정류장 일관 로직 ----
+  BUS2.destStop = function (b) {
+    if (!b || !b.L || !b.L.S) return null;
+    const S = b.L.S, n = S.length;
+    if (b.dw && b.term) {
+      const el = this._dwellEl(b);
+      const lay = this._dwellDur(b);
+      // 종점 정차 전반: 도착(종점=현재). 후반: 회차 후 반대 행선
+      if (el < lay * 0.42) return b.dw;
+      return (b.dir || 1) > 0 ? S[n - 1] : S[0];
+    }
+    return (b.dir || 1) > 0 ? S[n - 1] : S[0];
+  };
+  BUS2.nextStop = function (b) {
+    if (!b || !b.L || !b.L.S) return null;
+    const S = b.L.S, n = S.length, dir = b.dir || 1;
+    if (b.dw && b.term) {
+      const el = this._dwellEl(b);
+      const lay = this._dwellDur(b);
+      if (el < lay * 0.42) return null; // 도착 안내만
+      // 회차 후 첫 중간 정류장
+      return dir > 0 ? (n > 1 ? S[1] : null) : (n > 1 ? S[n - 2] : null);
+    }
+    if (b.dw) {
+      const i = S.indexOf(b.dw);
+      if (i < 0) return b.next || null;
+      if (dir > 0) return i < n - 1 ? S[i + 1] : null;
+      return i > 0 ? S[i - 1] : null;
+    }
+    return b.next || null;
+  };
+  BUS2._dwellEl = function (b) {
+    try {
+      const L = b.L, t = this.tau(b); let si = 0;
+      for (let j = 0; j < L.segs.length; j++) { const q = L.segs[j]; if (t >= q.t0 && t < q.t0 + q.d) { si = j; break; } }
+      const s = L.segs[si]; if (!s || s.k !== 'dw') return 0;
+      return t - s.t0;
+    } catch (e) { return 0; }
+  };
+  BUS2._dwellDur = function (b) {
+    try {
+      const L = b.L, t = this.tau(b); let si = 0;
+      for (let j = 0; j < L.segs.length; j++) { const q = L.segs[j]; if (t >= q.t0 && t < q.t0 + q.d) { si = j; break; } }
+      return (L.segs[si] && L.segs[si].d) || this.LAY || 22;
+    } catch (e) { return 22; }
+  };
+  BUS2.signDir = function (b) {
+    // 행선판에 쓸 방향: 종점 도착 전반은 "현재=종점"을 목적지로 그리도록 dir 보정
+    if (b.dw && b.term) {
+      const el = this._dwellEl(b), lay = this._dwellDur(b);
+      if (el < lay * 0.42) {
+        // 도착: 현재 정류장이 행선 목적지처럼 보이게
+        const S = b.L.S; const i = S.indexOf(b.dw);
+        if (i === 0) return -1; // 기점 도착 → 기점행 표시
+        if (i === S.length - 1) return 1;
+      }
+    }
+    return b.dir || 1;
+  };
+  BUS2.hudLine = function (b) {
+    if (!b || !b.L) return '';
+    const to = this.destStop(b), nx = this.nextStop(b);
+    const left = b.left != null ? Math.ceil(b.left) : 0;
+    if (b.dw && b.term) {
+      const el = this._dwellEl(b), lay = this._dwellDur(b);
+      if (el < lay * 0.42) {
+        return `<b style="color:${b.L.css}">${b.L.no}</b> 이번 정류장 · 종점 <b>${b.dw.n}</b>${left ? ` · ${left}초 후 회차` : ''}`;
+      }
+      return `<b style="color:${b.L.css}">${b.L.no}</b> ${to ? to.n + '행' : ''} · 다음 ${nx ? nx.n : '…'}${left ? ` · ${left}초 후 출발` : ''}`;
+    }
+    if (b.dw) return `<b style="color:${b.L.css}">${b.L.no}</b> ${to ? to.n + '행' : ''} · 이번 ${b.dw.n}${left ? ` · ${left}초 후 출발` : ''}`;
+    return `<b style="color:${b.L.css}">${b.L.no}</b> ${to ? to.n + '행' : ''} · 다음 ${nx ? nx.n : '…'}${b.atSig ? ' · 신호 대기' : ''}${left ? ` · ${left}초` : ''}`;
+  };
+
+  // drawFront: signDir 사용
+  const _df = BUS2.drawFront.bind(BUS2);
+  BUS2.drawFront = function (b, dir) {
+    const d = dir != null ? dir : this.signDir(b);
+    return _df(b, d);
+  };
+
+  // tick 배너 교체
+  const _tick = BUS2.tick.bind(BUS2);
+  BUS2.tick = function (dt) {
+    _tick(dt);
+    if (!this.ready || !this.buses) return;
+    for (const b of this.buses) {
+      if (!b.m || !(b.m.visible || (this.ride && this.buses[this.ride.k] === b))) continue;
+      try { this.drawFront(b); } catch (e) { }
+      try { this._updLed(b); } catch (e) { }
+    }
+    if (this.ride) {
+      const b = this.buses[this.ride.k]; if (!b) return;
+      let el = document.getElementById('busNext');
+      if (!el) {
+        el = document.createElement('div'); el.id = 'busNext';
+        el.style.cssText = 'position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:17;padding:6px 14px;border-radius:10px;background:rgba(8,12,20,.78);color:#ffe9a0;font:700 13px/1.35 "Noto Sans KR",sans-serif;pointer-events:none;max-width:min(420px,90vw);text-align:center';
+        document.body.appendChild(el);
+      }
+      const t = this.hudLine(b);
+      if (el._t !== t) { el._t = t; el.innerHTML = t; }
+      el.style.display = '';
+    } else {
+      const el = document.getElementById('busNext'); if (el) el.style.display = 'none';
+    }
+  };
+
+  // 전체 노선 루프 검증
+  BUS2.assertLoop = function () {
+    const issues = [];
+    for (const L of (this.lines || [])) {
+      const S = L.S; if (!S || S.length < 2) { issues.push({ no: L.no, err: 'stops<2' }); continue; }
+      for (const b of this.buses.filter(x => x.L === L)) {
+        for (let sample = 0; sample < 24; sample++) {
+          const fake = { L, k: b.k, dir: 1, dw: null, next: null, term: false, atSig: false, left: 0 };
+          // 시계를 직접 만지지 않고 segs를 순회
+        }
+      }
+      // 세그먼트 기반 정적 검사 (순환: S[0]과 S[n-1]이 같은 정류장일 수 있음)
+      const circ = S[0] === S[S.length - 1] || (S[0] && S[S.length - 1] && S[0].id === S[S.length - 1].id);
+      for (const s of L.segs) {
+        if (s.k === 'dr') {
+          const dest = s.dir > 0 ? S[S.length - 1] : S[0];
+          if (!dest) issues.push({ no: L.no, err: 'no dest', dir: s.dir });
+          if (s.to && s.dir > 0) {
+            const i = S.indexOf(s.from); let j = S.indexOf(s.to);
+            if (circ && j === 0 && i === S.length - 2) j = i + 1; // 순환 막차 구간
+            if (i < 0 || j !== i + 1) issues.push({ no: L.no, err: 'outbound next', from: s.from?.n, to: s.to?.n });
+          }
+          if (s.to && s.dir < 0) {
+            const i = S.lastIndexOf(s.from); let j = S.lastIndexOf(s.to);
+            if (circ && j === S.length - 1 && i === 1) { /* wrap ok */ }
+            else if (i < 0 || j !== i - 1) {
+              // 순환 첫 구간 복귀: from S[1] to S[0]
+              if (!(circ && s.to === S[0] && s.from === S[1])) issues.push({ no: L.no, err: 'inbound next', from: s.from?.n, to: s.to?.n });
+            }
+          }
+        }
+        if (s.k === 'dw' && s.term) {
+          const i0 = S.indexOf(s.st), i1 = S.lastIndexOf(s.st);
+          if (!(i0 === 0 || i1 === S.length - 1 || i0 === S.length - 1)) issues.push({ no: L.no, err: 'term not end', st: s.st?.n });
+          // 순환 기점=종점이면 dir ±1 모두 허용
+          if (!circ) {
+            if (i0 === 0 && s.dir !== 1) issues.push({ no: L.no, err: 'term0 dir', dir: s.dir });
+            if (i1 === S.length - 1 && s.dir !== -1) issues.push({ no: L.no, err: 'termN dir', dir: s.dir });
+          }
+        }
+      }
+      // destStop/nextStop at mid dwell
+      const mid = S[Math.floor(S.length / 2)];
+      const probe = { L, dir: 1, dw: mid, next: null, term: false, left: 5 };
+      const d1 = this.destStop(probe); const n1 = this.nextStop(probe);
+      if (d1 !== S[S.length - 1]) issues.push({ no: L.no, err: 'dest outbound', got: d1?.n });
+      const mi = S.indexOf(mid);
+      if (n1 !== S[mi + 1] && mi + 1 < S.length) issues.push({ no: L.no, err: 'next outbound', got: n1?.n, want: S[mi + 1]?.n });
+      probe.dir = -1;
+      const d2 = this.destStop(probe); const n2 = this.nextStop(probe);
+      if (d2 !== S[0]) issues.push({ no: L.no, err: 'dest inbound', got: d2?.n });
+      if (n2 !== S[mi - 1] && mi > 0) issues.push({ no: L.no, err: 'next inbound', got: n2?.n, want: S[mi - 1]?.n });
+    }
+    const nos = (this.lines || []).map(L => L.no);
+    for (const want of ['271', '472', '7016', '6411', '5511', '02', '05', '9401', '9700', 'N26']) {
+      if (!nos.includes(want)) issues.push({ no: want, err: 'missing line' });
+    }
+    return { ok: !issues.length, issues, lines: nos };
+  };
+
+  // ---- 프리미엄 시내버스 실내 (emissive only, no PointLight) ----
+  BUS2._G = {}; // 캐시 무효화 → 새 실내
+  const _make = BUS2.makeBus.bind(BUS2);
+  BUS2.makeBus = function (L) {
+    const k = 'busI6e_' + L.col; this._G = this._G || {};
+    if (!this._G[k]) {
+      const mb = new MB(), gl = new MB(), lt = new MB(); const Ln = 11.2, W = 2.5, hz = Ln / 2;
+      const B = (m, x, y, z, w, h, d, c) => m.box(x, y, z, w, h, d, C(c)); const col = L.col;
+      // 차체 외피 — 속이 빈 쉘 (실내가 보이도록 두꺼운 통짜 박스 금지)
+      B(mb, 0, 0.12, 0, W + 0.04, 0.22, Ln + 0.04, 0x1e2024); // 하부 섀시
+      for (const s of [-1, 1]) {
+        // 하단·상단 띠 + 창 사이 기둥 (창 구멍으로 밖이 보임)
+        B(mb, s * (W / 2 - 0.04), 0.55, 0, 0.1, 0.7, Ln - 0.2, col); // 하단
+        B(mb, s * (W / 2 - 0.04), 2.35, 0, 0.1, 0.55, Ln - 0.2, col); // 상단
+        for (let z = -hz + 0.5; z <= hz - 0.5; z += 1.5) {
+          if (s > 0 && (Math.abs(z - 2.6) < 0.7 || Math.abs(z + 1.4) < 0.7)) continue; // 문
+          B(mb, s * (W / 2 - 0.04), 1.55, z, 0.1, 1.35, 0.14, col); // 창틀 기둥
+        }
+        B(mb, s * (W / 2 + 0.004), 1.18, 0, 0.01, 0.07, Ln - 0.6, 0xffffff);
+        B(mb, s * (W / 2 + 0.004), 1.32, 0, 0.01, 0.04, Ln - 0.6, 0xd8dce0);
+      }
+      B(mb, 0, 0.55, hz - 0.08, W - 0.15, 0.95, 0.14, col); // 앞 코 (낮게)
+      B(mb, 0, 0.9, -hz + 0.08, W - 0.1, 1.6, 0.14, col); // 뒤 패널
+      B(mb, 0, 2.72, 0, W, 0.33, Ln, 0xf2f4f6); B(mb, 0, 3.05, 0, W - 0.08, 0.07, Ln - 0.08, 0xe2e5e8);
+      B(mb, 0, 3.12, -1.6, 1.7, 0.3, 3.4, 0xd4d8dc); for (let z = -3.1; z <= -0.2; z += 0.36) B(mb, 0, 3.43, z, 1.5, 0.012, 0.14, 0x8a9096); B(mb, 0, 3.12, 2.8, 1.1, 0.16, 0.9, 0xd4d8dc);
+      for (let z = -hz + 0.7; z <= hz - 0.9; z += 1.5) for (const s of [-1, 1]) { if (s > 0 && (Math.abs(z - 2.6) < 0.8 || Math.abs(z + 1.4) < 0.8)) continue; B(mb, s * (W / 2 - 0.02), 1.6, z, 0.06, 1.12, 0.12, 0x1a1e24); }
+      for (const s of [-1, 1]) gl.box(s * (W / 2 - 0.015), 1.6, 0, 0.02, 1.12, Ln - 0.6, C(0x4a6a88));
+      gl.box(0, 0.95, hz - 0.02, W - 0.16, 1.77, 0.03, C(0x3a5570)); gl.box(0, 1.75, -hz + 0.02, W - 0.3, 0.95, 0.03, C(0x3a5570));
+      B(mb, 0, 0.45, hz, W, 0.5, 0.06, col); B(mb, 0, 0.42, hz + 0.06, W - 0.05, 0.3, 0.1, 0x26282c); B(mb, 0, 0.5, hz + 0.115, 0.52, 0.13, 0.015, 0xf0f0f0);
+      B(mb, 0, 2.72, hz + 0.01, W - 0.1, 0.33, 0.03, 0x0a0d12); for (let x = -0.9; x <= 0.9; x += 0.3) B(mb, x, 0.83, hz + 0.035, 0.18, 0.05, 0.01, 0x30343a);
+      B(mb, 0, 0.45, -hz, W, 1.3, 0.06, col); B(mb, 0, 0.42, -hz - 0.06, W - 0.05, 0.3, 0.1, 0x26282c); B(mb, 0, 0.6, -hz - 0.115, 0.52, 0.13, 0.015, 0xf0f0f0);
+      for (const z of [2.6, -1.4]) { B(mb, W / 2 + 0.008, 0.45, z, 0.012, 2.25, 1.14, 0x1a1e24); gl.box(W / 2 + 0.016, 0.6, z - 0.28, 0.01, 1.95, 0.5, C(0x2a3a4a)); gl.box(W / 2 + 0.016, 0.6, z + 0.28, 0.01, 1.95, 0.5, C(0x2a3a4a)); }
+      for (const z of [3.4, -3.1]) for (const s of [-1, 1]) B(mb, s * (W / 2 + 0.006), 0.2, z, 0.012, 0.88, 1.3, 0x0e0f12);
+      for (const s of [-1, 1]) { B(mb, s * (W / 2 + 0.16), 2.35, hz - 0.25, 0.32, 0.05, 0.05, 0x1e2024); B(mb, s * (W / 2 + 0.32), 1.82, hz - 0.2, 0.07, 0.55, 0.24, 0x1e2024); gl.box(s * (W / 2 + 0.36), 1.86, hz - 0.2, 0.01, 0.46, 0.2, C(0x8ab0d0)); }
+      // 실내 바닥·천장 (밝은 색)
+      B(mb, 0, 1.58, 0, W - 0.12, 0.04, Ln - 0.35, 0xb0b4bc); B(mb, 0, 1.585, 0, 0.55, 0.01, Ln - 0.5, 0xd0d4dc); // 중앙 통로
+      B(mb, 0, 2.66, 0, W - 0.12, 0.05, Ln - 0.25, 0xf4f6f8);
+      // 운전석 칸막이 · 대시
+      B(mb, -0.15, 1.7, 4.35, 2.0, 1.15, 0.06, 0x2a2e36);
+      B(mb, 0.55, 1.55, 4.7, 0.9, 0.55, 0.7, 0x1e2228);
+      B(lt, 0.55, 1.78, 5.05, 0.55, 0.08, 0.02, 0x7ec8ff); // 계기판 글로우
+      // 좌석 (형태: 쿠션·등받이·팔걸이) — 파란 모켓
+      const seat = (sx, z) => {
+        B(mb, sx, 1.64, z, 0.5, 0.1, 0.42, 0x2a3344); // 좌석 프레임
+        B(mb, sx, 1.74, z + 0.02, 0.54, 0.16, 0.5, 0x2456b0); // 방석
+        B(mb, sx, 1.78, z + 0.02, 0.5, 0.06, 0.46, 0x2f6ad0); // 방석 하이라이트
+        B(mb, sx, 2.02, z - 0.2, 0.54, 0.62, 0.11, 0x1c488f); // 등받이
+        B(mb, sx, 2.05, z - 0.14, 0.48, 0.45, 0.06, 0x2a5aad); // 등 쿠션
+        B(mb, sx, 2.28, z - 0.16, 0.42, 0.12, 0.12, 0x163a78); // 헤드레스트
+        B(mb, sx + (sx > 0 ? -0.3 : 0.3), 1.88, z + 0.02, 0.06, 0.28, 0.42, 0x3a4558); // 팔걸이
+        B(mb, sx + (sx > 0 ? -0.3 : 0.3), 1.9, z + 0.02, 0.05, 0.04, 0.38, 0xc8ccd2); // 팔걸이 크롬
+        B(lt, sx, 2.12, z - 0.12, 0.08, 0.04, 0.02, 0xff3040); // 등받이 하차벨
+      };
+      const seatZs = [];
+      for (let z = -3.7; z <= 3.2; z += 1.05) {
+        if (z > 3.6) continue;
+        seat(-0.68, z); seatZs.push({ x: -0.68, z });
+        if (!(z > 1.9 && z < 3.3)) { seat(0.68, z); seatZs.push({ x: 0.68, z }); } // 문 쪽 통로
+      }
+      // 노란 손잡이 봉 · 가로대 · 링
+      const YEL = 0xf0c020;
+      for (const z of [-3.2, -1.1, 1.0, 2.9]) {
+        B(mb, 0, 1.7, z, 0.055, 1.05, 0.055, YEL);
+        B(mb, 0, 2.45, z, 0.9, 0.04, 0.04, YEL);
+        for (const sx of [-0.35, 0.35]) B(mb, sx, 2.35, z, 0.08, 0.1, 0.04, 0xd0d4dc); // 손잡이 링
+      }
+      B(mb, 0, 2.48, 0, 0.045, 0.045, Ln - 2.2, YEL); // 천장 가로 봉
+      // 하차벨
+      for (const z of [-2.5, -0.4, 1.6]) for (const sx of [-1.05, 1.05]) {
+        B(mb, sx, 2.15, z, 0.08, 0.1, 0.06, 0xe8eef4);
+        B(lt, sx, 2.15, z + 0.04, 0.05, 0.05, 0.02, 0xff4050);
+      }
+      // 교통카드 리더 (앞·뒤 문)
+      for (const z of [2.55, -1.35]) {
+        B(mb, 1.05, 1.55, z, 0.12, 0.28, 0.18, 0x1a1e28);
+        B(lt, 1.05, 1.62, z + 0.1, 0.08, 0.1, 0.02, 0x40ff90);
+      }
+      // 실내 LED 천장 스트립 (emissive / glow only — PointLight 없음)
+      for (let z = -4.4; z <= 4.4; z += 0.55) {
+        lt.box(-0.75, 2.61, z, 0.7, 0.06, 0.48, C(0xfff4c8));
+        lt.box(0.75, 2.61, z, 0.7, 0.06, 0.48, C(0xfff4c8));
+        lt.box(0, 2.60, z, 0.5, 0.05, 0.42, C(0xffffff));
+      }
+      lt.box(0, 2.57, 0, W - 0.35, 0.05, Ln - 0.8, C(0xffefb0));
+      // 벽면 간접광 (야간 실내 밝기)
+      for (const s of [-1, 1]) for (let z = -3.8; z <= 3.8; z += 1.4) lt.box(s * 1.05, 2.2, z, 0.04, 0.35, 0.9, C(0xffe2a0));
+      // 전조등·미등
+      for (const s of [-1, 1]) {
+        B(lt, s * 0.92, 0.62, hz + 0.075, 0.42, 0.16, 0.03, 0xfff6d8);
+        B(lt, s * 1.17, 0.62, hz + 0.075, 0.1, 0.16, 0.03, 0xffa020);
+        B(lt, s * 0.95, 0.75, -hz - 0.075, 0.34, 0.34, 0.03, 0xd81a1a);
+        B(lt, s * 0.95, 0.55, -hz - 0.075, 0.34, 0.12, 0.03, 0xffa020);
+      }
+      const tg = tireGeo(0.5).clone(), rg = rimGeo(0.5).clone(); tg.rotateY(Math.PI / 2); rg.rotateY(Math.PI / 2);
+      this._G[k] = { body: mb.geo(), glass: gl.geo(), lit: lt.geo(), tg, rg, seats: seatZs };
+    }
+    const G4 = this._G[k];
+    const bodyM = this._bm6 || (this._bm6 = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.28 }));
+    const glassM = this._gm6 || (this._gm6 = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.55, transparent: true, opacity: 0.38, depthWrite: false }));
+    const tireM = this._tm || (this._tm = new THREE.MeshStandardMaterial({ color: 0x18191c, roughness: 0.9 }));
+    const rimM = this._rm || (this._rm = new THREE.MeshStandardMaterial({ color: 0xb8bcc4, roughness: 0.3, metalness: 0.85 }));
+    const m = new THREE.Mesh(G4.body, bodyM);
+    m.add(new THREE.Mesh(G4.glass, glassM), new THREE.Mesh(G4.lit, MAT.glow));
+    const wheels = [];
+    for (const z of [3.4, -3.1]) for (const s of [-1, 1]) {
+      const w = new THREE.Group(); w.position.set(s * (1.25 - 0.2), 0.5, z);
+      w.add(new THREE.Mesh(G4.tg, tireM), new THREE.Mesh(G4.rg, rimM)); m.add(w); wheels.push(w);
+    }
+    m.userData.wheels = wheels; m.userData.seats = G4.seats;
+    // 실내 다음정류장 LED (캔버스 · BasicMaterial)
+    try {
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 64;
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const led = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.22), new THREE.MeshBasicMaterial({ map: tex }));
+      led.position.set(0, 2.52, 3.85); led.rotation.x = -0.15;
+      m.add(led); m.userData.led = { mesh: led, cv, tex, ctx: cv.getContext('2d') };
+    } catch (e) { }
+    return m;
+  };
+
+  BUS2._updLed = function (b) {
+    const led = b.m && b.m.userData && b.m.userData.led; if (!led) return;
+    const to = this.destStop(b), nx = this.nextStop(b);
+    let line;
+    if (b.dw && b.term && this._dwellEl(b) < this._dwellDur(b) * 0.42) line = `종점 ${b.dw.n}`;
+    else line = `${b.L.no} ${to ? to.n + '행' : ''} · ${nx ? '다음 ' + nx.n : (b.dw ? '이번 ' + b.dw.n : '')}`;
+    if (led._t === line) return; led._t = line;
+    const c = led.ctx; c.fillStyle = '#0a1020'; c.fillRect(0, 0, 512, 64);
+    c.fillStyle = '#7dffb0'; c.font = '700 28px "Noto Sans KR",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(line.slice(0, 28), 256, 34); led.tex.needsUpdate = true;
+  };
+
+  // 이미 만들어진 버스 메시를 새 실내로 교체
+  BUS2._refitBodies = function () {
+    if (!this.buses || !this.buses.length) return;
+    for (const b of this.buses) {
+      try {
+        const sg = b.sg; const nm = this.makeBus(b.L);
+        if (sg && typeof sg === 'object') {
+          nm.add(sg.front, sg.side1, sg.side2);
+          sg.front.position.set(0, 2.885, 5.635);
+          for (const x of [sg.side1, sg.side2]) x.position.y = 2.885;
+        }
+        nm.castShadow = G.quality >= 2; nm.visible = b.m.visible;
+        scene.remove(b.m); scene.add(nm); b.m = nm;
+        this.drawFront(b); this._updLed(b);
+      } catch (e) { }
+    }
+  };
+
+  // init 후 교체 · 9401 포함 확인
+  const _init = BUS2.init.bind(BUS2);
+  BUS2.init = function () {
+    const r = _init.apply(this, arguments);
+    try { this._refitBodies(); } catch (e) { }
+    return r;
+  };
+  if (BUS2.ready) try { BUS2._refitBodies(); } catch (e) { }
+
+  // NPC 승객: 좌석 좌표 + sit IK
+  if (typeof NPCLIFE !== 'undefined') {
+    const _bv = NPCLIFE.busVisual.bind(NPCLIFE);
+    NPCLIFE.busVisual = function (dt) {
+      if (typeof BUS2 === 'undefined' || !BUS2.buses.length) return;
+      while (this.pax.length < BUS2.buses.length) this.pax.push([]);
+      while (this.vis.length < BUS2.buses.length) this.vis.push([]);
+      const cam = camera.position; const now = performance.now();
+      BUS2.buses.forEach((b, k) => {
+        const riding = BUS2.ride && BUS2.ride.k === k;
+        const near = riding || (b.m.visible && Math.hypot(b.x - cam.x, b.z - cam.z) < 120);
+        let V = this.vis[k]; if (!V) V = this.vis[k] = [];
+        const seats = (b.m.userData && b.m.userData.seats) || [];
+        const want = near ? Math.min(seats.length || 10, (riding ? 7 : 3) + (k % 2) + (this.pax[k] ? this.pax[k].length : 0)) : 0;
+        while (V.length > want) { const c = V.pop(); try { b.m.remove(c.root); } catch (e) { } if (c.nameTag) { disposeSprite(c.nameTag); c.nameTag = null; } Character.all.delete(c); }
+        if (V.length < want && (riding || now - (this._mkT || 0) > 180)) {
+          this._mkT = now; const i = V.length;
+          const q = this.pax[k] && this.pax[k][i - 2 - (k % 2)];
+          const o = q ? q.outfit : randomOutfit(mulberry32(k * 1000 + i * 37 + 5), 'civ');
+          const c = new Character(o, { shadow: false }); c.setName && c.setName('', '#fff'); if (c.nameTag) c.nameTag.visible = false;
+          const seat = seats[i % Math.max(1, seats.length)] || { x: (i % 2 ? -0.68 : 0.68), z: -3.5 + Math.floor(i / 2) * 1.05 };
+          c.root.position.set(seat.x, 1.05, seat.z); // sit 루트 높이
+          c.root.rotation.y = seat.x > 0 ? -0.08 : 0.08;
+          b.m.add(c.root); V.push(c);
+        }
+        if (near) for (const c of V) c.update(dt, { state: 'sit', speed: 0, grounded: true });
+      });
+    };
+  }
+
+
+  // 탑승 중: 객실 1인칭 카메라 · 상단 busBan도 일관 문구
+  const _tickRide = BUS2.tick.bind(BUS2);
+  BUS2.tick = function (dt) {
+    _tickRide(dt);
+    if (!this.ride) {
+      if (this._busFp) { this._busFp = false; try { CAM.fp = false; } catch (e) {} }
+      return;
+    }
+    const b = this.buses[this.ride.k]; if (!b) return;
+    const sy = Math.sin(b.vy ?? b.yaw), cy = Math.cos(b.vy ?? b.yaw);
+    // 통로 발 위치 (1인칭이 ME.y+1.68을 눈높이로 씀 → 발=바닥)
+    const lz = 0.6, lx = 0.0, ly = 0.12;
+    ME.x = b.x + lx * cy + lz * sy; ME.z = b.z - lx * sy + lz * cy;
+    ME.y = (b.y ?? groundHeight(b.x, b.z)) + ly;
+    ME.vx = ME.vz = ME.vy = 0; INP.mx = INP.mz = 0;
+    if (ME.char) ME.char.root.visible = false;
+    this._busFp = true;
+    try { CAM.fp = true; } catch (e) {}
+    ME.yaw = (b.vy ?? b.yaw) + Math.PI;
+    CAM.yaw = ME.yaw; CAM.pitch = 0.08; CAM.dist = 0; CAM.height = 0;
+    try { this.hud(); } catch (e) {}
+    try { if (typeof NPCLIFE !== 'undefined') NPCLIFE.busVisual(dt); } catch (e) {}
+  };
+  const _off = BUS2.off.bind(BUS2);
+  BUS2.off = function () {
+    const r = _off.apply(this, arguments);
+    this._busFp = false; try { CAM.fp = false; } catch (e) {}
+    return r;
+  };
+  const _board = BUS2.board.bind(BUS2);
+  BUS2.board = function (k) {
+    const r = _board.apply(this, arguments);
+    if (this.ride) { try { CAM.pitch = 0.12; CAM.fp = true; } catch (e) {} }
+    return r;
+  };
+  const _hud = BUS2.hud.bind(BUS2);
+  BUS2.hud = function () {
+    _hud();
+    if (!this.ride) return;
+    const b = this.buses[this.ride.k]; if (!b) return;
+    const el = document.getElementById('busBan'); if (!el) return;
+    const to = this.destStop(b), nx = this.nextStop(b);
+    let t;
+    if (b.dw && b.term && this._dwellEl(b) < this._dwellDur(b) * 0.42) t = `<b>${b.L.no}번</b> 이번 정류장 · 종점 ${escHtml(b.dw.n)} · ${Math.ceil(b.left)}초 후 회차`;
+    else if (b.dw) t = `<b>${b.L.no}번</b> ${escHtml(to ? to.n : '')}행 · 이번 ${escHtml(b.dw.n)} · E: 내리기 · ${Math.ceil(b.left)}초`;
+    else t = `<b>${b.L.no}번</b> ${escHtml(to ? to.n : '')}행 · 다음 ${escHtml(nx ? nx.n : '')} · ${Math.ceil(b.left || 0)}초`;
+    if (el._t !== t) { el._t = t; el.innerHTML = `<i></i>${t}`; }
+    if (!el.classList.contains('on')) el.classList.add('on');
+  };
+
+  if (window.__SBC) Object.assign(window.__SBC, { busFixI6: true, districtLabel: window.districtLabel, applyDistrictKo });
+})();
+// ================= FIX29TRAFFIC i6 끝 =================
+
