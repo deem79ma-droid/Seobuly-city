@@ -26021,15 +26021,15 @@ if (window.__SBC) Object.assign(window.__SBC, { balI4: true });
   METRO.RAIL = RAIL;
   try { window.RAIL = RAIL; } catch (e) { }
 
-  // 교통 패치(#34) 훅: crossingClosed → RAILX.closedAt
-  try {
-    window.RAILX = {
-      closedAt(x, z) {
-        try { return !!(RAIL.xingBlocked(x, z, 10) || RAIL.xingClosed(x, z, 8)); } catch (e) { return false; }
-      },
-      xings: () => METRO.XINGS
-    };
-  } catch (e) { }
+  // 교통 패치(#34/#37) 훅: crossingClosed → RAILX.closedAt (build.py 전역 선언 필요)
+  const RAILX = {
+    closedAt(x, z) {
+      try { return !!(RAIL.xingBlocked(x, z, 10) || RAIL.xingClosed(x, z, 8)); } catch (e) { return false; }
+    },
+    xings() { return METRO.XINGS; }
+  };
+  try { window.RAILX = RAILX; } catch (e) { }
+  try { if (window.__SBC) Object.assign(window.__SBC, { RAILX, RAIL }); } catch (e) { }
 
 
   // 열차 앞·옆 ○○행 LED
@@ -26112,7 +26112,24 @@ if (window.__SBC) Object.assign(window.__SBC, { balI4: true });
   const _tick0 = METRO.tick.bind(METRO);
   METRO.tick = function (dt) {
     const r = _tick0(dt);
-    try { if (this.ready) { this.xingTick(dt); if ((this._destT = (this._destT || 0) - dt) <= 0) { this._destT = 1.2; this.updateDestDisplays(); } } } catch (e) { }
+    try {
+      if (this.ready) {
+        this.xingTick(dt);
+        if ((this._destT = (this._destT || 0) - dt) <= 0) { this._destT = 1.2; this.updateDestDisplays(); }
+        // 고가 메시: 땅 속 깊을 때·카메라에서 멀면 숨김 (보이는 품질 유지, 숨은 것만 컬링)
+        if (this.elevG) {
+          const cam = camera.position; const deep = this.isUnder && ME.y < LAND - 4;
+          let near = false;
+          if (!deep) for (const L of this.LINES) if (L.elev) for (const K of L.links || []) {
+            const pts = K.center && K.center.pts; if (!pts) continue;
+            for (let i = 0; i < pts.length; i += 3) { if (Math.hypot(pts[i].x - cam.x, pts[i].z - cam.z) < 520) { near = true; break; } }
+            if (near) break;
+          }
+          this.elevG.visible = !deep && near;
+        }
+        if (this.xingG) this.xingG.visible = !(this.isUnder && ME.y < LAND - 2);
+      }
+    } catch (e) { }
     return r;
   };
 
@@ -26139,5 +26156,118 @@ if (window.__SBC) Object.assign(window.__SBC, { balI4: true });
   };
 }
 // ================= METROX_M2 끝 =================
+
+// ================= METROMAP: 전체 노선도 UI (1~9호선 · 환승 · ○○행) =================
+const METROMAP = {
+  el: null, cv: null, _iv: 0,
+  build() {
+    if (this.el) return;
+    const el = this.el = document.createElement('div'); el.id = 'metroMap'; el.className = 'hidden';
+    el.innerHTML = `<div class="bx"><div class="hd"><b class="tt">Sebellion 도시철도 노선도</b><button type="button" class="ref">새로고침</button><button type="button" class="x">✕</button></div><canvas></canvas><div class="lg"><span>● 환승역</span><span>○ 일반역</span><span>고가: 2·9호선</span><span>행선: 열차 LED · 승강장 전광판</span></div></div>`;
+    document.body.appendChild(el); this.cv = el.querySelector('canvas');
+    const st = document.createElement('style'); st.textContent = `#metroMap{position:fixed;inset:0;z-index:97;display:flex;align-items:center;justify-content:center;background:rgba(4,6,12,.78);backdrop-filter:blur(3px);padding:8px}#metroMap.hidden{display:none}
+#metroMap .bx{width:min(1100px,98vw);height:min(720px,96vh);display:flex;flex-direction:column;gap:6px;border-radius:18px;padding:10px 12px;background:linear-gradient(180deg,rgba(24,28,42,.98),rgba(12,14,22,.98));border:1px solid rgba(255,255,255,.12);color:#eef1f8;font:700 13px 'Noto Sans KR',sans-serif}
+#metroMap .hd{display:flex;align-items:center;gap:8px}#metroMap .tt{font:900 18px 'Noto Sans KR',sans-serif;margin-right:auto}
+#metroMap button{min-height:36px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;font:800 13px 'Noto Sans KR',sans-serif}#metroMap .x{width:38px;padding:0}
+#metroMap canvas{width:100%;flex:1;min-height:0;border-radius:12px;background:#0a0d14;touch-action:none}
+#metroMap .lg{font-size:11.5px;color:#aab3c6;display:flex;gap:14px;flex-wrap:wrap}`; document.head.appendChild(st);
+    el.querySelector('.x').onclick = () => this.hide();
+    el.querySelector('.ref').onclick = () => this.draw();
+    el.addEventListener('click', e => { if (e.target === el) this.hide(); });
+  },
+  open() {
+    if (!METRO.ready) { toast('지하철이 아직 준비되지 않았다', 1800); return; }
+    this.build(); this.el.classList.remove('hidden'); UI.mapOpen = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+    this.draw(); clearInterval(this._iv); this._iv = setInterval(() => { if (this.el.classList.contains('hidden')) { clearInterval(this._iv); return; } this.draw(); }, 800);
+  },
+  hide() { if (this.el) this.el.classList.add('hidden'); clearInterval(this._iv); try { if (UI.mapOpen && (!document.getElementById('stnMap') || document.getElementById('stnMap').classList.contains('hidden'))) UI.mapOpen = false; } catch (e) { } },
+  draw() {
+    const M = METRO; if (!M.ready || !M.S.length) return; const cv = this.cv;
+    const r = cv.getBoundingClientRect(); const dpr = Math.min(2, devicePixelRatio || 1);
+    const W = Math.max(400, Math.round(r.width * dpr)), H = Math.max(280, Math.round(r.height * dpr));
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#0a0d14'; x.fillRect(0, 0, W, H);
+    // world bounds of stations
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const s of M.S) { x0 = Math.min(x0, s.O.x); x1 = Math.max(x1, s.O.x); z0 = Math.min(z0, s.O.z); z1 = Math.max(z1, s.O.z); }
+    const pad = 180; x0 -= pad; x1 += pad; z0 -= pad; z1 += pad;
+    const k = Math.min(W / (x1 - x0), H / (z1 - z0)) * 0.92;
+    const ox = (W - (x1 - x0) * k) / 2 - x0 * k, oz = (H - (z1 - z0) * k) / 2 - z0 * k;
+    const P = (wx, wz) => [ox + wx * k, oz + wz * k];
+    // lines
+    for (const L of M.LINES) {
+      if (!L.S || L.S.length < 2) continue;
+      x.strokeStyle = L.css; x.lineWidth = Math.max(3, 5 * (L.elev ? 1.15 : 1)); x.lineCap = 'round'; x.lineJoin = 'round';
+      if (L.elev) { x.setLineDash([10, 6]); } else { x.setLineDash([]); }
+      x.beginPath();
+      L.S.forEach((s, i) => { const p = P(s.O.x, s.O.z); if (i === 0) x.moveTo(p[0], p[1]); else x.lineTo(p[0], p[1]); });
+      x.stroke(); x.setLineDash([]);
+      // line label near first station
+      const a = P(L.S[0].O.x, L.S[0].O.z); x.fillStyle = L.css; x.font = `900 ${Math.max(11, Math.round(13 * dpr))}px "Noto Sans KR",sans-serif`; x.textAlign = 'left';
+      x.fillText(L.n + (L.elev ? ' (고가)' : '') + (L.express ? ' 급행' : ''), a[0] + 10, a[1] - 12);
+      // current train destinations
+      for (let ti = 0; ti < L.NT; ti++) {
+        const T = L.trains[ti]; if (!T || !T.s_ || !T.s_.path) continue;
+        const o = {}; M.carT(L, ti, 2, 0, o); if (!o || o.x == null) continue;
+        const p = P(o.x, o.z); x.fillStyle = L.css; x.beginPath(); x.arc(p[0], p[1], 4 * dpr, 0, 6.29); x.fill();
+        const dest = T.s_.dest || (T.s_.to && T.s_.to.n ? T.s_.to.n + '행' : '');
+        if (dest) { x.fillStyle = '#ffd34a'; x.font = `800 ${Math.max(9, Math.round(10 * dpr))}px "Noto Sans KR",sans-serif`; x.fillText(dest, p[0] + 6, p[1] - 6); }
+      }
+    }
+    // stations
+    for (const s of M.S) {
+      const p = P(s.O.x, s.O.z); const xf = s.lv && s.lv.length > 1;
+      x.beginPath(); x.arc(p[0], p[1], xf ? 7 * dpr : 5 * dpr, 0, 6.29);
+      x.fillStyle = '#fff'; x.fill(); x.strokeStyle = xf ? '#1c2a3a' : (s.lv[0] ? s.lv[0].L.css : '#888'); x.lineWidth = xf ? 3 : 2; x.stroke();
+      if (xf) { x.fillStyle = '#1c2a3a'; x.beginPath(); x.arc(p[0], p[1], 2.5 * dpr, 0, 6.29); x.fill(); }
+      const me = M.cur === s; x.fillStyle = me ? '#ff6a6a' : '#cfd6ea';
+      x.font = `${me ? 900 : 700} ${Math.max(9, Math.round((me ? 12 : 10) * dpr))}px "Noto Sans KR",sans-serif`;
+      x.textAlign = 'center'; x.fillText(s.n + (me ? ' ★' : ''), p[0], p[1] + 14 * dpr);
+    }
+    // legend title
+    x.fillStyle = '#8a92a6'; x.font = `700 ${Math.max(10, Math.round(11 * dpr))}px "Noto Sans KR",sans-serif`; x.textAlign = 'left';
+    x.fillText(`역 ${M.S.length} · 노선 ${M.LINES.length} · 환승 ${M.S.filter(s => s.lv.length > 1).length}`, 12, 18);
+  }
+};
+// 발매기·안내센터·개찰 안에서도 전체 노선도 열기
+{
+  const tm0 = METRO.ticketMenu;
+  METRO.ticketMenu = function () {
+    tm0.apply(this, arguments);
+    try {
+      const items = UI._menuItems || null;
+    } catch (e) { }
+  };
+  const im0 = METRO.infoMenu;
+  METRO.infoMenu = function (s) {
+    im0.call(this, s);
+  };
+  // 역 내부 지도에 "노선도" 탭 버튼 추가
+  const so0 = STNMAP.open;
+  STNMAP.open = function (s) {
+    so0.call(this, s);
+    try {
+      const tabs = this.el.querySelector('.tabs');
+      if (tabs && !tabs.querySelector('[data-k="NET"]')) {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = '전체 노선도'; b.dataset.k = 'NET';
+        b.onclick = () => { this.hide(); METROMAP.open(); };
+        tabs.appendChild(b);
+      }
+    } catch (e) { }
+  };
+  // 발매기 메뉴에 노선도 항목 — ticketMenu rebuilds via UI.openMenu; patch items by wrapping openMenu briefly is heavy.
+  // Instead: interact item on board wall already exists; add METRO.openNetMap helper + E prompt near board.
+  METRO.openNetMap = function () { METROMAP.open(); };
+  const i0 = METRO.interacts;
+  METRO.interacts = function (cand) {
+    i0.call(this, cand);
+    const s = this.cur; if (!s || !s.b || this.ride) return;
+    // 대합실 노선도 판 근처
+    const O = s.O; const d = Math.hypot(ME.x - O.x, ME.z - (O.z + this.CZ1 - 2));
+    if (d < 4.5 && Math.abs(ME.y - (O.y + this.B1)) < 1.5) cand(d + 0.2, { label: '도시철도 노선도 보기', key: 'E', fn: () => METROMAP.open() });
+  };
+  if (window.__SBC) Object.assign(window.__SBC, { METROMAP });
+}
 
 
