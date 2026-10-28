@@ -25151,13 +25151,16 @@ const SIG = {
 };
 SIG.init();
 
-// 기존 lightState 덮어쓰기 (차량 AI · 법규가 씀)
-function lightState(axis) { return SIG.car(axis); }
+// 기존 lightState 덮어쓰기 (차량 AI · 법규가 씀) — 모듈에선 function 재선언 불가 → 대입
+lightState = function (axis) { return SIG.car(axis); };
 function pedLightState(axis) { return SIG.ped(axis); }
 
 // 지상철 건널목 훅 — RAILX.closedAt 이 있으면 닫힘. 없으면 항상 열림.
 function crossingClosed(x, z) {
-  try { if (typeof RAILX !== 'undefined' && RAILX && typeof RAILX.closedAt === 'function') return !!RAILX.closedAt(x, z); } catch (e) { }
+  try {
+    const R = (typeof window !== 'undefined' && window.RAILX) || (typeof globalThis !== 'undefined' && globalThis.RAILX) || null;
+    if (R && typeof R.closedAt === 'function') return !!R.closedAt(x, z);
+  } catch (e) { }
   return false;
 }
 
