@@ -24840,3 +24840,267 @@ if (window.__SBC) Object.assign(window.__SBC, { ACCT, ACCTG, NET });
 }
 if (window.__SBC) Object.assign(window.__SBC, { ADMIN });
 // ================= FIX27 끝 =================
+
+// ================= FIX28PERF: 화면 가림 · 화염병 끊김 · 화질 · 속도 =================
+// 1) 플레이 중 가운데를 가리는 큰 공지/토스트/저장 버튼을 가장자리·짧은 토스트로
+// 2) 화염병: PointLight 풀 · 입자 폭주 줄임 · 셰이더 예열
+// 3) 자동 화질 저하가 localStorage에 굳지 않게 · 한 번 되돌리기
+// 4) 안 보이는 NPC/불 이펙트만 아껴서 프레임 시간 줄임 (보이는 품질은 유지)
+{
+  // ---------- CSS: 토스트·공지·저장/관리자 버튼 자리 ----------
+  const st = document.createElement('style');
+  st.textContent = `
+#toasts{position:fixed!important;left:auto!important;right:12px!important;top:auto!important;bottom:110px!important;transform:none!important;align-items:flex-end!important;max-width:min(340px,42vw);pointer-events:none;z-index:18}
+.toast{padding:6px 12px!important;font-size:12.5px!important;font-weight:650!important;max-width:100%!important;text-align:left!important;opacity:.92}
+#bigMsg{top:18%!important;font-size:clamp(18px,3.2vw,34px)!important;max-width:70vw;white-space:normal!important;pointer-events:none;text-shadow:0 2px 14px #000}
+#bigMsg small{font-size:.42em!important;letter-spacing:1px!important;opacity:.85}
+#saveNowBtn,#admToggle{top:10px!important;left:auto!important;transform:none!important}
+#saveNowBtn{right:12px!important;padding:4px 10px!important;font-size:11px!important;opacity:.78;z-index:22!important}
+#admToggle{right:68px!important;padding:4px 10px!important;font-size:11px!important;opacity:.85;z-index:22!important}
+#w4card{top:auto!important;bottom:120px!important;right:10px!important;width:min(260px,72vw)!important;font-size:11px!important;padding:8px 10px!important;z-index:16!important}
+#questHud{max-width:200px!important;font-size:11px!important;opacity:.88}
+body.touch #toasts{bottom:160px!important;right:8px!important;max-width:58vw}
+body.touch #saveNowBtn{top:8px!important;right:8px!important}
+body.touch #admToggle{top:8px!important;right:58px!important}
+.ccard .cine-big{font-size:clamp(20px,4vw,40px)!important}
+`;
+  document.head.appendChild(st);
+  // HUD 조상에 transform이 있으면 fixed가 깨지므로 토스트를 body로 옮긴다
+  try { const box = document.getElementById('toasts'); if (box && box.parentElement !== document.body) document.body.appendChild(box); } catch (e) { }
+
+  // ---------- 토스트: body 고정 가장자리 · 짧게 · 자동 저장은 조용히 ----------
+  function edgeToasts() {
+    let box = document.getElementById('toastsEdge');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'toastsEdge';
+      box.style.cssText = 'position:fixed;right:12px;bottom:110px;z-index:18;display:flex;flex-direction:column;gap:6px;align-items:flex-end;max-width:min(340px,42vw);pointer-events:none';
+      document.body.appendChild(box);
+    }
+    return box;
+  }
+  const _toast = toast;
+  toast = function (msg, dur = 2200) {
+    const m = String(msg ?? '');
+    if (/저장했어요|저장됨|자동 저장|서버에 안전하게|화면이 버벅|그래픽을 .*으로/.test(m)) {
+      try {
+        let tip = document.getElementById('saveTip');
+        if (!tip) {
+          tip = document.createElement('div'); tip.id = 'saveTip';
+          tip.style.cssText = 'position:fixed;right:14px;top:42px;z-index:21;padding:3px 9px;border-radius:8px;background:rgba(12,16,24,.55);color:#c9d2e0;font:600 11px/1.2 system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .25s';
+          document.body.appendChild(tip);
+        }
+        tip.textContent = /버벅|그래픽/.test(m) ? '그래픽 자동 조절' : '저장됨';
+        tip.style.opacity = '1'; clearTimeout(tip._t); tip._t = setTimeout(() => { tip.style.opacity = '0'; }, Math.min(1400, dur || 1400));
+      } catch (e) { }
+      return;
+    }
+    try {
+      const box = edgeToasts();
+      const el = document.createElement('div');
+      el.className = 'toast panel'; el.textContent = m;
+      el.style.cssText = 'padding:6px 12px;font:650 12.5px/1.35 "Noto Sans KR",sans-serif;text-align:left;max-width:100%;opacity:.92';
+      box.appendChild(el);
+      const ms = Math.min(dur || 2200, 2800);
+      setTimeout(() => { el.style.transition = 'opacity .35s'; el.style.opacity = 0; setTimeout(() => el.remove(), 400); }, ms);
+      while (box.children.length > 4) box.firstChild.remove();
+      return;
+    } catch (e) { return _toast(m, Math.min(dur, 2800)); }
+  };
+
+  // ---------- announce: 플레이 중 큰 가운데 글자 → 짧은 가장자리 토스트 (중요 사건만 크게) ----------
+  const _ann = announce;
+  const BIG_OK = /체포|탈옥|사망|우승|대통령|관리자|로그인이 필요|밴당|추방|도착|무죄|압류|습격|진급|승진|내 집|기념|완료/;
+  announce = function (a, b = '') {
+    const A = String(a ?? ''), B = String(b ?? '');
+    if (G.started && G.t > 8 && !BIG_OK.test(A)) {
+      toast(B ? `${A} — ${B}` : A, 2000);
+      return;
+    }
+    return _ann(A, B);
+  };
+
+  // ---------- 저장 버튼: 오른쪽 위 · 작음 (위치는 CSS) · 자동 저장 토스트 없음 ----------
+  const _saveNow = ACCTG.saveNow;
+  ACCTG.saveNow = async function (manual) {
+    const r = await _saveNow.apply(this, arguments);
+    // 수동만 toast (원본이 이미 manual일 때만 toast) — 자동은 위에서 toast 가로채기로 조용히
+    return r;
+  };
+  const _hud = ACCTG.hud;
+  ACCTG.hud = function () {
+    _hud.apply(this, arguments);
+    const b = $('#saveNowBtn'); if (b) b.title = '지금 서버에 저장 (Ctrl+S · 60초마다 조용히 자동 저장)';
+  };
+
+  // ---------- 관리자 토글도 오른쪽 ----------
+  const _ah = ADMIN.hud;
+  ADMIN.hud = function () {
+    _ah.apply(this, arguments);
+    // CSS가 right 위치를 잡음 — left calc 덮어쓴 인라인 left 제거
+    const b = $('#admToggle'); if (b) { b.style.left = ''; b.style.transform = ''; }
+  };
+
+  // ---------- REC 카드: 더 짧게 ----------
+  const _rc = REC.card;
+  REC.card = function (title, lines, ms = 7000) { return _rc.call(this, title, lines, Math.min(ms, 7000)); };
+
+  // ---------- 화질: 예전에 자동으로 깎인 단계·해상도 한 번 되돌리기 ----------
+  try {
+    if (!localStorage.getItem('sbc3d_sharp2')) {
+      const q = +localStorage.getItem('sbc3d_q');
+      // 사용자가 고른 값이 아니라 자동 조절로 낮아졌을 가능성 → 최고/높음으로 되돌리지 않고, 해상도 스케일만 복구
+      localStorage.removeItem('sbc3d_prs');
+      if (typeof PR_SCALE !== 'undefined') PR_SCALE = 1;
+      localStorage.setItem('sbc3d_sharp2', '1');
+      // 품질 숫자 자체는 건드리지 않음(사용자가 낮음으로 둔 경우 존중). 대신 시작 시 픽셀비 복구
+    }
+  } catch (e) { }
+
+  // AUTOQ: 그래픽 단계는 localStorage에 굳히지 않음(세션만). 해상도 15%만 조용히.
+  if (typeof AUTOQ !== 'undefined') {
+    const _step = AUTOQ.step;
+    AUTOQ.step = function () {
+      if (PR_SCALE > 0.86) {
+        PR_SCALE = Math.max(0.85, Math.round((PR_SCALE - 0.075) * 1000) / 1000);
+        // 해상도 스케일은 세션만 (새로고침하면 다시 선명)
+        try { applyQualityLive(); } catch (e) { }
+        return;
+      }
+      if (G.quality < 3) { this.lock = true; return; }
+      G.quality = 2; this.lock = true;
+      try { applyQualityLive(); } catch (e) { }
+      try { this.shadow(); } catch (e) { }
+      toast('화면이 많이 버벅여서 그래픽을 잠시 높음으로 낮췄다 (새로고침하면 최고로 돌아와요)', 1800);
+    };
+  }
+
+  let _flashL = null;
+  // ---------- 화염병: PointLight 미리 할당(나중에 scene.add 하면 전 셰이더 재컴파일로 끊김) ----------
+  const FIRE_POOL = [];
+  function ensureFirePool() {
+    if (FIRE_POOL.length >= 4 || typeof scene === 'undefined') return;
+    while (FIRE_POOL.length < 4) {
+      const L = new THREE.PointLight(0xff7a2a, 0, 16, 2);
+      L.userData.busy = false; scene.add(L); FIRE_POOL.push(L);
+    }
+  }
+  function fireLight() {
+    ensureFirePool();
+    let L = FIRE_POOL.find(l => !l.userData.busy) || FIRE_POOL[0];
+    L.userData.busy = true; L.intensity = 0; return L;
+  }
+  function freeLight(L) {
+    if (!L) return; L.intensity = 0; L.userData.busy = false;
+  }
+  // 게임 시작 직후·예열 때 조명을 미리 넣어 셰이더 변종을 고정
+  const _sg = startGame;
+  startGame = async function (mode, code) {
+    const r = await _sg.call(this, mode, code);
+    try { ensureFirePool(); if (!_flashL) { _flashL = new THREE.PointLight(0xffffff, 0, 40, 1.6); scene.add(_flashL); } } catch (e) { }
+    // 시작 직후 한 번 렌더해서 조명 개수 셰이더를 미리 컴파일
+    try { if (renderer && scene && camera) { for (const L of FIRE_POOL) L.intensity = 0.001; renderer.compile(scene, camera); for (const L of FIRE_POOL) L.intensity = 0; } } catch (e) { }
+    return r;
+  };
+
+  const _molo = BOMB2.molotov;
+  BOMB2.molotov = function (g) {
+    const y = floorAt(g.x, g.z, g.y + 0.5);
+    const L = fireLight();
+    L.position.set(g.x, y + 1.2, g.z);
+    this.fires.push({ x: g.x, y, z: g.z, t: 0, D: 9, R: 3.6, by: g.by, L, dT: 0, _pool: 1 });
+    // 처음 터질 때 입자 26개 → 8개 (풀 입자라 보이기는 충분)
+    for (let i = 0; i < 8; i++) FX.fire(g.x + rnd(-1.4, 1.4), y + 0.1, g.z + rnd(-1.4, 1.4), 1.5);
+    if (this.near(g.x, g.z, 60)) { this.noise(0.25, 4200, 1.2, 0.5, 'highpass'); this.noise(0.9, 600, 0.6, 0.5); }
+    if (g.by === ME.id) BLAST.witness('mo');
+  };
+
+  const _btick = BOMB2.tick;
+  BOMB2.tick = function (dt) {
+    // 연기(원본)
+    for (let i = this.clouds.length - 1; i >= 0; i--) {
+      const c = this.clouds[i]; c.t += dt; const fin = c.t < 2 ? c.t / 2 : c.t > c.D - 4 ? Math.max(0, (c.D - c.t) / 4) : 1;
+      for (const m of c.ms) { const [ox, oy, oz, r] = m.userData.o; const grow = 0.5 + Math.min(1, c.t / 3) * 0.7; m.position.set(c.x + ox * grow + Math.sin(c.t * 0.3 + oy) * 0.4, c.y + oy * grow, c.z + oz * grow); m.scale.setScalar(r * grow); m.material.opacity = 0.62 * fin; }
+      if (this.near(c.x, c.z, 140) && Math.random() < dt * 14 * fin) FX.smoke(c.x + rnd(-2.5, 2.5), c.y + 0.3, c.z + rnd(-2.5, 2.5), 0.78, 2.2);
+      if (c.t > c.D) { for (const m of c.ms) { scene.remove(m); m.material.dispose(); } this.clouds.splice(i, 1); }
+    }
+    // 불바다: 입자 발생률 대폭 낮춤 · 화면 밖이면 입자 생략 · 조명은 풀에서 반납
+    for (let i = this.fires.length - 1; i >= 0; i--) {
+      const f = this.fires[i]; f.t += dt; const fin = f.t > f.D - 2 ? Math.max(0, (f.D - f.t) / 2) : 1;
+      f.L.intensity = (18 + Math.sin(G.t * 23) * 4 + Math.sin(G.t * 7) * 3) * fin;
+      const near = this.near(f.x, f.z, 160);
+      if (near) {
+        const n = Math.min(2, Math.floor(dt * 18 * fin + Math.random() * 0.5));
+        for (let k = 0; k < n; k++) { const a = rnd(0, TAU), r = Math.sqrt(Math.random()) * f.R; FX.fire(f.x + Math.cos(a) * r, f.y + 0.05, f.z + Math.sin(a) * r, rnd(0.8, 1.4)); }
+        if (Math.random() < dt * 2) FX.smoke(f.x + rnd(-1, 1), f.y + 1.2, f.z + rnd(-1, 1), 0.12, 1.2);
+      }
+      if ((f.dT -= dt) <= 0) {
+        f.dT = 0.5; const hot = (x, y, z) => Math.hypot(x - f.x, z - f.z) < f.R && y > f.y - 1 && y < f.y + 2.2;
+        if (!ME.dead && !ME.vehicle && hot(ME.x, ME.y, ME.z)) { ME.takeDamage(9, f.by === ME.id ? 'n' : f.by, 'fire'); if (Math.random() < 0.3) toast('뜨거워! 불 밖으로 나가자', 1000); }
+        if (G.isHost || !G.online) {
+          for (const p of PEDS) { if (p.state === 'dead' || p.state === 'parked') continue; if (hot(p.x, p.y || f.y, p.z)) { pedDamage(p, 10, f.by, { kind: 'gun' }); if (p.state !== 'dead') { p.state = 'flee'; p.timer = 5; p.fx = f.x; p.fz = f.z; } } }
+          for (const a of ANIMALS) if (a.state !== 'dead' && hot(a.x, a.y ?? f.y, a.z)) animalDamage(a, 10, f.by);
+        }
+        for (const v of vehicles.values()) if (v.ctrl === 'local' && !v.dead && Math.hypot(v.x - f.x, v.z - f.z) < f.R + 1) v.damage(40, f.by);
+      }
+      if (f.t > f.D) { if (f._pool) freeLight(f.L); else try { scene.remove(f.L); } catch (e) { } this.fires.splice(i, 1); }
+    }
+  };
+
+  // 섬광도 PointLight를 매번 만들었다 지움 → 풀 재사용(짧게)
+  const _flash = BOMB2.flash;
+  BOMB2.flash = function (g) {
+    if (!_flashL) { _flashL = new THREE.PointLight(0xffffff, 0, 40, 1.6); scene.add(_flashL); }
+    _flashL.position.set(g.x, g.y + 0.6, g.z); _flashL.intensity = 120;
+    clearTimeout(_flashL._t); _flashL._t = setTimeout(() => { _flashL.intensity = 0; }, 160);
+    try { FX.explosion(g.x, g.y, g.z, 0.25); } catch (e) { }
+    if (this.near(g.x, g.z, 120)) { this.noise(0.35, 2500, 0.5, 1.0); this.noise(0.12, 6000, 1, 0.6, 'highpass'); }
+    if (!ME.dead) {
+      const p = camera.position, dx = g.x - p.x, dy = g.y + 0.4 - p.y, dz = g.z - p.z, d = Math.hypot(dx, dy, dz);
+      if (d < 26 && !BLAST.blocked(g.x, g.y + 0.4, g.z, p.x, p.y, p.z)) {
+        const f = new THREE.Vector3(); camera.getWorldDirection(f);
+        const look = (f.x * dx + f.y * dy + f.z * dz) / (d || 1);
+        const k = clamp((1 - d / 26) * (look > 0.2 ? 1 : 0.45) + (d < 4 ? 0.4 : 0), 0, 1);
+        if (k > 0.08) this.blind(k);
+      }
+    }
+    if (G.isHost || !G.online) for (const p of PEDS) { if (p.state === 'dead' || p.state === 'parked') continue; const d = Math.hypot(p.x - g.x, p.z - g.z); if (d < 14) { p.state = 'flee'; p.timer = 6; p.fx = g.x; p.fz = g.z; if (p.char && Math.random() < 0.4) p.char.say(pick(['아악 눈이!', '안 보여!', '뭐야!?']), 2.5); } }
+    if (g.by === ME.id) BLAST.witness('fb');
+  };
+
+  // 화염병 조명·입자 셰이더 예열 (첫 투척 끊김 방지)
+  const _pw = PREWARM.run;
+  PREWARM.run = function () {
+    try { ensureFirePool(); if (!_flashL) { _flashL = new THREE.PointLight(0xffffff, 0, 40, 1.6); scene.add(_flashL); } } catch (e) { }
+    _pw.apply(this, arguments);
+    try {
+      for (const L of FIRE_POOL) { L.intensity = 0.02; }
+      if (_flashL) _flashL.intensity = 0.02;
+      for (let i = 0; i < 4; i++) FX.fire(ME.x, ME.y - 50, ME.z, 0.2);
+      // 한 프레임 뒤에 다시 끄기 (컴파일만 유도)
+      setTimeout(() => { for (const L of FIRE_POOL) L.intensity = 0; if (_flashL) _flashL.intensity = 0; for (const L of FIRE_POOL) freeLight(L); }, 200);
+    } catch (e) { }
+  };
+
+  // ---------- 속도: 카메라에서 먼 행인 AI는 한 프레임 건너뜀 (보이는 품질 유지) ----------
+  if (typeof hostUpdatePeds === 'function') {
+    const _hp = hostUpdatePeds;
+    hostUpdatePeds = function (dt) {
+      if (typeof camera === 'undefined') return _hp.call(this, dt);
+      const cx = camera.position.x, cz = camera.position.z;
+      // 멀리 parked/dead가 아닌 행인만 격프레임 — 원본 루프를 두 번 돌리지 않고 dt만 보정하기 어려워
+      // 대신 원본 호출 전에 먼 행인의 percT를 늘려 인지 주기를 늘린다
+      for (const p of PEDS) {
+        if (p.state === 'dead' || p.state === 'parked') continue;
+        const d2 = (p.x - cx) ** 2 + (p.z - cz) ** 2;
+        if (d2 > 200 * 200) p.percT = Math.max(p.percT || 0, 0.9);
+      }
+      return _hp.call(this, dt);
+    };
+  }
+
+  // 유리: 이미 공간 해시 있음. 매 총알마다 buildStreet 재호출은 _sb로 막혀 있음.
+  // 폭발 유리 검사는 반경·개수 상한 유지.
+
+  if (window.__SBC) Object.assign(window.__SBC, { FIRE_POOL, fix28: true, toast, announce });
+}
+// ================= FIX28PERF 끝 =================
