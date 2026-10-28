@@ -19421,9 +19421,13 @@ const BUS2 = {
     return { front: f.m, side1: s1.m, side2: s2.m, f, dir: 0 };
   },
   drawFront(b, dir) {
+    // sg = 행선판 객체. 신호대기는 atSig (혼동 금지)
+    if (!b.sg || typeof b.sg !== 'object' || !b.sg.f) {
+      try { const sg = this.sign(b.L); if (b.m) { b.m.add(sg.front, sg.side1, sg.side2); sg.front.position.set(0, 2.885, 5.635); for (const x of [sg.side1, sg.side2]) x.position.y = 2.885; } b.sg = sg; } catch (e) { return; }
+    }
     if (b.sg.dir === dir) return; b.sg.dir = dir; const L = b.L, o = b.sg.f, c = o.cv.getContext('2d'); const to = dir > 0 ? L.S[L.S.length - 1] : L.S[0];
     c.fillStyle = '#0a0d12'; c.fillRect(0, 0, 320, 60); c.fillStyle = L.css; c.fillRect(0, 0, 86, 60); c.fillStyle = '#fff'; c.font = '900 32px "Noto Sans KR",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(L.no, 43, 32);
-    c.fillStyle = '#ffb020'; let fs = 26; c.font = `800 ${fs}px "Noto Sans KR",sans-serif`; const t = to.n + ' 행'; const w = c.measureText(t).width; if (w > 224) { fs = Math.floor(fs * 224 / w); c.font = `800 ${fs}px "Noto Sans KR",sans-serif`; } c.fillText(t, 203, 32); o.t.needsUpdate = true;
+    c.fillStyle = '#ffb020'; let fs = 26; c.font = `800 ${fs}px "Noto Sans KR",sans-serif`; const t = to.n + '행'; const w = c.measureText(t).width; if (w > 224) { fs = Math.floor(fs * 224 / w); c.font = `800 ${fs}px "Noto Sans KR",sans-serif`; } c.fillText(t, 203, 32); o.t.needsUpdate = true;
   },
   clock() { return (G.time || 0) * 60; },
   glass() { const mb = new MB(); const L = 11, W = 2.5; mb.box(W / 2 - 0.01, 1.6, 0, 0.02, 1.15, L - 0.1, C(0x2a3a4a)); mb.box(-W / 2 + 0.01, 1.6, 0, 0.02, 1.15, L - 0.1, C(0x2a3a4a)); return new THREE.Mesh(mb.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false })); },
@@ -19512,7 +19516,7 @@ Object.assign(BUS2, {
     { no: '9401', col: 0xc8283a, css: '#c8283a', kind: '광역', D: [19, 17, 1, 20, 21], N: 2, SP: 16 },
     { no: '9700', col: 0xc8283a, css: '#c8283a', kind: '광역', D: [18, 17, 'pN', 22], N: 2, SP: 16 },
   ],
-  EXTRA: [{ id: 11 }, { id: 13 }, { id: 18 }, { id: 19 }, { id: 21 }, { id: 22 }, { id: 'pN', n: '광장 북문', x: 0, z: -230 }, { id: 'sM', n: 'Seobuly 중앙시장', x: 930, z: 230 }],
+  EXTRA: [{ id: 11 }, { id: 13 }, { id: 18 }, { id: 19 }, { id: 21 }, { id: 22 }, { id: 'pN', n: '광장 북문', x: 0, z: -230 }, { id: 'sM', n: '서불리 중앙시장', x: 930, z: 230 }],
   addStops() {
     if (this._stops) return; this._stops = true;
     for (const X of this.EXTRA) { if (MOVE.stops.some(q => q.id === X.id)) continue; let cx = X.x, cz = X.z, nm = X.n; if (typeof X.id === 'number') { const d = DISTRICTS.find(q => q.id === X.id); if (!d) continue; cx = d.cx + 30; cz = d.cz + 30; nm = d.name; }
@@ -25699,15 +25703,16 @@ if (window.__SBC) Object.assign(window.__SBC, { TRAFFIC_LAW });
     for (let j = 0; j < L.segs.length; j++) { const q = L.segs[j]; if (t >= q.t0 && t < q.t0 + q.d) { si = j; break; } }
     const s = L.segs[si];
     if (s && s.k === 'sg') {
-      // 직전 dr의 끝점
+      // 직전 dr의 끝점 — atSig 플래그 (b.sg 행선판 객체를 덮지 말 것)
       let prev = null; for (let j = si - 1; j >= 0; j--) if (L.segs[j].k === 'dr') { prev = L.segs[j]; break; }
       if (prev && prev.P && prev.P.pts) {
         const pp = prev.P.pts, e1 = pp[pp.length - 1], e0 = pp[Math.max(0, pp.length - 3)];
         out.x = e1.x; out.z = e1.z; out.yaw = Math.atan2(e1.x - e0.x, e1.z - e0.z);
-        out.dw = null; out.next = s.to || prev.to; out.left = s.t0 + s.d - t; out.dir = s.dir; out.term = false; out.sg = true;
+        out.dw = null; out.next = s.to || prev.to; out.left = s.t0 + s.d - t; out.dir = s.dir; out.term = false; out.atSig = true;
         return out;
       }
     }
+    out.atSig = false;
     return _state(i, out);
   };
 
@@ -25736,7 +25741,7 @@ if (window.__SBC) Object.assign(window.__SBC, { TRAFFIC_LAW });
         document.body.appendChild(el);
       }
       const nxt = b.dw ? `${b.dw.n}${b.term ? ' (종점)' : ''}` : (b.next ? b.next.n : '…');
-      const t = `<b style="color:${b.L.css}">${b.L.no}</b> ${to.n}행 · 다음 ${nxt}${b.sg ? ' · 신호 대기' : ''}${b.dw ? ` · ${Math.ceil(b.left)}초 후 출발` : b.left ? ` · ${Math.ceil(b.left)}초` : ''}`;
+      const t = `<b style="color:${b.L.css}">${b.L.no}</b> ${to.n}행 · 다음 ${nxt}${b.atSig ? ' · 신호 대기' : ''}${b.dw ? ` · ${Math.ceil(b.left)}초 후 출발` : b.left ? ` · ${Math.ceil(b.left)}초` : ''}`;
       if (el._t !== t) { el._t = t; el.innerHTML = t; }
       el.style.display = '';
     } else {
@@ -25765,6 +25770,51 @@ if (window.__SBC) Object.assign(window.__SBC, { TRAFFIC_LAW });
       break;
     }
   };
+
+  // 정류장·행선 한국어 (구역 영문명 → 버스 표기)
+  BUS2.KO_STOP = {
+    'Event Plaza': '이벤트광장', 'Seobuly North': '서불리 북부', 'Seobuly Financial District': '서불리 금융가',
+    'Seobuly Downtown': '서불리 도심', 'Seobuly South Market': '서불리 남시장', 'Seobuly Harbor': '서불리항',
+    'Jiolle West Industrial': '지올레 서부공단', 'Jiolle Logistics Park': '지올레 물류단지', 'Jiolle Residential': '지올레 주거단지',
+    'Kaengjibe Market': '캥지베시장', 'Red Crew Turf': '레드크루 구역', 'Blue Dogs Turf': '블루독스 구역',
+    'Disan Bay Lakeside': '디산베이 호수', 'Disan Bay Town': '디산베이 타운', 'Disan Bay Ranch': '디산베이 목장',
+    'Simone Island': '시모네섬', 'Kualpsd Ski Village': '쿠알프스드 스키마을', 'Kualpsd Snow Peaks': '쿠알프스드 설봉',
+    'Kualpsd Ice Lake': '쿠알프스드 빙호', 'Chigakeren Old Town': '치가케렌 구시가지', 'Chigakeren Oasis': '치가케렌 오아시스',
+    'Chigakeren Mesa Canyon': '치가케렌 메사협곡', 'Agaton Island': '아가톤섬',
+    'Seobuly 중앙시장': '서불리 중앙시장',
+  };
+  BUS2.koStop = function (n) { return (this.KO_STOP && this.KO_STOP[n]) || n; };
+  BUS2._koStops = function () {
+    try {
+      for (const s of (MOVE.stops || [])) if (s && s.n) s.n = this.koStop(s.n);
+      for (const L of (this.lines || [])) for (const s of (L.S || [])) if (s && s.n) s.n = this.koStop(s.n);
+      for (const b of (this.buses || [])) {
+        if (!b || !b.L) continue;
+        try {
+          const need = !b.sg || typeof b.sg !== 'object' || !b.sg.f;
+          if (need) {
+            const mk = this.sign(b.L);
+            if (b.m) { b.m.add(mk.front, mk.side1, mk.side2); mk.front.position.set(0, 2.885, 5.635); for (const x of [mk.side1, mk.side2]) x.position.y = 2.885; }
+            b.sg = mk;
+          } else {
+            const mk = this.sign(b.L);
+            if (b.m) {
+              try { b.m.remove(b.sg.front, b.sg.side1, b.sg.side2); } catch (e) {}
+              b.m.add(mk.front, mk.side1, mk.side2);
+              mk.front.position.set(0, 2.885, 5.635);
+              for (const x of [mk.side1, mk.side2]) x.position.y = 2.885;
+            }
+            b.sg = mk;
+          }
+          b.sg.dir = 0; this.drawFront(b, b.dir || 1);
+        } catch (e) {}
+      }
+    } catch (e) {}
+  };
+  {
+    const _iKo = BUS2.init.bind(BUS2);
+    BUS2.init = function () { const r = _iKo.apply(this, arguments); try { this._koStops(); } catch (e) {} return r; };
+  }
 
   // 탑승 토스트에 ○○행 명시 (원본 board 보강)
   const _board = BUS2.board.bind(BUS2);
@@ -26276,4 +26326,8 @@ const METROMAP = {
   if (window.__SBC) Object.assign(window.__SBC, { METROMAP });
 }
 
-
+// ================= FIX29TRAFFIC i5: 버스 행선판 sg 덮어쓰기 버그 · 한국어 정류장명 =================
+// - i3 state()가 out.sg=true 로 버스 행선판 객체(b.sg)를 덮어 drawFront가 깨지던 문제 → atSig 분리
+// - 구역 영문 정류장명을 버스 ○○행/옆면 표기에 한국어로 매핑
+if (window.__SBC) Object.assign(window.__SBC, { busFixI5: true });
+// ================= FIX29TRAFFIC i5 끝 =================
