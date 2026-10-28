@@ -25913,15 +25913,21 @@ if (window.__SBC) Object.assign(window.__SBC, { balI4: true });
           const tx = dx / len, tz = dz / len;
           const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
           // 도로 위면 고가 유지 (육교). 건널목은 grade 노선 + 도로 교차에서만.
-          const nearRoad = (typeof roadDistAt === 'function') ? roadDistAt(mx, mz) < 6 : false;
-          const atGrade = !!L.grade && nearRoad && Math.random() < 0; // 건널목은 buildXings에서 별도 배치
-          const y = atGrade ? LAND + 0.35 : Y;
+          // 지형·건물 위로 올림 (플롯 안이면 더 높이) — 도로 위는 육교
+          let gy = LAND;
+          try { if (typeof groundHeight === 'function') gy = groundHeight(mx, mz); } catch (e) { }
+          let y = Math.max(gy + 7.2, LAND + this.EY);
+          try {
+            if (typeof PLOTS !== 'undefined') for (const pl of PLOTS) {
+              if (!pl || pl.x == null) continue;
+              if (Math.abs(pl.x - mx) < 28 && Math.abs(pl.z - mz) < 28) { y = Math.max(y, LAND + 14); break; }
+            }
+          } catch (e) { }
           this.obox(mb, mx, y - 0.25, mz, len + 0.4, 0.35, 5.2, tx, tz, deck);
-          // 레일 두 줄
           this.obox(mb, mx, y + 0.05, mz, len + 0.2, 0.08, 0.18, tx, tz, rail);
-          // 교각 (고가일 때만, 간격)
-          if (!atGrade && i % 2 === 0) {
-            mb.box(mx, LAND, mz, 0.9, y - LAND, 0.9, pier);
+          if (i % 2 === 0) {
+            const base = Math.min(gy, LAND);
+            mb.box(mx, base, mz, 0.9, Math.max(0.8, y - base), 0.9, pier);
           }
           // 노선색 띠
           this.obox(gl, mx, y + 0.2, mz, len * 0.6, 0.04, 0.12, tx, tz, C(L.col));
