@@ -25430,3 +25430,130 @@ SIG.nearCross = function (x, z, r) {
 
 if (window.__SBC) Object.assign(window.__SBC, { SIG, lightState, pedLightState, crossingClosed });
 // ================= FIX29TRAFFIC i1 끝 =================
+
+
+// ================= FIX29TRAFFIC i2: 교통법규 강화 (무단횡단·횡단보도 치기·역주행·카메라) =================
+// 원칙: 이중 처벌 없음(쿨다운) · 목격자(경찰) 또는 단속 카메라가 있을 때만 · 가장자리 토스트
+(function patchTrafficLaw() {
+  const TL = TRAFFIC_LAW;
+  TL.jayT = 0; TL.hitCool = 0; TL.wrongT = 0; TL._camNodes = null;
+
+  // 근처 단속 카메라(신호 교차로) — 경찰 없어도 카메라로 적발
+  TL.camNear = function (x, z, r) {
+    if (!this._camNodes || this._camN !== NODES.length) {
+      this._camNodes = NODES.filter(n => n.light); this._camN = NODES.length;
+    }
+    for (const n of this._camNodes) if (Math.abs(n.x - x) < r && Math.abs(n.z - z) < r) return n;
+    return null;
+  };
+
+  TL.witnessed = function (x, z, needCop) {
+    const cam = this.camNear(x, z, 22);
+    const cop = this.copsNear(x, z, 70);
+    if (needCop) return !!cop;
+    return !!(cam || cop);
+  };
+
+  const _fine = TL.fine.bind(TL);
+  TL.fine = function (amt, why, crimeWanted) {
+    if (G.t < this.cool) return;
+    // 카메라/경찰 없으면 일부 항목은 넘어감 (이미 fine 호출 전에 검사하지만 안전망)
+    _fine(amt, why, crimeWanted);
+    // 수배는 목격(경찰)일 때만 — 카메라 단속은 벌금·벌점만 (기존 crimeWanted+copsNear 토스트와 맞춤)
+    if (crimeWanted && this.copsNear(ME.x, ME.z, 70) && ME.wanted < 5) {
+      try { addWanted(1); } catch (e) { }
+    }
+  };
+
+  const _tick = TL.tick.bind(TL);
+  TL.tick = function (dt) {
+    _tick(dt);
+    if (ADMIN.on || ME.dead || ME.jail) return;
+    const v = ME.vehicle;
+
+    // ---- 운전 중 추가 단속 ----
+    if (v && ME.seat === 'd' && v.kind !== 'heli' && v.kind !== 'horse') {
+      const kmh = Math.abs(v.speed) * 3.6;
+      // 역주행: 차선 방향과 크게 반대 + 빠르게
+      try {
+        const n = ROUTE.nearestOnRoad(v.x, v.z); const E = n && EDGES[n.e];
+        if (E && kmh > 25 && roadDistAt(v.x, v.z) < E.w / 2 + 0.8) {
+          const a = NODES[E.a], b = NODES[E.b];
+          const ux = (b.x - a.x) / E.len, uz = (b.z - a.z) / E.len;
+          // 오른쪽 차선(dir>0) 기준으로 진행 방향
+          const along = Math.sin(v.yaw) * ux + Math.cos(v.yaw) * uz;
+          // 차선 오프셋으로 어느쪽 차선인지
+          const px = -uz, pz = ux; const side = (v.x - a.x) * px + (v.z - a.z) * pz;
+          // 한국식 우측통행: side>0 이면 dir 반대가 순방향에 가깝게 — 단순화: 도로 진행과 각도 170도 이상이면 역주행
+          const fwd = side > 0 ? -1 : 1; // 대략
+          const align = along * fwd;
+          if (align < -0.75) {
+            this.wrongT = (this.wrongT || 0) + dt;
+            if (this.wrongT > 1.8 && this.witnessed(v.x, v.z, false)) {
+              this.wrongT = 0; this.fine(70000, '역주행', true);
+            }
+          } else this.wrongT = Math.max(0, (this.wrongT || 0) - dt);
+        } else this.wrongT = 0;
+      } catch (e) { this.wrongT = 0; }
+
+      // 횡단보도에서 보행자 충격 — runOver는 별도. 여기선 교차로 횡단보도 위 NPC를 스칠 때
+      if (kmh > 12 && G.t > (this.hitCool || 0)) {
+        try {
+          const cx = SIG && SIG.nearCross(v.x, v.z, 6);
+          if (cx) {
+            for (const q of PEDS) {
+              if (q.state !== 'cross' && q.state !== 'waitPed') continue;
+              if (Math.hypot(q.x - v.x, q.z - v.z) > 2.8) continue;
+              this.hitCool = G.t + 20;
+              if (this.witnessed(v.x, v.z, false)) {
+                this.cool = 0; // 즉시 부과
+                this.fine(120000, '횡단보도 보행자 사고', true);
+                try { addWanted(2); } catch (e) { }
+                toast('횡단보도에서 사람을 쳤다 — 중대 교통사고', 3500);
+              }
+              break;
+            }
+          }
+        } catch (e) { }
+      }
+    }
+
+    // ---- 걸어서 무단횡단 ----
+    if (!v && !ME.swim && !INTERIOR.cur) {
+      try {
+        const onRoad = roadDistAt(ME.x, ME.z) < 2.2;
+        const cx = SIG && SIG.nearCross(ME.x, ME.z, 4);
+        const spd = Math.hypot(ME.vx || 0, ME.vz || 0);
+        if (onRoad && !cx && spd > 0.8) {
+          this.jayT = (this.jayT || 0) + dt;
+          // 2초 이상 도로 한가운데 + 카메라/경찰
+          if (this.jayT > 2.0 && this.witnessed(ME.x, ME.z, false)) {
+            this.jayT = 0;
+            this.fine(30000, '무단횡단', false);
+          }
+        } else this.jayT = Math.max(0, (this.jayT || 0) - dt * 0.5);
+      } catch (e) { }
+    } else this.jayT = 0;
+  };
+
+  // 플레이어 차가 보행 신호를 무시하고 횡단보도를 지나갈 때(보행 초록인데 차가 진입)
+  const _tick2 = TL.tick;
+  TL.tick = function (dt) {
+    _tick2.call(this, dt);
+    const v = ME.vehicle; if (!v || ME.seat !== 'd' || ADMIN.on) return;
+    if ((this._pedBlockT = (this._pedBlockT || 0) - dt) > 0) return;
+    try {
+      const cx = SIG && SIG.nearCross(v.x, v.z, 5);
+      if (!cx || Math.abs(v.speed) * 3.6 < 20) return;
+      const pd = pedLightState(cx.axis);
+      if (pd.st === 'g' && !pd.blink && this.witnessed(v.x, v.z, false)) {
+        this._pedBlockT = 18;
+        this.cool = 0;
+        this.fine(80000, '보행자 신호 무시 (횡단보도 진입)', true);
+      }
+    } catch (e) { }
+  };
+})();
+
+if (window.__SBC) Object.assign(window.__SBC, { TRAFFIC_LAW });
+// ================= FIX29TRAFFIC i2 끝 =================
