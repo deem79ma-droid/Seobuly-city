@@ -21014,13 +21014,28 @@ if (window.__SBC) Object.assign(window.__SBC, { THROWAIM, GRENADE });
 // · 모든 위치는 같은 게임 시각으로 계산 → 누구 화면에서나 열차가 같은 자리에 보인다.
 // · 지상은 가까운 출구 한 곳만 땅이 뚫려 보인다. 나머지 지하 공간은 땅 밑에 있어서 위에서는 안 보인다.
 const METRO = {
-  B1: -6.5, B2: -13, B3: -21.5, HW: 6.5, TO: 8.75, ZC: -7, PX: 48, TX: 74, CX: 34, CZ0: -17, CZ1: 15, TAIL: 140, TEND: 200,
+  B1: -6.5, B2: -13, B3: -21.5, B4: -30, HW: 6.5, TO: 8.75, ZC: -7, PX: 48, TX: 74, CX: 34, CZ0: -17, CZ1: 15, TAIL: 140, TEND: 200,
   CARS: [-36, -18, 0, 18, 36], DOFF: [-6.5, -2.2, 2.2, 6.5],
+  // 서울 지하철 색 · depth: B2=-13 / B3=-21.5 / B4=-30 (겹치지 않게 층 분리)
+  // D = 구역 id 순서(노선). 환승은 같은 구역을 여러 노선이 공유.
   LINES: [
-    { id: 1, n: '1호선', col: 0x7a4ad0, css: '#7a4ad0', lit: 0xc8b0ff, NT: 4, D: [4, 1, 9] },
-    { id: 2, n: '2호선', col: 0x1f9a52, css: '#1f9a52', lit: 0x9dffc0, NT: 3, D: [10, 1, 2] },
+    { id: 1, n: '1호선', col: 0x0052a4, css: '#0052A4', lit: 0x7ab8ff, NT: 3, depth: -13, D: [14, 9, 1, 4, 3, 6] },
+    { id: 2, n: '2호선', col: 0x00a84d, css: '#00A84D', lit: 0x7dffb0, NT: 3, depth: -21.5, loop: 1, D: [7, 8, 2, 3, 6, 5, 12, 11, 10, 9] },
+    { id: 3, n: '3호선', col: 0xef7c1c, css: '#EF7C1C', lit: 0xffc080, NT: 2, depth: -13, D: [17, 2, 1, 5, 20] },
+    { id: 4, n: '4호선', col: 0x00a5de, css: '#00A5DE', lit: 0x8adfff, NT: 2, depth: -21.5, D: [25, 24, 14, 1, 4, 27] },
+    { id: 5, n: '5호선', col: 0x996cac, css: '#996CAC', lit: 0xd0b0ff, NT: 2, depth: -30, D: [19, 13, 9, 10, 5, 22] },
+    { id: 6, n: '6호선', col: 0xcd7c2f, css: '#CD7C2F', lit: 0xffc090, NT: 2, depth: -21.5, D: [15, 14, 10, 1, 6, 16] },
+    { id: 7, n: '7호선', col: 0x747f00, css: '#747F00', lit: 0xc8d060, NT: 2, depth: -30, D: [18, 17, 8, 1, 12, 20] },
+    { id: 8, n: '8호선', col: 0xe6186c, css: '#E6186C', lit: 0xff90c0, NT: 2, depth: -13, D: [26, 24, 9, 4, 3, 28] },
+    { id: 9, n: '9호선', col: 0xbdb092, css: '#BDB092', lit: 0xffe8c0, NT: 2, depth: -30, express: 1, D: [24, 1, 4, 6, 16] },
   ],
-  NAMES: { 4: 'Seobuly Central', 1: 'Plaza', 9: 'Jiolle', 10: 'Kaengjibe Market', 2: 'Seobuly North' },
+  NAMES: {
+    1: '광장', 2: '서불리북', 3: '금융', 4: '서불리중앙', 5: '남시장', 6: '항구',
+    7: '지올레공단', 8: '물류단지', 9: '지올레', 10: '캥지베시장', 11: '레드구역', 12: '블루구역',
+    13: '디산호수', 14: '디산읍', 15: '디산목장', 16: '시모네',
+    17: '쿠알프스키', 18: '설봉', 19: '빙호', 20: '치가옛마을', 21: '오아시스', 22: '메사',
+    23: '아가톤', 24: '수도의회', 25: '수도북', 26: '수도남', 27: '아이언항구', 28: '제철소',
+  },
   // 출구: 대합실 벽의 문(ox, oz)에서 바깥(ux, uz)으로 → 2m 평지 → 계단(13.3m)으로 지상까지
   EXITS: [{ no: 1, ox: -14, oz: 15, ux: 0, uz: 1 }, { no: 2, ox: 14, oz: 15, ux: 0, uz: 1 }, { no: 3, ox: 34, oz: 8, ux: 1, uz: 0 }, { no: 4, ox: -34, oz: 8, ux: -1, uz: 0 }],
   S: [], ready: false, cur: null, paid: false, cool: 0, crowd: [], spawnT: 0, _bT: 0, ride: null, deep: false, isUnder: false,
@@ -21055,27 +21070,59 @@ const METRO = {
       const n = L.S.length;
       L.S.forEach((s, i) => {
         const nx = L.S[i + 1], pv = L.S[i - 1]; const h = nx ? Math.sign(nx.O.x - s.O.x) || 1 : Math.sign(s.O.x - pv.O.x) || 1;
-        const PY = L.id === 1 ? this.B2 : this.B3; const parent = s.lv.find(q => q.PY > PY) || null;
+        const PY = L.depth || (L.id === 1 ? this.B2 : this.B3); const parent = s.lv.find(q => q.PY > PY) || null;
         const from = parent || 'B1', yu = parent ? parent.PY : this.B1, ns = this.stairN(yu - PY), run = ns * 0.5;
         const xt = parent ? parent.xb + 4 : 8;
         s.lv.push({ L, li: i, s, PY, from, xt, xb: xt + run, ns, h, fwd: h < 0 ? 'N' : 'S', bwd: h < 0 ? 'S' : 'N', T: { N: { ph: 'away', t: 30, open: 0 }, S: { ph: 'away', t: 30, open: 0 } } });
       });
-      // 노선: 역 가운데 → 역 끝 → 곡선 터널 → 다음 역 끝 → 다음 역 가운데
+      // 노선: 주축(동서/남북)으로 역 끝 → 베지어 터널 → 다음 역 (겹침·급커브 완화)
       for (let i = 0; i < n - 1; i++) {
-        const A = L.S[i], B = L.S[i + 1], h = Math.sign(B.O.x - A.O.x) || 1, cA = { x: A.O.x, z: A.O.z + this.ZC }, cB = { x: B.O.x, z: B.O.z + this.ZC };
-        const eA = { x: cA.x + h * this.TX, z: cA.z }, eB = { x: cB.x - h * this.TX, z: cB.z }; const D = clamp(Math.abs(eB.x - eA.x) * 0.45, 30, 420);
-        const pts = []; for (let x = 0; x < this.TX; x += 6) pts.push({ x: cA.x + h * x, z: cA.z });
-        const N = Math.max(12, Math.ceil(Math.hypot(eB.x - eA.x, eB.z - eA.z) / 4)); for (let k = 0; k <= N; k++) { const t = k / N, u = 1 - t; const p1x = eA.x + h * D, p2x = eB.x - h * D; pts.push({ x: u * u * u * eA.x + 3 * u * u * t * p1x + 3 * u * t * t * p2x + t * t * t * eB.x, z: u * u * u * eA.z + 3 * u * u * t * eA.z + 3 * u * t * t * eB.z + t * t * t * eB.z }); }
-        for (let x = this.TX - 6; x >= 0; x -= 6) pts.push({ x: cB.x - h * x, z: cB.z }); pts[pts.length - 1] = { x: cB.x, z: cB.z };
+        const A = L.S[i], B = L.S[i + 1];
+        const cA = { x: A.O.x, z: A.O.z + this.ZC }, cB = { x: B.O.x, z: B.O.z + this.ZC };
+        const dx = cB.x - cA.x, dz = cB.z - cA.z; const axX = Math.abs(dx) >= Math.abs(dz);
+        const hx = Math.sign(dx) || 1, hz = Math.sign(dz) || 1;
+        const eA = axX ? { x: cA.x + hx * this.TX, z: cA.z } : { x: cA.x, z: cA.z + hz * this.TX };
+        const eB = axX ? { x: cB.x - hx * this.TX, z: cB.z } : { x: cB.x, z: cB.z - hz * this.TX };
+        const span = Math.hypot(eB.x - eA.x, eB.z - eA.z); const D = clamp(span * 0.4, 40, 480);
+        const pts = [];
+        for (let s = 0; s < this.TX; s += 6) pts.push(axX ? { x: cA.x + hx * s, z: cA.z } : { x: cA.x, z: cA.z + hz * s });
+        const p1 = axX ? { x: eA.x + hx * D, z: eA.z } : { x: eA.x, z: eA.z + hz * D };
+        const p2 = axX ? { x: eB.x - hx * D, z: eB.z } : { x: eB.x, z: eB.z - hz * D };
+        const N = Math.max(14, Math.ceil(span / 5));
+        for (let k = 0; k <= N; k++) {
+          const tt = k / N, u = 1 - tt;
+          pts.push({
+            x: u * u * u * eA.x + 3 * u * u * tt * p1.x + 3 * u * tt * tt * p2.x + tt * tt * tt * eB.x,
+            z: u * u * u * eA.z + 3 * u * u * tt * p1.z + 3 * u * tt * tt * p2.z + tt * tt * tt * eB.z,
+          });
+        }
+        for (let s = this.TX - 6; s >= 0; s -= 6) pts.push(axX ? { x: cB.x - hx * s, z: cB.z } : { x: cB.x, z: cB.z - hz * s });
+        pts[pts.length - 1] = { x: cB.x, z: cB.z };
         L.links.push({ center: this.mkPath(pts), fwd: this.lane(pts), bwd: this.lane(pts.slice().reverse()), from: i, to: i + 1 });
       }
       // 종착역 회차선: 도착한 선로로 역 뒤까지 들어갔다가 → 선로를 바꿔 반대쪽 승강장으로
       L.tail = {};
       for (const ti of [0, n - 1]) {
-        const s = L.S[ti], o = ti === 0 ? L.S[1] : L.S[n - 2]; const hT = Math.sign(s.O.x - o.O.x) || 1; const cx = s.O.x, cz = s.O.z + this.ZC, zA = cz - hT * this.TO, zB = cz + hT * this.TO;
-        const po = []; for (let x = 0; x <= this.TAIL; x += 7) po.push({ x: cx + hT * x, z: zA });
-        const pi = [{ x: cx + hT * this.TAIL, z: zA }, { x: cx + hT * 122, z: zA }]; for (let k = 1; k <= 14; k++) { const u = k / 14, sm = u * u * (3 - 2 * u); pi.push({ x: cx + hT * (122 - 40 * u), z: zA + (zB - zA) * sm }); } for (let x = 76; x >= 0; x -= 7) pi.push({ x: cx + hT * x, z: zB }); pi[pi.length - 1] = { x: cx, z: zB };
-        L.tail[ti] = { out: this.mkPath(po), inn: this.mkPath(pi), hT, cx, cz };
+        const s = L.S[ti], o = ti === 0 ? L.S[1] : L.S[n - 2];
+        const dx = s.O.x - o.O.x, dz = s.O.z - o.O.z; const axX = Math.abs(dx) >= Math.abs(dz);
+        const hT = axX ? (Math.sign(dx) || 1) : (Math.sign(dz) || 1);
+        const cx = s.O.x, cz = s.O.z + this.ZC;
+        // 회차: 진행 축으로 역 뒤까지 → 선로 바꿔 반대쪽
+        const po = [], pi = [];
+        if (axX) {
+          const zA = cz - hT * this.TO, zB = cz + hT * this.TO;
+          for (let x = 0; x <= this.TAIL; x += 7) po.push({ x: cx + hT * x, z: zA });
+          pi.push({ x: cx + hT * this.TAIL, z: zA }, { x: cx + hT * 122, z: zA });
+          for (let k = 1; k <= 14; k++) { const u = k / 14, sm = u * u * (3 - 2 * u); pi.push({ x: cx + hT * (122 - 40 * u), z: zA + (zB - zA) * sm }); }
+          for (let x = 76; x >= 0; x -= 7) pi.push({ x: cx + hT * x, z: zB }); pi[pi.length - 1] = { x: cx, z: zB };
+        } else {
+          const xA = cx - hT * this.TO, xB = cx + hT * this.TO;
+          for (let z = 0; z <= this.TAIL; z += 7) po.push({ x: xA, z: cz + hT * z });
+          pi.push({ x: xA, z: cz + hT * this.TAIL }, { x: xA, z: cz + hT * 122 });
+          for (let k = 1; k <= 14; k++) { const u = k / 14, sm = u * u * (3 - 2 * u); pi.push({ x: xA + (xB - xA) * sm, z: cz + hT * (122 - 40 * u) }); }
+          for (let z = 76; z >= 0; z -= 7) pi.push({ x: xB, z: cz + hT * z }); pi[pi.length - 1] = { x: cx, z: cz };
+        }
+        L.tail[ti] = { out: this.mkPath(po), inn: this.mkPath(pi), hT, cx, cz, axX: axX ? 1 : 0 };
       }
       this.schedule(L);
     }
@@ -21185,7 +21232,7 @@ const METRO = {
   },
   buildTunnels() {
     const mb = new MB(), gl = new MB(); const CW = C(0x3a3c40), CF = C(0x56524c), CC = C(0x2a2c30), CR = C(0x9aa0a8), CS = C(0x6a5a48), CL = C(0xffe2a0); const W = this.TO + 2.6;
-    const tube = (P, s0, s1, y0, lanes = true) => { const step = 5; const a = {}, b = {};
+    const tube = (P, s0, s1, y0, lanes = true) => { const step = 7; const a = {}, b = {};
       for (let s = s0; s < s1; s += step) {
         const e = Math.min(s1, s + step); this.at(P, (s + e) / 2, a); const len = e - s + 0.25, tx = a.tx, tz = a.tz, nx = -tz, nz = tx;
         this.obox(mb, a.x, y0 - 0.3, a.z, len, 0.3, W * 2, tx, tz, CF);
@@ -21195,7 +21242,7 @@ const METRO = {
         if (Math.floor(s / 20) !== Math.floor(e / 20)) for (const sd of [1, -1]) this.obox(gl, a.x + nx * sd * (W - 0.43), y0 + 3.9, a.z + nz * sd * (W - 0.43), 2.6, 0.08, 0.04, tx, tz, CL);
       } };
     for (const L of this.LINES) {
-      const y0 = LAND + (L.id === 1 ? this.B2 : this.B3) - 1.6;
+      const y0 = LAND + (L.depth || (L.id === 1 ? this.B2 : this.B3)) - 1.6;
       for (const K of L.links) tube(K.center, this.TX, K.center.L - this.TX, y0);
       for (const ti in L.tail) { const T = L.tail[ti]; const cp = this.mkPath([{ x: T.cx, z: T.cz }, { x: T.cx + T.hT * (this.TEND + 2), z: T.cz }]); tube(cp, this.TX, this.TEND, y0);
         // 건넘선 (선로 바꾸는 곳) · 끝 막이
@@ -21239,7 +21286,7 @@ const METRO = {
       for (let k = 0; k < L.NT; k++) { const cars = []; for (let c = 0; c < 5; c++) { const g = new THREE.Group(); g.userData.metro = true; const d = new THREE.Mesh(G4.gD, doorM); g.add(new THREE.Mesh(G4.gB, bodyM), new THREE.Mesh(G4.gG, glassM), d, new THREE.Mesh(G4.gL, MAT.glow)); if (c === 0 || c === 4) g.add(new THREE.Mesh(G4.gN, bodyM), new THREE.Mesh(G4.gNL, MAT.glow)); g.visible = false; scene.add(g); cars.push({ g, d, x: 0, z: 0, tx: 1, tz: 0 }); } L.trains.push({ k, L, cars, s_: {} }); }
     }
   },
-  carT(L, k, c, s, out = {}) { const T = L.trains[k], st = T.s_; if (!st.path) return null; this.at(st.path, st.s + this.CARS[c], out); out.y = LAND + (L.id === 1 ? this.B2 : this.B3); return out; },
+  carT(L, k, c, s, out = {}) { const T = L.trains[k], st = T.s_; if (!st.path) return null; this.at(st.path, st.s + this.CARS[c], out); out.y = LAND + (L.depth || (L.id === 1 ? this.B2 : this.B3)); return out; },
   // ---------- 지하인가? 바닥 높이 ----------
   inHole(s, x, z) { for (const e of s.exits) { const h = e.hole; if (x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1) return true; } return false; },
   inBox(s, x, z) { const lx = x - s.O.x, lz = z - s.O.z; return lx > -this.TX - 2 && lx < this.TX + 2 && lz > this.ZC - 12.5 && lz < this.CZ1 + 17; },
@@ -21822,7 +21869,7 @@ const STNMAP = {
   open(s) {
     this.build(); this.s = s; const lv = METRO.lvAt(s, ME.y); this.lv = METRO.ride ? (s.lv.find(q => q.L === METRO.ride.L) || s.lv[0]).L.id : lv ? lv.L.id : 'B1';
     const tabs = this.el.querySelector('.tabs'); tabs.innerHTML = ''; const mk = (id, t) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.dataset.k = id; b.onclick = () => { this.lv = id; this.draw(); }; tabs.appendChild(b); };
-    mk('B1', '지하 1층 대합실'); for (const q of s.lv) mk(q.L.id, `지하 ${q.PY === METRO.B2 ? 2 : 3}층 ${q.L.n}`);
+    mk('B1', '지하 1층 대합실'); for (const q of s.lv) mk(q.L.id, `지하 ${q.PY === METRO.B2 ? 2 : q.PY === METRO.B3 ? 3 : 4}층 ${q.L.n}`);
     this.el.querySelector('.tt').textContent = `${s.n} 내부 지도`; this.el.classList.remove('hidden'); UI.mapOpen = true; if (document.pointerLockElement) document.exitPointerLock(); this.draw();
     clearInterval(this._iv); this._iv = setInterval(() => { if (this.el.classList.contains('hidden')) { clearInterval(this._iv); return; } this.draw(); }, 400);
   },
