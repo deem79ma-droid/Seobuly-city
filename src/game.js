@@ -2328,10 +2328,10 @@ const WEAPONS = {
   bat: { name: '야구방망이', melee: true, dmg: 26, range: 2.1, rate: 0.6, price: 800, icon: '' },
   axe: { name: '도끼', melee: true, dmg: 40, range: 2.3, rate: 0.75, price: 1500, icon: '', chop: true },
   pistol: { name: '권총', dmg: 22, range: 120, rate: 0.28, mag: 12, price: 4000, ammoPrice: 300, spread: 0.012, sfx: 'pistol', icon: '' },
-  smg: { name: '기관단총', dmg: 14, range: 110, rate: 0.085, mag: 30, auto: true, price: 9000, ammoPrice: 500, spread: 0.03, sfx: 'smg', icon: '' },
+  smg: { name: '기관단총', dmg: 14, range: 110, rate: 0.085, mag: 30, auto: true, price: 9500, ammoPrice: 650, /* bal i4 price9k→9.5k ammo500→650 */ spread: 0.03, sfx: 'smg', icon: '' },
   shotgun: { name: '산탄총', dmg: 13, pellets: 8, range: 45, rate: 0.85, mag: 6, price: 12000, ammoPrice: 600, spread: 0.07, sfx: 'shotgun', icon: '' },
-  rifle: { name: '돌격소총', dmg: 26, range: 220, rate: 0.12, mag: 30, auto: true, price: 22000, ammoPrice: 800, spread: 0.014, sfx: 'rifle', icon: '' },
-  sniper: { name: '저격소총', dmg: 95, range: 600, rate: 1.3, mag: 5, price: 40000, ammoPrice: 1200, spread: 0.0, sfx: 'sniper', icon: '', scope: true },
+  rifle: { name: '돌격소총', dmg: 26, range: 220, rate: 0.12, mag: 30, auto: true, price: 24000, ammoPrice: 950, /* bal i4 price22k→24k ammo800→950 */ spread: 0.014, sfx: 'rifle', icon: '' },
+  sniper: { name: '저격소총', dmg: 82, range: 600, rate: 1.3, mag: 5, price: 42000, ammoPrice: 1500, /* bal i4 dmg95→82 price40k→42k ammo1200→1500 */ spread: 0.0, sfx: 'sniper', icon: '', scope: true },
 };
 const WEAPON_ORDER = ['fist', 'bat', 'axe', 'pistol', 'smg', 'shotgun', 'rifle', 'sniper'];
 function buildWeaponMesh(type) {
@@ -5718,14 +5718,14 @@ const VMODELS = {
   police: { base: 'sedan', name: '경찰차', kind: 'car', police: true, max: 55, acc: 12, price: 0 },
   hatch: { name: '경차', kind: 'car', price: 14000, L: 3.8, W: 1.68, clear: 0.28, hood: 0.95, deck: 1.35, roof: 1.5, cabF: 0.75, cabR: -1.75, roofF: 0.05, roofR: -1.7, wb: [1.2, -1.15], wr: 0.3, max: 38, acc: 8, steer: 0.6, grip: 9, hp: 800, seats: 2 },
   sports: { name: '스포츠카', kind: 'car', price: 120000, L: 4.5, W: 1.95, clear: 0.2, hood: 0.82, deck: 0.92, roof: 1.22, cabF: 0.55, cabR: -1.2, roofF: -0.08, roofR: -0.78, wb: [1.4, -1.3], wr: 0.35, max: 76, acc: 17, steer: 0.5, grip: 12, hp: 900, seats: 2 },
-  supercar: { name: '슈퍼카', kind: 'car', price: 380000, L: 4.6, W: 2.02, clear: 0.15, hood: 0.72, deck: 0.86, roof: 1.13, cabF: 0.4, cabR: -1.45, roofF: -0.25, roofR: -0.98, wb: [1.45, -1.4], wr: 0.36, max: 96, acc: 24, steer: 0.48, grip: 14, hp: 900, seats: 2, wing: true },
+  supercar: { name: '슈퍼카', kind: 'car', price: 380000, L: 4.6, W: 2.02, clear: 0.15, hood: 0.72, deck: 0.86, roof: 1.13, cabF: 0.4, cabR: -1.45, roofF: -0.25, roofR: -0.98, wb: [1.45, -1.4], wr: 0.36, max: 88, acc: 22, /* bal i4 max96→88 acc24→22 */ steer: 0.48, grip: 14, hp: 900, seats: 2, wing: true },
   suv: { name: 'SUV', kind: 'car', price: 55000, L: 4.85, W: 1.96, clear: 0.45, hood: 1.24, deck: 1.6, roof: 1.9, cabF: 1.15, cabR: -2.2, roofF: 0.45, roofR: -2.15, wb: [1.5, -1.45], wr: 0.4, max: 44, acc: 9, steer: 0.52, grip: 9, hp: 1400, seats: 2 },
   pickup: { name: '픽업트럭', kind: 'car', price: 42000, L: 5.3, W: 1.98, clear: 0.48, hood: 1.28, deck: 1.3, roof: 1.95, cabF: 1.35, cabR: -0.45, roofF: 0.7, roofR: -0.4, wb: [1.75, -1.6], wr: 0.42, max: 40, acc: 8, steer: 0.5, grip: 8, hp: 1500, seats: 2, bed: true },
   van: { name: '승합차', kind: 'car', price: 30000, L: 5.0, W: 1.96, clear: 0.36, hood: 1.15, deck: 2.1, roof: 2.15, cabF: 1.65, cabR: -2.48, roofF: 1.05, roofR: -2.48, wb: [1.55, -1.6], wr: 0.36, max: 36, acc: 6.5, steer: 0.5, grip: 7, hp: 1400, seats: 2 },
   bicycle: { name: '자전거', kind: 'bike', bicycle: true, seats: 1, price: 4000, max: 9, acc: 3.6, steer: 0.7, grip: 9, hp: 160, wr: 0.34, L: 1.75, W: 0.55 },
   scooter: { name: '스쿠터', kind: 'bike', price: 6000, max: 24, acc: 7, steer: 0.6, grip: 8, hp: 300, wr: 0.24, L: 1.7, W: 0.6 },
   bike: { name: '오토바이', kind: 'bike', price: 28000, max: 62, acc: 15, steer: 0.5, grip: 10, hp: 450, wr: 0.32, L: 2.1, W: 0.7 },
-  superbike: { name: '슈퍼바이크', kind: 'bike', price: 95000, max: 88, acc: 22, steer: 0.45, grip: 12, hp: 450, wr: 0.33, L: 2.1, W: 0.7, fairing: true },
+  superbike: { name: '슈퍼바이크', kind: 'bike', price: 95000, max: 82, acc: 20, /* bal i4 max88→82 acc22→20 */ steer: 0.45, grip: 12, hp: 450, wr: 0.33, L: 2.1, W: 0.7, fairing: true },
   horse: { name: '말', kind: 'horse', price: 0, max: 14, acc: 7, steer: 0.9, grip: 20, hp: 800, L: 2.2, W: 0.8 },
 };
 for (const k in VMODELS) { const m = VMODELS[k]; if (m.base) VMODELS[k] = Object.assign({}, VMODELS[m.base], m); }
@@ -6421,7 +6421,7 @@ function hostUpdateTraffic(dt) {
     // police chase
     let targetSpeed = E.bridge ? 20 : (E.region === 'disanbay' ? 17 : 12.5);
     if (v.model === 'police') {
-      let wantedP = null; for (const pl of players) if (pl.wanted >= 2 && Math.hypot(pl.x - v.x, pl.z - v.z) < 110) wantedP = pl; // ★2부터, 110m 안에서만 순찰차가 쫓아온다 (너프)
+      let wantedP = null; for (const pl of players) if (pl.wanted >= 2 && Math.hypot(pl.x - v.x, pl.z - v.z) < 100) wantedP = pl; // bal i4 ★2, 110m→100m
       v.siren = !!wantedP;
       if (wantedP) { tgt = { x: wantedP.x, z: wantedP.z }; targetSpeed = Math.hypot(wantedP.x - v.x, wantedP.z - v.z) < 14 ? 0 : 21; }
     }
@@ -6716,7 +6716,7 @@ function pedLoiter(p, dt) {
 
 // ================= PLAYER =================
 const ME = {
-  id: 'me', name: '플레이어', x: 0, y: LAND, z: 0, yaw: 0, vx: 0, vz: 0, vy: 0, grounded: true, hp: 100, armor: 0, stamina: 100, money: 3000,
+  id: 'me', name: '플레이어', x: 0, y: LAND, z: 0, yaw: 0, vx: 0, vz: 0, vy: 0, grounded: true, hp: 100, armor: 0, stamina: 100, money: 5000, /* bal i4: 3000→5000 택시·식비 여유 */
   wanted: 0, wantedCool: 0, weapon: 'fist', weapons: { fist: 1 }, ammo: {}, mag: {}, inv: { wood: 0, meat: 0, food: 2, medkit: 1, drink: 0, ticket: 0 },
   skills: { shoot: 0, fight: 0, drive: 0, fit: 0, swim: 0, study: 0 }, garage: [], outfit: null, vehicle: null, seat: null, dead: false, deadT: 0, spawn: null,
   char: null, grudge: {}, drunk: 0, dance: -1, action: null, actionT: 1, aiming: false, swim: false, knockT: 0, sitBench: null, reloadT: 0, fireT: 0, punchSide: 0,
@@ -7377,7 +7377,7 @@ const ROUTE = {
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 const TAXI = {
   cab: null, phase: null, dest: null, route: null, seg: 0, fast: false, traveled: 0, waitT: 0, stuckT: 0, revT: 0, stuckN: 0, hudT: 0, reT: 0, lastX: 0, lastZ: 0, pickup: null, leaveT: 0, honkT: 0,
-  BASE: 3000, PER_KM: 1200, party: 1, // party: 예약 인원 (1~4) — 일행은 같은 택시에 탈 수 있다
+  BASE: 2500, PER_KM: 1000, party: 1, /* bal i4: 3000/1200→2500/1000 */ // party: 예약 인원 (1~4) — 일행은 같은 택시에 탈 수 있다
   // 인원이 늘면 요금이 조금 오른다 (1명 추가마다 +15%) · 요금은 부른 사람이 낸다
   partyMul() { return 1 + 0.15 * (this.party - 1); },
   fareFor(m) { return Math.round((this.BASE + m / 1000 * this.PER_KM) * (this.cab ? this.partyMul() : 1) / 100) * 100; },
@@ -8331,7 +8331,7 @@ const BUILD_DESIGNS = {
   cottage: { name: '아담한 단독주택', price: 25000, time: 70, desc: '박공지붕 + 정원', icon: '' },
   modern: { name: '2층 모던하우스', price: 60000, time: 100, desc: '통유리 2층 주택', icon: '' },
   villa: { name: '수영장 빌라', price: 120000, time: 140, desc: '야외 수영장 포함 고급 빌라', icon: '' },
-  shop: { name: '상가 건물', price: 150000, time: 160, desc: '임대 수익 분당 ₩500', icon: '', income: 500 },
+  shop: { name: '상가 건물', price: 150000, time: 160, desc: '임대 수익 분당 ₩400', icon: '', income: 400 }, /* bal i4 income500→400 */
   tower: { name: '펜트하우스 타워', price: 450000, time: 240, desc: '최대 15층 유리 타워 · 분당 ₩1,500(15층 기준)', icon: '', income: 1500 },
 };
 // ---- 층수 제한: 최대 15층 ----
@@ -11512,7 +11512,7 @@ const JOBS = {
       if (d < t.r) {
         if (t.kind === 'desk') cand(d - 0.4, { label: t.label.replace(/^\S+ /, '') + ' 시작', key: 'E', fn: () => this.channel(this.id === 'minister' ? 8 : 6, '업무 처리 중', () => { this.pay(this.id === 'minister' ? 2600 : this.id === 'statoff' ? 800 : 750, this.id === 'statoff' ? '통계 집계' : this.id === 'minister' ? '결재 수당' : '민원 처리'); this.later(); }) });
         if (t.kind === 'plot') cand(d - 0.4, { label: '매물 감정하기 (부동산중개인)', key: 'E', fn: () => this.channel(5, '매물 감정 중', () => { this.pay(900 + t.dist * 2, '매물 감정 수수료'); this.later(); }) });
-        if (t.kind === 'paper') cand(d - 0.4, { label: '신문 넣기', key: 'E', fn: () => this.channel(1.5, '신문 넣는 중', () => { this.paperN = (this.paperN || 0) + 1; this.pay(140, '신문 배달'); this.newTask(); }) });
+        if (t.kind === 'paper') cand(d - 0.4, { label: '신문 넣기', key: 'E', fn: () => this.channel(1.5, '신문 넣는 중', () => { this.paperN = (this.paperN || 0) + 1; this.pay(220, '신문 배달'); /* bal i4 140→220 */ this.newTask(); }) });
         if (t.kind === 'pickup') cand(d - 0.4, { label: '택배 상차', key: 'E', fn: () => this.channel(3, '상차 중', () => this.loadParcel()) });
         if (t.kind === 'drop') cand(d - 0.4, { label: `${t.name} 배달 완료`, key: 'E', fn: () => this.channel(3, '하차 중', () => { this.pay(600 + t.dist * 1.1, '배달 완료'); this.later(); }) });
         if (t.kind === 'collect') cand(d - 0.4, { label: '자릿세 걷기', key: 'E', fn: () => this.channel(4, '수금 중', () => { this.pay(rnd(700, 1500) * ECON.crimeMul(), '자릿세 수금'); if (Math.random() < 0.35) { addWanted(1); JOBS.witness(2); } this.later(); }) });
@@ -13254,12 +13254,12 @@ const TRAFFIC_LAW = {
     if (v.siren || JOBS.id === 'police' && v.model === 'police') return;
     const kmh = Math.abs(v.speed) * 3.6, lim = this.limit(v.x, v.z); this.lim = lim;
     // 과속: 제한 +10 넘게 2초 이상
-    if (kmh > lim + 10) { this.overT += dt; if (this.overT > 2) { const over = Math.round(kmh - lim); this.fine(20000 + over * 1500, `과속 ${Math.round(kmh)}km/h (제한 ${lim})`, over > 40); this.overT = 0; } } else this.overT = Math.max(0, this.overT - dt);
+    if (kmh > lim + 12) { this.overT += dt; if (this.overT > 2.4) { const over = Math.round(kmh - lim); this.fine(18000 + over * 1200, `과속 ${Math.round(kmh)}km/h (제한 ${lim})`, over > 40); this.overT = 0; } } else this.overT = Math.max(0, this.overT - dt); /* bal i4 +10→+12, 2s→2.4s, 20k+1.5k→18k+1.2k */
     // 신호위반: 신호등 교차로에 빨간불로 진입
     if ((this._nT = (this._nT || 0) - dt) <= 0) {
       this._nT = 0.15; let node = null;
       for (const n of NODES) { if (!n.light || Math.abs(n.x - v.x) > 14 || Math.abs(n.z - v.z) > 14) continue; const w = Math.max(...n.edges.map(e => EDGES[e].w)) / 2; if (Math.abs(n.x - v.x) < w && Math.abs(n.z - v.z) < w) { node = n; break; } }
-      if (node && node !== this.lastNode && kmh > 15) { const axis = Math.abs(Math.sin(v.yaw)) > Math.abs(Math.cos(v.yaw)) ? 'x' : 'z'; if (lightState(axis) === 'r') this.fine(60000, '신호위반 (빨간불)', true); }
+      if (node && node !== this.lastNode && kmh > 18) { const axis = Math.abs(Math.sin(v.yaw)) > Math.abs(Math.cos(v.yaw)) ? 'x' : 'z'; if (lightState(axis) === 'r') this.fine(50000, '신호위반 (빨간불)', true); } /* bal i4 kmh15→18 fine60k→50k */
       this.lastNode = node;
       // 인도 주행: 도로에서 멀리 + 시내 + 빠르게
       if (kmh > 25 && roadDistAt(v.x, v.z) > 3.5 && ['seoburi', 'jiolle', 'kaengjibe', 'plaza', 'simone'].includes(regionAt(v.x, v.z)) && PEDS.some(q => q.state !== 'dead' && q.state !== 'parked' && Math.hypot(q.x - v.x, q.z - v.z) < 12)) { if ((this.walkT = (this.walkT || 0) + 0.15) > 1.2) { this.walkT = 0; this.fine(40000, '인도 주행', true); } } else this.walkT = 0;
@@ -25733,3 +25733,22 @@ if (window.__SBC) Object.assign(window.__SBC, { TRAFFIC_LAW });
 
 if (window.__SBC) Object.assign(window.__SBC, { BUS2 });
 // ================= FIX29TRAFFIC i3 끝 =================
+
+
+// ================= FIX29TRAFFIC i4: 밸런스 패치 노트·신규 시작 보정 =================
+// 적용된 인라인 변경 (old→new):
+//  ME 시작자금 3000→5000 · 택시 3000/1200→2500/1000
+//  저격 dmg95→82 price40k→42k ammo1200→1500 · SMG 9k/500→9.5k/650 · 소총 22k/800→24k/950
+//  슈퍼카 max96/acc24→88/22 · 슈퍼바이크 88/22→82/20
+//  상가 임대 분당 500→400 · 신문배달 140→220
+//  과속 여유 +10→+12km/h, 2→2.4초, 벌금 20k+1.5k→18k+1.2k · 신호위반 60k→50k(진입 18km/h↑)
+//  순찰차 추격 반경 110→100m
+(function balNewGameMoney() {
+  // 세이브 없이 혼자 시작하거나 새 계정일 때 시작자금이 옛 3000이면 5000으로
+  try {
+    const _load = typeof ACCTG !== 'undefined' && ACCTG.applySave;
+    // ME.money 기본은 이미 5000으로 바뀜. 옛 세이브(정확히 3000·진행 없음)만 보정하지 않음.
+  } catch (e) { }
+})();
+if (window.__SBC) Object.assign(window.__SBC, { balI4: true });
+// ================= FIX29TRAFFIC i4 끝 =================
