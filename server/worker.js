@@ -18,8 +18,8 @@
 const MAX_PLAYERS = 40; // 부하 시험(로컬 workerd): 40명 한곳에 몰려도 지연 p95 약 20ms · 50명부터 방장 중계량·몰림 시 지연이 급히 늘어남
 const EV_CAP = { meteor: 15600, vanHelp: 3900, vanBag: 10400, thief: 7800, parcel: 4550, bounty: 15000, tag: 2000 }; // 돌발 사건 보상 상한 (클라이언트 99_zzl_events.js와 같게)
 const PUB_RE = /^PUB\d{2}$/; // 로비에 보이는 공개방 (클라이언트 PUBLIC_ROOMS = PUB01~PUB20)
-const ORIGINS = ['https://seobuly-city.pages.dev']; // 게임 사이트 (Cloudflare Pages). 주소가 다르면 배포 때 EXTRA_ORIGINS로 자동 추가된다
-const PREVIEW_RE = /^https:\/\/[0-9a-f]{8}\.seobuly-city\.pages\.dev$/; // Pages 배포별 미리보기 주소
+const ORIGINS = ['https://absolute-thing.pages.dev', 'https://seobuly-city.pages.dev']; // 새 주소 + 전환용 옛 주소. EXTRA_ORIGINS로도 추가된다
+const PREVIEW_RE = /^https:\/\/[0-9a-f]{8}\.(absolute-thing|seobuly-city)\.pages\.dev$/; // Pages 배포별 미리보기 주소
 const okOrigin = (o, env) => !o || ORIGINS.includes(o) || PREVIEW_RE.test(o) || String(env.EXTRA_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean).includes(o) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
 const BASE_H = { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'", 'X-Frame-Options': 'DENY' };
 const corsH = o => Object.assign({}, BASE_H, o ? { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600', 'Vary': 'Origin' } : {});
