@@ -168,7 +168,7 @@ out = out.replace('<meta http-equiv="Content-Security-Policy" content="__CSP__">
 open(os.path.join(out_dir, 'index.html'), 'w', encoding='utf-8').write(out)
 # ---- 검색엔진/공유용 정적 파일 (og.png, robots.txt, sitemap.xml) → 배포 폴더로 복사 ----
 import shutil
-for f in ('og.png', 'robots.txt', 'sitemap.xml', '_headers'):  # _headers: Cloudflare Pages 보안 헤더 (다른 사이트 안에 끼워 넣기 차단 등)
+for f in ('og.png', 'robots.txt', 'sitemap.xml', '_headers', 'home.html'):  # _headers: Cloudflare Pages 보안 헤더 (다른 사이트 안에 끼워 넣기 차단 등)
     s_, d_ = os.path.join(root, f), os.path.join(out_dir, f)
     if os.path.exists(s_) and os.path.abspath(s_) != os.path.abspath(d_): shutil.copyfile(s_, d_)
 if os.path.abspath(out_dir) != root:  # sitemap 주소를 실제 사이트 주소로
