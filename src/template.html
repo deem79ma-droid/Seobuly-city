@@ -275,6 +275,73 @@ body.touch #mini{width:120px;height:120px}
 body.touch .hbar{width:120px}
 body.touch #prompt{bottom:auto;top:58%}
 </style>
+<style id="themeV2">
+/* ===== 테마 v2: 검정+금색 (홈페이지와 통일) · 이 블록은 항상 head 맨 끝에 붙어서 다른 스타일보다 우선한다 ===== */
+:root{--bg:#0a0a0b;--panel:rgba(12,12,14,.74);--line:rgba(255,255,255,.10);--txt:#f2efe8;--dim:#8f8b82;--acc:#d4a84b;--acc2:#e9dcc0;--red:#e0483e;--grn:#4fd18b}
+html body{font-family:'Noto Sans KR',system-ui,sans-serif;color:var(--txt)}
+/* 로비 */
+html body #lobby{background:radial-gradient(110% 70% at 85% 0%,rgba(212,168,75,.16),transparent 60%),radial-gradient(90% 60% at 0% 100%,rgba(224,72,62,.10),transparent 60%),#0a0a0b}
+html body #lobby:before{content:"";position:fixed;inset:0;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:48px 48px}
+html body #lobby .card{background:rgba(14,14,16,.82);border:1px solid var(--line);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.65)}
+html body .logo{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#f2efe8;-webkit-text-fill-color:#f2efe8;filter:none;font-family:'Black Han Sans',sans-serif;letter-spacing:.5px}
+html body .logo small{color:var(--acc);-webkit-text-fill-color:var(--acc);letter-spacing:3px;font-family:'Noto Sans KR',sans-serif;font-weight:700}
+html body .sub,html body .tip{color:var(--dim)}
+html body .tip b{color:#d9d4c8}
+html body .field label{color:#a8a397;letter-spacing:.3px}
+html body .inp,html body select.inp,html body .cust select,html body .cust input[type=color]{background:#111113;border:1px solid rgba(255,255,255,.12);border-radius:10px}
+html body .inp:focus{border-color:var(--acc)}
+html body #preview{background:radial-gradient(circle at 50% 40%,#2a2620,#0c0c0e);border-radius:14px}
+html body .cust input[type=range]{accent-color:var(--acc)}
+/* 버튼: 납작하고 단단하게 */
+html body .btn{border-radius:12px;box-shadow:none!important;background:var(--acc);color:#14110a;letter-spacing:.2px;border:1px solid transparent}
+html body .btn:active{transform:scale(.97);box-shadow:none}
+html body .btn.big{background:var(--acc);box-shadow:none}
+html body .btn.b2{background:transparent;color:var(--txt);border:1px solid rgba(255,255,255,.28)}
+html body .btn.b3{background:#1a1a1d;color:var(--txt);border:1px solid rgba(255,255,255,.10)}
+html body .btn.red{background:var(--red);color:#fff}
+html body #pubList .pr{background:#121214;border-color:rgba(255,255,255,.08);border-radius:8px}
+html body #pubList .pr.has{border-color:rgba(79,209,139,.55)}
+html body .field label .mini{background:#1a1a1d}
+html body #inviteBox{border-color:var(--acc);background:rgba(212,168,75,.07)}
+/* 로딩 */
+html body #loading{background:#0a0a0b}
+html body #loading .bar{background:#1a1a1d;height:4px}
+html body #loading .bar i{background:var(--acc)}
+/* HUD 패널 */
+html body .panel{background:var(--panel);border:1px solid rgba(255,255,255,.08);border-radius:12px}
+html body #money{color:#9be7a9;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+html body #hotbar span.on,html body .tb2.on,html body .ctab.on{background:var(--acc);border-color:var(--acc)}
+html body .toast{background:rgba(10,10,12,.86);border:1px solid rgba(212,168,75,.35);font-size:13px;padding:7px 14px}
+/* 메뉴 */
+html body #menu{background:rgba(0,0,0,.55)}
+html body #menu .box{background:rgba(14,14,16,.97);border:1px solid rgba(255,255,255,.09);border-radius:16px}
+html body .item,html body .citem,html body .ctab{background:#151517;border-color:rgba(255,255,255,.08)}
+html body .item:hover{border-color:var(--acc)}
+html body .item .p{color:#9be7a9}
+html body #menu .xbtn{background:rgba(26,26,29,.95)}
+/* ===== 글씨 겹침 정리 ===== */
+/* 알림: 항상 최신 2개만 */
+html body #toasts>.toast:nth-last-child(n+3){display:none!important}
+/* 채팅: 최근 4줄만 · 글씨 가독성 */
+html body #chatLog>div:nth-last-child(n+5){display:none!important}
+html body #chatLog div{background:rgba(0,0,0,.5)}
+/* HUD 글씨 공통: 배경 위에서도 읽히게 */
+html body #hud,html body #midTop,html body #topStack{text-shadow:0 1px 2px rgba(0,0,0,.85)}
+/* 퀘스트·일 안내는 한 줄로 */
+html body #questHud,html body #jobHud{overflow:hidden}
+html body #questHud div,html body #jobHud div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 정리 모드 (기본 켜짐): 꼭 필요한 것만 남긴다 */
+html body.hudClean #regionSub,html body.hudClean #clock,html body.hudClean #roomInfo,html body.hudClean #myName,html body.hudClean #zoneName,
+html body.hudClean #inv,html body.hudClean #cardBal,html body.hudClean #w3tick,html body.hudClean .dtip,html body.hudClean #flChip{display:none!important}
+html body.hudClean #stars:empty{display:none!important}
+html body.hudClean #toasts>.toast:nth-last-child(n+2){display:none!important}
+html body.hudClean #chatLog>div:nth-last-child(n+3){display:none!important}
+html body.hudClean #questHud,html body.hudClean #jobHud{opacity:.72}
+/* 정리 버튼 */
+#hudTidy{pointer-events:auto;position:fixed;z-index:24;left:50%;top:max(4px,env(safe-area-inset-top));transform:translateX(-50%);height:24px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(10,10,12,.7);color:#d9d4c8;font:700 11px 'Noto Sans KR',sans-serif;letter-spacing:.5px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#hudTidy.on{border-color:var(--acc);color:var(--acc)}
+#hud.hidden~#hudTidy,body.photoMode #hudTidy{display:none}
+</style>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -343,6 +410,20 @@ body.touch #prompt{bottom:auto;top:58%}
 <script>window.Peer||document.write('<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"__SRI_PEERJS2__><\/script>')</script>
 <script>(function(){function show(m){try{var d=document.getElementById('__err');if(!d){d=document.createElement('pre');d.id='__err';d.style.cssText='position:fixed;left:0;right:0;top:0;max-height:60%;overflow:auto;z-index:99999;margin:0;padding:8px;background:#400;color:#fff;font:12px/1.4 monospace;white-space:pre-wrap';document.body.appendChild(d)}d.textContent+=m+'\n'}catch(e){}}window.__showErr=show;var n=0;window.addEventListener('error',function(e){if(n++<5)show('오류: '+(e.message||'')+' '+(e.filename||'').split('/').pop()+':'+(e.lineno||''))});window.addEventListener('unhandledrejection',function(e){if(n++<5)show('오류: '+(e.reason&&e.reason.message||e.reason))})})()</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script>
+/* 테마 v2 유지 + HUD 정리 버튼 (기본: 정리 모드 켜짐) */
+(function(){
+ var st=document.getElementById('themeV2');
+ function keep(){ if(st&&document.head.lastElementChild!==st) document.head.appendChild(st); }
+ try{ new MutationObserver(keep).observe(document.head,{childList:true}); }catch(e){}
+ var on=true; try{ on=localStorage.getItem('hudClean')!=='0'; }catch(e){}
+ function apply(){ document.body.classList.toggle('hudClean',on); if(btn){ btn.classList.toggle('on',on); btn.textContent=on?'화면 정리 ON':'화면 정리 OFF'; } }
+ var btn=document.createElement('button'); btn.id='hudTidy'; btn.type='button';
+ btn.addEventListener('click',function(e){ e.stopPropagation(); on=!on; try{localStorage.setItem('hudClean',on?'1':'0');}catch(_){} apply(); });
+ var hud=document.getElementById('hud'); if(hud&&hud.parentNode) hud.parentNode.insertBefore(btn,hud.nextSibling); else document.body.appendChild(btn);
+ apply();
+})();
+</script>
 <script type="module">
 /*__JS__*/
 </script>
