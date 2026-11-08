@@ -101,7 +101,26 @@ def _strip(t):
 if os.environ.get('KEEP_EMOJI') != '1':
     js = _strip(js); tpl = _strip(tpl)
     open(os.path.join(out_dir, 'game.mjs'), 'w', encoding='utf-8').write(js)
-out = tpl.replace('/*__JS__*/', js)
+# ---- 용량 줄이기: esbuild로 압축 (공백·주석 제거 + 변수 이름 줄이기) ----
+# 화면에 들어가는 코드만 압축한다. 위아래 검사는 원본 js로 한다. 끄기: MINIFY=0
+def _minify(code):
+    if os.environ.get('MINIFY', '1') == '0': return code
+    import shutil as _s, subprocess as _p
+    exe = _s.which('esbuild')
+    cmd = [exe] if exe else (['npx', '--yes', 'esbuild@0.24.2'] if _s.which('npx') else None)
+    if not cmd: print('압축 생략 (esbuild 없음)'); return code
+    try:
+        r = _p.run(cmd + ['--minify', '--charset=utf8', '--loader=js', '--legal-comments=none', '--log-level=error'],
+                   input=code.encode('utf-8'), capture_output=True, timeout=300)
+        m = r.stdout.decode('utf-8')
+        if r.returncode or len(m) < len(code) // 4:
+            print('압축 실패 → 원본 사용:', r.stderr.decode('utf-8', 'replace')[:500]); return code
+        print('압축: %d KB → %d KB' % (len(code.encode()) // 1024, len(m.encode()) // 1024))
+        return m.strip()
+    except Exception as e:
+        print('압축 생략:', e); return code
+jsm = _minify(js)
+out = tpl.replace('/*__JS__*/', jsm)
 # ================= 보안: CDN 파일 무결성(SRI) + 콘텐츠 보안 정책(CSP) =================
 # SRI: 빌드할 때 CDN 파일을 받아 지문(sha384)을 찍어 둔다 → CDN 파일이 바뀌거나 조작되면 브라우저가 실행을 거부한다.
 #      (빌드하는 곳이 인터넷에 못 붙으면 SRI만 빼고 정상 빌드. SRI=0 으로 끌 수 있다)
