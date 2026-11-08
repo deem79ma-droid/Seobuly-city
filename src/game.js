@@ -27199,3 +27199,114 @@ if (window.__SBC) Object.assign(window.__SBC, { busFixI5: true });
 // ================= FIX29TRAFFIC i7 끝 =================
 
 
+
+// ================= S-Net: 게임 속 인터넷 (커뮤니티 확장) =================
+// 커뮤니티 창을 S-Net으로 바꾼다: 제보(경찰 수사함) · 정치 · 구인 게시판 추가.
+// 제보 글에는 올린 사람의 현재 장소·게임 시각이 자동으로 붙는다. (서버 worker.js의 CB_CATS에도 tip·pol·job이 있어야 저장됨)
+(function () {
+  if (typeof CB === 'undefined') return;
+  CB.CATS = [['', '전체'], ['tip', '제보'], ['pol', '정치'], ['job', '구인'], ['free', '자유'], ['qna', '질문'], ['brag', '자랑'], ['idea', '건의']];
+  const txt = id => { try { const e = document.getElementById(id); return e ? e.textContent.trim() : ''; } catch (e) { return ''; } };
+  const _pi = CB.phoneItem.bind(CB);
+  CB.phoneItem = function () { const o = _pi(); o.t = 'S-Net'; if (this.srv()) o.d = '도시의 인터넷 — 제보·정치·구인·자유'; return o; };
+  const _l = CB.list.bind(CB);
+  CB.list = function () { const p = _l(); try { $('#cbTitle').textContent = this.cat === 'tip' ? 'S-Net · 제보 (경찰 수사함)' : this.cat === 'pol' ? 'S-Net · 정치' : this.cat === 'job' ? 'S-Net · 구인' : 'S-Net'; } catch (e) { } return p; };
+  const _b = CB.build.bind(CB);
+  CB.build = function () { const had = !!this.el; _b(); if (!had && this.el) { try { this.el.setAttribute('aria-label', 'S-Net'); } catch (e) { } } };
+  const stamp = () => {
+    const where = [txt('regionName'), txt('zoneName')].filter(s => s && s !== '-').join(' ');
+    const when = txt('clock').split('·')[0].trim();
+    return `[현장 기록] ${where || '장소 모름'}${when ? ' · ' + when : ''}`;
+  };
+  const _api = CB.api.bind(CB);
+  CB.api = function (q, body) {
+    if (body && body.op === 'post' && body.cat === 'tip' && typeof body.body === 'string') {
+      const s = '\n\n' + stamp(); body = Object.assign({}, body, { body: [...body.body].slice(0, 500 - [...s].length).join('') + s });
+    }
+    return _api(q, body);
+  };
+  const HINT = { tip: '제보: 범죄·비리를 고발하면 경찰 수사함에 올라간다. 지금 장소·시각이 자동으로 붙는다. 거짓 제보는 소송당할 수 있다', pol: '정치: 공약·지지·탄핵 서명. 쓴 글은 기록으로 남는다', job: '구인: 회사 이름·하는 일·월급·필요한 경력을 적어 줘' };
+  const _w = CB.write.bind(CB);
+  CB.write = function () {
+    _w();
+    try {
+      const b = $('#cbBody'), sel = b.querySelector('select'); if (!sel) return;
+      const h = this.div('cbMeta', ''); h.style.margin = '6px 0 0'; sel.after(h);
+      const up = () => { h.textContent = HINT[sel.value] || ''; h.style.display = HINT[sel.value] ? '' : 'none'; };
+      sel.addEventListener('change', up); up();
+    } catch (e) { }
+  };
+  if (window.__SBC) window.__SBC.SNET = true;
+})();
+// ================= S-Net 끝 =================
+
+// ================= 국세청: 탈세 · 세무조사 =================
+// 일해서 번 돈은 이미 세금을 떼고 들어온다(ECON.net). 그 밖의 돈 — 도박 당첨 · 범죄 수익 · 큰 송금(증여) — 은 '미신고 소득'으로 쌓인다.
+// 게임 하루가 지날 때마다 세무조사 확률을 굴린다: 미신고 소득이 클수록 ↑ · 평판이 좋을수록 ↓ · 세무사를 쓰면 ↓.
+// 걸리면 밀린 세금 + 가산세 20%p를 추징(모자라면 빚) · 평판 하락 · 서버 전체에 공개된다. 자진 신고하면 세금만 내고 평판이 조금 오른다.
+const NTS = (typeof LIFE2 === 'undefined') ? null : LIFE2.reg({
+  key: 'nts', u: 0, paid: 0, aud: 0, cpaUntil: 0, day: -1, log: [],
+  GAMBLE: /카지노|슬롯|룰렛|블랙잭|포커|잭팟|도박|경마|토토|복권|로또|토큰/, gnet: 0,
+  CRIME: /훔|털|강도|장물|마약|밀수|약탈|소매치기|뒷돈|뇌물|사례금|몸값|갈취|협박|해킹|위조/,
+  GIFT_FREE: 10000,
+  load(v) { const o = v || {}; this.gnet = LIFE2.num(o.g, -5e6, 0); this.u = LIFE2.num(o.u, 0, 1e10); this.paid = LIFE2.num(o.p, 0, 1e11); this.aud = LIFE2.num(o.a, 0, 1e4) | 0; this.cpaUntil = LIFE2.num(o.c, 0, 1e6) | 0; this.day = LIFE2.num(o.d, -1, 1e6, -1) | 0; this.log = Array.isArray(o.l) ? o.l.slice(-6).map(String) : []; },
+  save() { return { g: Math.round(this.gnet), u: Math.round(this.u), p: Math.round(this.paid), a: this.aud, c: this.cpaUntil, d: this.day, l: this.log.slice(-6) }; },
+  rate() { try { return ECON.taxRate(); } catch (e) { return 0.1; } },
+  due() { return Math.round(this.u * this.rate()); },
+  add(n, why) { n = Math.round(+n || 0); if (n <= 0 || ADMIN.on) return; this.u += n; },
+  on(name, v) { if (name === 'xferIn' && +v > this.GIFT_FREE) this.add(+v, '증여'); },
+  scan(where, amt) { const w = String(where || ''); if (this.GAMBLE.test(w)) { this.gnet = Math.max(-5e6, this.gnet + amt); if (this.gnet > 0) { this.add(this.gnet); this.gnet = 0; } return; } if (amt > 0 && this.CRIME.test(w)) this.add(amt); }, // 도박은 건 돈을 빼고 순이익만
+  chance() {
+    if (this.u < 20000) return 0;
+    let p = Math.min(0.55, 0.06 + this.u / 400000 * 0.25);
+    try { p *= 1 - Math.max(0, Math.min(100, REP.v)) / 200; } catch (e) { }
+    if (G.day < this.cpaUntil) p *= 0.4;
+    return p;
+  },
+  tick() {
+    if (!G.started || ME.dead || ADMIN.on) return;
+    if (this.day < 0) { this.day = G.day; return; }
+    if (G.day === this.day) return; this.day = G.day;
+    if (Math.random() < this.chance()) this.audit();
+  },
+  audit() {
+    const tax = this.due(), pen = Math.round(this.u * 0.2), tot = tax + pen; if (tot <= 0) return;
+    const got = CREDIT.fine(tot); this.aud++; const u = this.u; this.u = 0;
+    this.log.push(`${G.day}일차 세무조사 · 미신고 ${fmtMoney(u)} · 추징 ${fmtMoney(tot)}`); if (this.log.length > 6) this.log.shift();
+    announce('국세청 세무조사', `미신고 소득 ${fmtMoney(u)} 적발 · 추징 ${fmtMoney(tot)}${got < tot ? ' (모자란 만큼 빚)' : ''}`); sfx('error');
+    try { REP.add(-Math.min(15, 3 + Math.round(u / 100000)), '탈세 적발'); } catch (e) { }
+    try { if (u >= 50000) NET.send({ t: 'chat', m: `[국세청] ${ME.name} 탈세 적발 — 추징금 ${fmtMoney(tot)}`, sys: 1 }); } catch (e) { }
+    saveGame();
+  },
+  report() {
+    const d = this.due(); if (d <= 0) { this.u = 0; toast('낼 세금이 없다'); return; }
+    if (!BANK2.pay(d)) { toast('돈이 모자라다 (현금 + 카드)'); sfx('error'); return; }
+    this.paid += d; const u = this.u; this.u = 0; this.log.push(`${G.day}일차 자진 신고 · ${fmtMoney(u)} → 세금 ${fmtMoney(d)}`); if (this.log.length > 6) this.log.shift();
+    toast(`자진 신고 완료 · 세금 ${fmtMoney(d)} 납부`, 3200); sfx('cash'); try { REP.add(1, '성실 납세'); } catch (e) { } saveGame();
+  },
+  cpa() {
+    const fee = 30000; if (G.day < this.cpaUntil) { toast(`세무사 계약 중 (${this.cpaUntil}일차까지)`); return; }
+    if (!BANK2.pay(fee)) { toast('돈이 모자라다 (현금 + 카드)'); sfx('error'); return; }
+    this.cpaUntil = G.day + 3; toast(`세무사 계약 · ${this.cpaUntil}일차까지 조사 확률이 크게 준다`, 3200); sfx('cash'); saveGame();
+  },
+  line() { return this.u > 0 ? `미신고 ${fmtMoney(this.u)} · 조사 확률 ${Math.round(this.chance() * 100)}%/일` : `세율 ${Math.round(this.rate() * 100)}% · 신고할 소득 없음`; },
+  phone() { return { ic: '', t: '국세청', p: 0, d: this.line(), fn: () => setTimeout(() => this.open(), 30) }; },
+  open() {
+    const d = this.due();
+    const desc = `세율 <b>${Math.round(this.rate() * 100)}%</b> (대통령 정책으로 바뀜) · 월급·임대료는 세금을 이미 떼고 들어온다.<br>` +
+      `도박 당첨 · 범죄 수익 · ₩10,000 넘는 송금은 <b>미신고 소득</b>으로 쌓인다: <b style="color:#ffcf5a">${fmtMoney(this.u)}</b><br>` +
+      `세무조사 확률 <b>${Math.round(this.chance() * 100)}%</b>/게임 하루 · 걸리면 세금 + 가산세 20% 추징, 서버 전체에 공개` +
+      (this.log.length ? `<br><small>${this.log.slice().reverse().map(escHtml).join('<br>')}</small>` : '');
+    UI.openMenu('국세청', desc, [
+      { ic: '', t: '자진 신고하고 세금 내기', p: d > 0 ? fmtMoney(d) : '', d: d > 0 ? '조사받을 일이 없어진다 · 평판 +1' : '지금은 낼 세금이 없다', dis: d <= 0, disMsg: '낼 세금이 없다', fn: () => { this.report(); setTimeout(() => this.open(), 40); } },
+      { ic: '', t: '세무사 고용 (3일)', p: '₩30,000', d: G.day < this.cpaUntil ? `계약 중 · ${this.cpaUntil}일차까지` : '돈으로 조사 확률을 60% 줄인다', dis: G.day < this.cpaUntil, disMsg: '이미 계약 중', fn: () => { this.cpa(); setTimeout(() => this.open(), 40); } },
+      { ic: '', t: '내 기록', p: '', d: `지금까지 낸 세금(자진) ${fmtMoney(this.paid)} · 세무조사 ${this.aud}번`, dis: true, disMsg: '기록만 보여준다' },
+    ]);
+  },
+});
+if (NTS && typeof LEDGER !== 'undefined') {
+  const _lt = LEDGER.tick;
+  LEDGER.tick = function (dt) { const L = this.list, last = L[L.length - 1]; const r = _lt.apply(this, arguments); try { const n = this.list[this.list.length - 1]; if (n && n !== last && n[2]) NTS.scan(n[1], n[2]); } catch (e) { } return r; };
+}
+if (NTS && window.__SBC) window.__SBC.NTS = NTS;
+// ================= 국세청 끝 =================
