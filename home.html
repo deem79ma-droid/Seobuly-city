@@ -142,14 +142,15 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:12px;border-top:1px solid
  <h2 class="h2 kr">실시간 서버</h2>
  <p class="desc">5초마다 갱신. 이 페이지를 열어둔 동안의 기록이 그래프로 쌓인다.</p>
  <div class="panel">
-  <div class="big"><b id="cnt">—</b><small>/ <span id="max">40</span>명</small></div>
+  <div class="big"><b id="cnt">—</b><small>명 접속 중</small></div>
   <div class="meta">
    <span>상태 <b id="st">확인 중</b></span>
+   <span>열린 방 <b id="rooms">0</b>개</span>
    <span>최고 <b id="peak">0</b>명</span>
    <span>갱신 <b id="upd">—</b></span>
   </div>
   <canvas id="cv"></canvas>
-  <p class="err" id="err">서버 응답 없음. 서버가 꺼졌거나 /api/online 주소가 아직 없음.</p>
+  <p class="err" id="err">서버 응답 없음. 잠시 후 다시 확인.</p>
  </div>
 </div></section>
 
@@ -161,9 +162,9 @@ footer{padding:40px 0 60px;color:var(--mute);font-size:12px;border-top:1px solid
 <footer><div class="wrap">© Absolute Thing · Sebellion Union</div></footer>
 
 <script>
-/* ===== 여기 두 줄만 네 주소로 바꾸면 됨 ===== */
 const GAME_URL = "https://absolute-thing.pages.dev/";
-const API_URL  = "https://여기에-워커주소.workers.dev/api/online";
+const SERVER = '__SERVER_URL__'; // build.py가 배포할 때 게임 서버 주소를 넣어준다
+const API_URL = SERVER + "/rooms";
 
 document.getElementById("playBtn").href = GAME_URL;
 document.getElementById("playBtn2").href = GAME_URL;
@@ -179,22 +180,23 @@ function draw(max){
   ctx.strokeStyle = "#24231f"; ctx.lineWidth = 1;
   for(let i=0;i<=4;i++){const y=h-(h-10)*i/4-1; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke();}
   if(hist.length<2) return;
-  const n = 120, step = w/(n-1), top = Math.max(max, peak, 1);
+  const n = 120, step = w/(n-1), top = Math.max(max, peak+2, 1);
   const pts = hist.map((v,i)=>[w-(hist.length-1-i)*step, h-2-(h-12)*v/top]);
   const g = ctx.createLinearGradient(0,0,0,h); g.addColorStop(0,"rgba(212,168,75,.35)"); g.addColorStop(1,"rgba(212,168,75,0)");
   ctx.beginPath(); ctx.moveTo(pts[0][0],h); pts.forEach(p=>ctx.lineTo(p[0],p[1])); ctx.lineTo(pts.at(-1)[0],h); ctx.fillStyle=g; ctx.fill();
   ctx.beginPath(); pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.strokeStyle="#d4a84b"; ctx.lineWidth=2; ctx.stroke();
 }
 
-let lastMax = 40;
+let lastMax = 10;
 async function poll(){
   try{
     const r = await fetch(API_URL,{cache:"no-store"});
-    if(!r.ok) throw 0;
+    if(SERVER.startsWith("__") || !r.ok) throw 0;
     const d = await r.json();
-    const n = d.online|0; lastMax = d.max||40;
+    let n = 0, rc = 0; for(const k in d){ const v = d[k]|0; if(v>0){ n += v; rc++; } }
+    $("rooms").textContent = rc;
     peak = Math.max(peak,n); hist.push(n); if(hist.length>120) hist.shift();
-    $("cnt").textContent = n; $("max").textContent = lastMax; $("peak").textContent = peak;
+    $("cnt").textContent = n; $("peak").textContent = peak;
     $("navCount").textContent = n; $("stripLive").textContent = n;
     $("st").textContent = "온라인"; $("st").style.color = "var(--green)";
     $("navDot").classList.add("on"); $("err").style.display = "none";
