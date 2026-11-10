@@ -34,6 +34,26 @@ const rndHex = n => hex(crypto.getRandomValues(new Uint8Array(n)));
 const sha = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 const safeEq = (a, b) => { a = String(a); b = String(b); if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }; // 시간차 공격 방지
 const TOK_DAYS = 60;
+// ---- 2단계 인증 (TOTP: 구글 OTP · 마이크로소프트 Authenticator 등) · 복구 코드 ----
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const b32enc = u => { let bits = 0, v = 0, o = ''; for (const x of u) { v = (v << 8) | x; bits += 8; while (bits >= 5) { o += B32[(v >>> (bits - 5)) & 31]; bits -= 5; } } if (bits > 0) o += B32[(v << (5 - bits)) & 31]; return o; };
+const b32dec = s => { s = String(s).toUpperCase().replace(/[^A-Z2-7]/g, ''); let bits = 0, v = 0; const o = []; for (const c of s) { v = (v << 5) | B32.indexOf(c); bits += 5; if (bits >= 8) { o.push((v >>> (bits - 8)) & 255); bits -= 8; } } return new Uint8Array(o); };
+async function totpAt(secret, ctr) {
+  const key = await crypto.subtle.importKey('raw', b32dec(secret), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+  const msg = new Uint8Array(8); let c = ctr; for (let i = 7; i >= 0; i--) { msg[i] = c & 255; c = Math.floor(c / 256); }
+  const h = new Uint8Array(await crypto.subtle.sign('HMAC', key, msg)); const o = h[19] & 15;
+  return String((((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1e6).padStart(6, '0');
+}
+async function totpOk(secret, code, last) { // 앞뒤 30초까지 허용 · 같은 코드 두 번 사용 금지
+  code = String(code || '').replace(/\D/g, ''); if (!secret || code.length !== 6) return 0; const c0 = Math.floor(Date.now() / 30000);
+  for (const d of [0, -1, 1]) { const c = c0 + d; if (c <= (last || 0)) continue; if (safeEq(await totpAt(secret, c), code)) return c; } return 0;
+}
+const rcMake = () => Array.from({ length: 8 }, () => { const h = rndHex(5).toUpperCase(); return h.slice(0, 5) + '-' + h.slice(5); });
+const rcNorm = s => String(s || '').toUpperCase().replace(/[^0-9A-F]/g, '');
+// ---- 접속 기록 (관리자만 볼 수 있다) ----
+async function logEv(env, o) { try { await env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('__log__')).fetch(new Request('https://log/logadd', { method: 'POST', body: JSON.stringify(o) })); } catch (e) { } }
+const devOf = ua => { ua = String(ua || ''); return /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '?'; };
+const reqInfo = async req => ({ ip: (await sha('logip:' + (req.headers.get('CF-Connecting-IP') || 'local'))).slice(0, 8), cc: String(req.headers.get('CF-IPCountry') || '').slice(0, 2), dv: devOf(req.headers.get('User-Agent')) });
 // 저장 데이터 검사: 객체 · 100KB 이하 · 돈은 0~1000억 정수 · 카드 잔액은 0~100만(한도)
 const CARD_LIMIT = 1000000;
 function cleanSave(d) {
@@ -115,6 +135,7 @@ export default {
       const gid = url.searchParams.get('gid') || '', gk = url.searchParams.get('gk') || '';
       void gid; void gk; // (g) 손님 서버 저장은 끔: 손님은 멀티에 못 들어오고, 진행 상황도 저장하지 않는다
       H.set('X-IPH', (await sha('imp:' + (req.headers.get('CF-Connecting-IP') || 'local'))).slice(0, 24));
+      { const ri = await reqInfo(req); const lp = logEv(env, Object.assign({ ev: 'join', nick: (url.searchParams.get('n') || '').normalize('NFC').trim().slice(0, 12), room }, ri)); await lp; }
       return env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('room:' + room)).fetch(new Request(req.url, { method: req.method, headers: H }));
     }
     // (g2) 관리자 로그인: 서버만 확인한다 (클라이언트에는 공개키도 비번 해시도 없다)
@@ -124,6 +145,12 @@ export default {
       if (await limited(env, req, 'adm', b.op === 'vfy' ? 40 : 15, 600)) return json({ err: 'slow' }, 429, O);
       const ipH = (await sha('admip:' + (req.headers.get('CF-Connecting-IP') || 'local'))).slice(0, 24);
       if (b.op === 'login') { const key = acctKey(b.nick); if (!key) return json({ err: 'acct' }, 200, O); let j = {}; try { j = await (await acctCall(env, key, { op: 'check', tok: String(b.tok || '') })).json(); } catch (e) { } if (!j.ok) return json({ err: 'acct' }, 200, O); b.nick = b.nick.normalize('NFC').trim(); }
+      if (b.op === 'log') { // 관리자 세션이 맞아야 접속 기록을 준다
+        const c = await (await env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('__admin__')).fetch(new Request('https://adm/adm', { method: 'POST', body: JSON.stringify({ op: 'chk', ast: String(b.ast || ''), nick: String(b.nick || '').normalize('NFC').trim() }) }))).json().catch(() => ({}));
+        if (!c.ok) return json({ err: 'ses' }, 200, O);
+        const r = await env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('__log__')).fetch(new Request('https://log/logget', { method: 'POST', body: JSON.stringify({ days: Math.max(1, Math.min(30, b.days | 0 || 3)), q: String(b.q || '').slice(0, 12) }) }));
+        return new Response(await r.text(), { status: 200, headers: corsH(O) });
+      }
       b.ip = ipH; const r = await env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('__admin__')).fetch(new Request('https://adm/adm', { method: 'POST', body: JSON.stringify(b) }));
       return new Response(await r.text(), { status: r.status, headers: corsH(O) });
     }
@@ -134,9 +161,17 @@ export default {
       if (!b || typeof b !== 'object' || typeof b.op !== 'string') return json({ err: 'bad' }, 400, O);
       if (await limited(env, req, 'acct', 40, 60)) return json({ err: 'slow' }, 429, O);
       if (b.op === 'reg' && await limited(env, req, 'reg', 5, 3600)) return json({ err: 'slow' }, 429, O); // 가입은 IP당 시간에 5번
+      if ((b.op === 'reset' || b.op === 'del') && await limited(env, req, 'acsec', 6, 3600)) return json({ err: 'slow' }, 429, O); // 복구·삭제는 IP당 시간에 6번
       const key = acctKey(b.nick); if (!key) return json({ err: 'nick' }, 200, O);
       b.nick = b.nick.normalize('NFC').trim(); const r = await acctCall(env, key, b);
-      return new Response(await r.text(), { status: r.status, headers: corsH(O) });
+      const rt = await r.text();
+      if (['reg', 'login', 'reset', 'del', 'logout', 'totpOn', 'totpOff', 'revokeAll', 'pw'].includes(b.op)) {
+        let j = {}; try { j = JSON.parse(rt); } catch (e) { }
+        const ev = b.op === 'login' ? (j.ok ? 'login' : j.err === 'otp' ? 'login-2fa' : j.err === 'locked' ? 'login-locked' : 'login-fail') : (j.ok ? b.op : b.op + '-fail');
+        if (!(b.op === 'login' && j.err === 'noacct')) await logEv(env, Object.assign({ ev, nick: b.nick }, await reqInfo(req)));
+        if (b.op === 'del' && j.ok) { try { await env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('__rank__')).fetch(new Request('https://rank/rankdel', { method: 'POST', body: JSON.stringify({ k: key }) })); } catch (e) { } }
+      }
+      return new Response(rt, { status: r.status, headers: corsH(O) });
     }
     if (url.pathname === '/rank' && req.method === 'GET') { const r = await env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('__rank__')).fetch(new Request('https://rank/rank')); return new Response(await r.text(), { status: r.status, headers: corsH(O) }); }
     if (url.pathname === '/rooms' && req.method === 'GET') { const r = await env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('__lobby__')).fetch(new Request('https://lobby/rooms')); return new Response(await r.text(), { status: r.status, headers: corsH(O) }); }
@@ -313,6 +348,20 @@ export class GameRoom {
       }
       return json({ ok: 1 });
     }
+    if (url.pathname === '/rankdel') { let b = {}; try { b = await req.json(); } catch (e) { } const B = (await this.ctx.storage.get('board')) || {}; if (b && b.k && B[b.k]) { delete B[b.k]; await this.ctx.storage.put('board', B); } return json({ ok: 1 }); }
+    // ---- 접속 기록 (DO 하나): 하루 단위로 2,000줄까지 · 30일 보관 ----
+    if (url.pathname === '/logadd') {
+      let b = {}; try { b = await req.json(); } catch (e) { } const now = Date.now(); const day = new Date(now + 9 * 3600e3).toISOString().slice(0, 10); // 한국 날짜
+      const k = 'd:' + day; const L = (await this.ctx.storage.get(k)) || []; if (L.length < 2000) { L.push([now, String(b.ev || '').slice(0, 16), String(b.nick || '').slice(0, 12), String(b.room || '').slice(0, 10), String(b.ip || '').slice(0, 8), String(b.cc || '').slice(0, 2), String(b.dv || '').slice(0, 8)]); await this.ctx.storage.put(k, L); }
+      const D = (await this.ctx.storage.get('days')) || []; if (!D.includes(day)) { D.push(day); D.sort(); while (D.length > 30) { await this.ctx.storage.delete('d:' + D.shift()); } await this.ctx.storage.put('days', D); }
+      return json({ ok: 1 });
+    }
+    if (url.pathname === '/logget') {
+      let b = {}; try { b = await req.json(); } catch (e) { } const D = ((await this.ctx.storage.get('days')) || []).slice(-(b.days || 3)); const q = String(b.q || '').toLowerCase(); let out = [];
+      for (const d of D) { const L = (await this.ctx.storage.get('d:' + d)) || []; out = out.concat(q ? L.filter(e => String(e[2]).toLowerCase().includes(q)) : L); }
+      out.sort((x, y) => y[0] - x[0]); const nicks = new Set(out.filter(e => e[1] === 'join' || e[1] === 'login').map(e => e[2]));
+      return json({ ok: 1, n: out.length, users: nicks.size, L: out.slice(0, 1500) });
+    }
     if (url.pathname === '/rank') {
       const L = Object.values((await this.ctx.storage.get('board')) || {});
       const top = f => L.slice().sort((x, y) => y[f] - x[f] || y.t - x.t).slice(0, 30).map(e => [e.n, e[f]]);
@@ -360,13 +409,29 @@ export class GameRoom {
     }
     if (!a) return json({ err: 'noacct' });
     if (op === 'login' || op === 'pw') {
-      const f = (await S.get('fails')) || { n: 0, until: 0 };
+      const f = (await S.get('fails')) || { n: 0, until: 0, lv: 0 };
       if (f.until > now) return json({ err: 'locked', wait: Math.ceil((f.until - now) / 60000) });
-      if (!goodK(b.k) || !safeEq(await sha(a.salt + b.k), a.h)) { f.n++; if (f.n >= 8) { f.n = 0; f.until = now + 10 * 60000; } await S.put('fails', f); return json({ err: 'pw' }); } // 8번 틀리면 10분 잠금
-      await S.put('fails', { n: 0, until: 0 });
+      const fail = async () => { f.n++; let left = 6 - f.n; if (f.n >= 6) { f.n = 0; f.lv = Math.min(8, (f.lv || 0) + 1); f.until = now + Math.min(1440, 10 * 2 ** (f.lv - 1)) * 60000; left = 0; } await S.put('fails', f); return left; }; // 6번 틀리면 잠금: 10분 → 20분 → 40분 … 최대 하루
+      if (!goodK(b.k) || !safeEq(await sha(a.salt + b.k), a.h)) { const left = await fail(); return json(left ? { err: 'pw', left } : { err: 'locked', wait: Math.ceil((f.until - now) / 60000) }); }
+      if (a.totp) { // 2단계 인증: 인증 앱 6자리 코드 또는 복구 코드
+        if (!b.otp && !b.rc) return json({ err: 'otp' });
+        let ok = false;
+        if (b.otp) { const c = await totpOk(a.totp, b.otp, a.tLast); if (c) { a.tLast = c; await S.put('acct', a); ok = true; } }
+        else { const RC = (await S.get('rc')) || []; const hh = await sha('rc:' + rcNorm(b.rc)); const i = RC.indexOf(hh); if (i >= 0) { RC.splice(i, 1); await S.put('rc', RC); ok = true; } }
+        if (!ok) { const left = await fail(); return json(left ? { err: 'otpbad', left } : { err: 'locked', wait: Math.ceil((f.until - now) / 60000) }); }
+      }
+      await S.put('fails', { n: 0, until: 0, lv: Math.max(0, (f.lv || 0) - 1) });
       if (op === 'pw') { if (!goodK(b.nk)) return json({ err: 'bad' }); const salt = rndHex(16); a.salt = salt; a.h = await sha(salt + b.nk); await S.put('acct', a); await S.put('toks', []); return json({ ok: 1, tok: await newTok() }); } // 비번 바꾸면 다른 기기는 전부 로그아웃
       const live = await S.get('live');
       return json({ ok: 1, tok: await newTok(), nick: a.nick, data: (await S.get('data')) || null, busy: !!(live && now - live.t < 45000) });
+    }
+    // 비밀번호 잊음 → 복구 코드로 새 비밀번호 (모든 기기 로그아웃)
+    if (op === 'reset') {
+      const f = (await S.get('fails')) || { n: 0, until: 0, lv: 0 }; if (f.until > now) return json({ err: 'locked', wait: Math.ceil((f.until - now) / 60000) });
+      const RC = (await S.get('rc')) || []; const hh = await sha('rc:' + rcNorm(b.rc)); const i = RC.indexOf(hh);
+      if (i < 0 || !goodK(b.nk)) { f.n++; if (f.n >= 6) { f.n = 0; f.lv = Math.min(8, (f.lv || 0) + 1); f.until = now + Math.min(1440, 10 * 2 ** (f.lv - 1)) * 60000; } await S.put('fails', f); return json({ err: 'rc' }); }
+      RC.splice(i, 1); await S.put('rc', RC); const salt = rndHex(16); a.salt = salt; a.h = await sha(salt + b.nk); await S.put('acct', a); await S.put('toks', []); await S.put('fails', { n: 0, until: 0, lv: 0 });
+      return json({ ok: 1, tok: await newTok(), nick: a.nick, data: (await S.get('data')) || null, rcLeft: RC.length });
     }
     // (g) P2P 참가표: 로그인한 사람이 받은 10분짜리 표를 방장이 서버에 물어 확인한다 (토큰은 방장에게 보이지 않는다)
     if (op === 'tixok') { const L = (await S.get('tix')) || []; return json(typeof b.tix === 'string' && /^[0-9a-f]{32}$/.test(b.tix) && L.some(x => safeEq(x.t, b.tix) && now < x.exp) ? { ok: 1 } : { err: 'tix' }); }
@@ -388,6 +453,19 @@ export class GameRoom {
       return json({ ok: 1, money: data.money, card: data.card });
     }
     if (op === 'logout') { await S.put('toks', toks.filter(x => !safeEq(x.t, b.tok))); return json({ ok: 1 }); }
+    // ---- 계정 보안 (로그인 토큰 필요) ----
+    const pwOk = async () => goodK(b.k) && safeEq(await sha(a.salt + b.k), a.h);
+    const twoOk = async () => { if (!a.totp) return true; if (b.otp) { const c = await totpOk(a.totp, b.otp, a.tLast); if (c) { a.tLast = c; await S.put('acct', a); return true; } return false; } if (b.rc) { const RC = (await S.get('rc')) || []; const hh = await sha('rc:' + rcNorm(b.rc)); const i = RC.indexOf(hh); if (i >= 0) { RC.splice(i, 1); await S.put('rc', RC); return true; } } return false; };
+    if (op === 'info') { const RC = (await S.get('rc')) || []; return json({ ok: 1, totp: a.totp ? 1 : 0, rcLeft: RC.length, ct: a.ct || 0, sess: toks.filter(x => now - x.ts < TOK_DAYS * 864e5).length }); }
+    if (op === 'totpNew') { if (a.totp) return json({ err: 'already' }); const sec = b32enc(crypto.getRandomValues(new Uint8Array(20))); a.tPend = sec; await S.put('acct', a); return json({ ok: 1, secret: sec, uri: `otpauth://totp/AbsoluteThing:${encodeURIComponent(a.nick)}?secret=${sec}&issuer=AbsoluteThing&digits=6&period=30` }); }
+    if (op === 'totpOn') { if (!a.tPend) return json({ err: 'nopend' }); const c = await totpOk(a.tPend, b.otp, 0); if (!c) return json({ err: 'otpbad' }); a.totp = a.tPend; a.tLast = c; delete a.tPend; await S.put('acct', a); const R = rcMake(); await S.put('rc', await Promise.all(R.map(x => sha('rc:' + rcNorm(x))))); return json({ ok: 1, rc: R }); }
+    if (op === 'totpOff') { if (!(await pwOk())) return json({ err: 'pw' }); if (!(await twoOk())) return json({ err: 'otpbad' }); delete a.totp; delete a.tLast; await S.put('acct', a); return json({ ok: 1 }); }
+    if (op === 'rcNew') { if (!(await pwOk())) return json({ err: 'pw' }); if (!(await twoOk())) return json({ err: 'otpbad' }); const R = rcMake(); await S.put('rc', await Promise.all(R.map(x => sha('rc:' + rcNorm(x))))); return json({ ok: 1, rc: R }); }
+    if (op === 'revokeAll') { await S.put('toks', toks.filter(x => safeEq(x.t, b.tok))); return json({ ok: 1 }); }
+    if (op === 'del') { // 계정 삭제: 비밀번호 + (2단계 인증 켜져 있으면) 코드 + 닉네임 다시 입력
+      if (String(b.confirm || '') !== a.nick) return json({ err: 'confirm' }); if (!(await pwOk())) return json({ err: 'pw' }); if (!(await twoOk())) return json({ err: 'otpbad' });
+      await S.deleteAll(); return json({ ok: 1 });
+    }
     return json({ err: 'op' });
   }
   // ---- (g2) 관리자: 일회용 문제(nonce) → 관리자 비번으로 만든 키의 서명을 서버가 ADMIN_PUB로 확인 → 관리자 세션(12시간) ----
