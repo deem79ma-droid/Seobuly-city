@@ -151,6 +151,14 @@ export default {
         const r = await env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('__log__')).fetch(new Request('https://log/logget', { method: 'POST', body: JSON.stringify({ days: Math.max(1, Math.min(30, b.days | 0 || 3)), q: String(b.q || '').slice(0, 12) }) }));
         return new Response(await r.text(), { status: 200, headers: corsH(O) });
       }
+      if (b.op === 'udel') { // 관리자: 다른 계정 삭제 (관리자 세션 필요)
+        const c = await (await env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('__admin__')).fetch(new Request('https://adm/adm', { method: 'POST', body: JSON.stringify({ op: 'chk', ast: String(b.ast || ''), nick: String(b.nick || '').normalize('NFC').trim() }) }))).json().catch(() => ({}));
+        if (!c.ok) return json({ err: 'ses' }, 200, O);
+        const tk = acctKey(String(b.target || '')); if (!tk) return json({ err: 'noacct' }, 200, O);
+        const j = await (await acctCall(env, tk, { op: 'adminDel', nick: String(b.target).normalize('NFC').trim() })).json().catch(() => ({}));
+        if (j.ok) { try { await env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('__rank__')).fetch(new Request('https://rank/rankdel', { method: 'POST', body: JSON.stringify({ k: tk }) })); } catch (e) { } await logEv(env, Object.assign({ ev: 'admin-del', nick: String(b.target).slice(0, 12), room: String(b.nick || '').slice(0, 10) }, await reqInfo(req))); }
+        return json(j.ok ? { ok: 1 } : { err: j.err || 'fail' }, 200, O);
+      }
       b.ip = ipH; const r = await env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName('__admin__')).fetch(new Request('https://adm/adm', { method: 'POST', body: JSON.stringify(b) }));
       return new Response(await r.text(), { status: r.status, headers: corsH(O) });
     }
@@ -161,6 +169,7 @@ export default {
       if (!b || typeof b !== 'object' || typeof b.op !== 'string') return json({ err: 'bad' }, 400, O);
       if (await limited(env, req, 'acct', 40, 60)) return json({ err: 'slow' }, 429, O);
       if (b.op === 'reg' && await limited(env, req, 'reg', 5, 3600)) return json({ err: 'slow' }, 429, O); // 가입은 IP당 시간에 5번
+      if (b.op === 'adminDel') return json({ err: 'op' }, 403, O); // 관리자 삭제는 /adm 으로만
       if ((b.op === 'reset' || b.op === 'del') && await limited(env, req, 'acsec', 6, 3600)) return json({ err: 'slow' }, 429, O); // 복구·삭제는 IP당 시간에 6번
       const key = acctKey(b.nick); if (!key) return json({ err: 'nick' }, 200, O);
       b.nick = b.nick.normalize('NFC').trim(); const r = await acctCall(env, key, b);
@@ -408,6 +417,7 @@ export class GameRoom {
       return json({ ok: 1, tok: await newTok(), nick: b.nick, data: data || null });
     }
     if (!a) return json({ err: 'noacct' });
+    if (op === 'adminDel') { await S.deleteAll(); return json({ ok: 1 }); } // 바깥 /acct 에서는 막혀 있고, 관리자 세션을 확인한 /adm udel 에서만 온다
     if (op === 'login' || op === 'pw') {
       const f = (await S.get('fails')) || { n: 0, until: 0, lv: 0 };
       if (f.until > now) return json({ err: 'locked', wait: Math.ceil((f.until - now) / 60000) });
