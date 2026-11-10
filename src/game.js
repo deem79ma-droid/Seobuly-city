@@ -1860,7 +1860,7 @@ function buildTreeInstances() {
   const groups = new Map(); // chunk|type -> list
   for (let i = 0; i < TREES.length; i++) {
     const t = TREES[i]; t.idx = i; t.y = terrainH(t.x, t.z) - 0.1; t.alive = true; t.hp = t.type === 'rock' ? 99 : t.type === 'bush' ? 1 : 4;
-    const k = Math.floor(t.x / 300) + ',' + Math.floor(t.z / 300) + '|' + t.type; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t);
+    const k = Math.floor(t.x / 300) + ',' + Math.floor(t.z / 300) + '|' + (t.vt && TREE_GEO[t.vt] ? t.vt : t.type); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(t);
     if (t.type !== 'bush' && !t.noCollide) t.col = addCircleCollider(t.x, t.z, t.type === 'rock' ? 0.9 * t.s : 0.35 * t.s, t.type === 'rock' ? 'rock' : 'tree', t, t.y + 6);
   }
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s4 = new THREE.Vector3(), p4 = new THREE.Vector3(), c = new THREE.Color();
@@ -6590,7 +6590,7 @@ function hostUpdateAnimals(dt) {
         const WD = a.wild && WILD[a.kind]; if (WD && !pl.inVeh && d < (ENV.night > 0.5 ? WD.rn : WD.r) && a.hp > a.maxHp * 0.3) { wildAggro(a, pl); break; }
         if (S.predator && !a.wild && d < 7 && pl.x > a.bounds.x0 - 1 && pl.x < a.bounds.x1 + 1 && pl.z > a.bounds.z0 - 1 && pl.z < a.bounds.z1 + 1) { a.state = 'attack'; a.timer = 12; a.target = { kind: pl.me ? 'me' : 'player', id: pl.id }; }
       }
-      if (Math.random() < dt * 0.02 && S.sfx) sfx(S.sfx, a.x, a.z, 0.5);
+      if (Math.random() < dt * 0.02 && S.sfx && !(typeof VOX !== 'undefined' && VOX.SP[a.kind])) sfx(S.sfx, a.x, a.z, 0.5);
     }
     const px0 = a.x, pz0 = a.z;
     if (sp > 0 && tx !== undefined) {
@@ -7131,7 +7131,7 @@ function updatePlayer(dt) {
   if (ME.reloadT > 0) { ME.reloadT -= dt; if (ME.reloadT <= 0) finishReload(); }
   if (ME.meleeAt && G.t >= ME.meleeAt) { ME.meleeAt = 0; meleeResolve(); }
   ME.drunk = Math.max(0, ME.drunk - dt * 0.01);
-  if (ME.dead) { ME.deadT += dt; if (ME.deadT > 6) ME.respawn(); c.update(dt, { state: 'dead' }); placeChar(); return; }
+  if (ME.dead) { if (typeof GHOST !== 'undefined' && GHOST.deadTick(dt)) { c.update(dt, { state: 'dead' }); placeChar(); return; } ME.deadT += dt; if (ME.deadT > 6) ME.respawn(); c.update(dt, { state: 'dead' }); placeChar(); return; }
   if (ME.recov) { ME.recovTick(dt); c.update(dt, { state: 'dead' }); placeChar(); return; }
   // wanted decay
   if (ME.wanted > 0) {
@@ -7762,7 +7762,8 @@ const INTERIOR = {
     const lo = Math.max(0, center - 1), hi = Math.min(NF - 1, center + 1); // 지금 층 ±1층만 만든다 (15층 건물도 가볍게)
     const loft = ['house', 'apartment', 'villa', 'home', 'hotel'].includes(kind) && !tall;
     const big = ['church', 'factory', 'casino', 'pool', 'gym', 'dealer', 'barn'].includes(kind);
-    const W = clamp(Math.round(b.w * 0.8), big ? 20 : 14, big ? 34 : 28), D = clamp(Math.round(b.d * 0.75), big ? 18 : 12, big ? 28 : 22);
+    const W0 = clamp(Math.round(b.w * 0.8), big ? 20 : 14, big ? 34 : 28), D0 = clamp(Math.round(b.d * 0.75), big ? 18 : 12, big ? 28 : 22);
+    const W = INPLACE ? Math.min(W0, Math.max(9, Math.floor(b.w - 0.8))) : W0, D = INPLACE ? Math.min(D0, Math.max(9, Math.floor(b.d - 0.8))) : D0; // 실제 건물 자리: 건물 외벽 안에 들어가게
     const H = loft ? 6.6 : (kind === 'church' || kind === 'factory' || kind === 'barn' || kind === 'casino') ? 8 : 4.2;
     const rnd2 = mulberry32(hashStr('int' + b.id));
     const R = (a, c) => a + (c - a) * rnd2(); const RP = (a) => a[Math.floor(rnd2() * a.length)];
@@ -27406,9 +27407,9 @@ const WIPE = {
       else localStorage.setItem('sbc3d_save', JSON.stringify(o));
     } catch (e) { console.warn('wipe', e); }
     setTimeout(() => {
-      try { const dl = $('#deathLoss'); if (dl) { const b = document.createElement('b'); b.textContent = '모든 것을 잃었다 — 돈·경력·자격증·평판까지. 새 인생으로 다시 시작한다'; dl.prepend(b); } $('#deathSub').textContent = '영구 사망'; } catch (e) { }
+      try { const dl = $('#deathLoss'); if (dl) { const b = document.createElement('b'); b.textContent = '모든 것을 잃었다 — 돈·경력·자격증·평판까지. 유령 30초 뒤 새 인생으로 다시 시작한다'; dl.prepend(b); } $('#deathSub').textContent = '영구 사망'; } catch (e) { }
     }, 400);
-    setTimeout(() => { try { if (ACCT.on) ACCT.beacon(); } catch (e) { } location.reload(); }, 9000);
+    // 새로고침(새 인생)은 유령 30초가 끝난 뒤 GHOST.end()에서 한다
   },
 };
 {
@@ -27566,3 +27567,451 @@ const PHGROUP = {
     return out;
   },
 };
+
+// ================= 빈사 → 119 / 사망 → 눈 감기 → 유령 30초 → 부활 =================
+// 빈사: 체력이 0이 되면 바로 죽지 않고 쓰러진다(45초). 119를 부르면 10초 뒤 구급대원이 살려 준다(₩8,000, 돈이 없으면 빚).
+//       쓰러진 채 한 대 더 맞거나, 시간이 다 되거나, 포기하면 죽는다. 불·익사·큰 한 방(45 이상)은 빈사 없이 바로 죽는다.
+// 사망: 눈을 감고(0.8초) 검은 화면(2초) → 유령 30초 → 병원에서 부활 (영구 사망이 켜져 있으면 새 인생으로 다시 시작).
+// 유령: 다른 사람 눈에 안 보이고, 공격·상호작용 불가, 유령끼리만 채팅이 보인다.
+const DOWN = {
+  on: false, t: 0, dur: 45, amb: 0, from: null, force: false, el: null,
+  can() { const k = String(ME.lastW || ''); return !this.on && G.started && !ADMIN.on && !ME.swim && !/fire|burn|drown|fall|boom|explo/.test(k) && (ME._lastAmt || 0) < 45; },
+  ui(show) {
+    if (!show) { if (this.el) this.el.remove(); this.el = null; return; }
+    const el = document.createElement('div'); el.id = 'downUI';
+    el.style.cssText = 'position:fixed;inset:0;z-index:33;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:12vh;gap:10px;background:radial-gradient(circle,transparent 30%,rgba(120,0,0,.55));pointer-events:none;font-family:"Noto Sans KR",sans-serif;color:#fff;text-shadow:0 2px 8px #000';
+    el.innerHTML = '<div style="font:400 34px \'Black Han Sans\',sans-serif">빈사 상태</div><div id="downT" style="font-size:15px;opacity:.9"></div><div style="display:flex;gap:10px;pointer-events:auto"><button id="downAmb" class="btn">119 부르기 · ₩8,000</button><button id="downGive" class="btn b3">포기하기</button></div>';
+    document.body.appendChild(el); this.el = el;
+    $('#downAmb').onclick = () => this.call(); $('#downGive').onclick = () => this.finish();
+  },
+  start(from) {
+    this.on = true; this.t = 0; this.amb = 0; this.from = from; ME.hp = 1; if (ME.vehicle) exitVehicle(true); ME.vx = ME.vz = 0;
+    this.ui(true); sfx('error'); toast('쓰러졌다 — 119를 부르거나 버텨라', 3500);
+    try { NET.send({ t: 'chat', m: `${ME.name} 쓰러짐 (빈사)`, sys: 1 }); } catch (e) { }
+  },
+  call() {
+    if (this.amb > 0) return; const fee = 8000; try { CREDIT.fine(fee); } catch (e) { ME.money = Math.max(0, ME.money - fee); }
+    this.amb = 10; sfx('siren', ME.x, ME.z); toast('119 신고 완료 — 구급차가 오고 있다 (10초)', 3000);
+    const b = $('#downAmb'); if (b) { b.disabled = true; b.textContent = '구급차 오는 중…'; }
+  },
+  finish() { if (!this.on) return; this.on = false; this.ui(false); this.force = true; ME.hp = 0; ME.die(this.from); this.force = false; },
+  tick(dt) {
+    if (!this.on) return; if (ME.dead) { this.on = false; this.ui(false); return; }
+    this.t += dt; ME.hp = 1; ME.stunT = Math.max(ME.stunT || 0, 0.7); ME.knockT = Math.max(ME.knockT || 0, 0.7); ME.vx = ME.vz = 0;
+    if (this.amb > 0) { this.amb -= dt; if (this.amb <= 0) { this.on = false; this.ui(false); ME.hp = 40; ME.stunT = ME.knockT = 1.2; G.godT = G.t + 3; toast('구급대원 응급처치 — 살았다 (체력 40)', 3500); sfx('cash'); return; } }
+    const el = $('#downT'); if (el) el.textContent = this.amb > 0 ? `구급차 도착까지 ${Math.ceil(this.amb)}초 · 맞으면 죽는다` : `${Math.ceil(this.dur - this.t)}초 뒤 숨이 멎는다 · 한 대 더 맞으면 죽는다`;
+    if (this.t >= this.dur) this.finish();
+  },
+};
+const GHOST = {
+  on: false, t: -1, g: 0, el: null, ban: null, _mute: false,
+  look(ch, on) {
+    if (!ch || !ch.root) return;
+    ch.root.traverse(m => {
+      if (!m.isMesh || !m.material || Array.isArray(m.material)) return;
+      if (on) { if (!m.userData.gOrig) { m.material = m.material.clone(); m.userData.gOrig = { t: m.material.transparent, o: m.material.opacity, dw: m.material.depthWrite }; } m.material.transparent = true; m.material.opacity = 0.32; m.material.depthWrite = false; }
+      else if (m.userData.gOrig) { const g = m.userData.gOrig; m.material.transparent = g.t; m.material.opacity = g.o; m.material.depthWrite = g.dw; }
+    });
+  },
+  deadTick(dt) { // ME.dead 동안 매 프레임: 눈 감기 → 검은 화면 → 유령 시작
+    if (this.t < 0) {
+      this.t = 0; $('#death').classList.add('hidden');
+      const el = document.createElement('div'); el.id = 'eyes'; el.style.cssText = 'position:fixed;inset:0;z-index:70;pointer-events:none';
+      el.innerHTML = '<i style="position:absolute;left:0;right:0;top:0;height:0;background:#000;transition:height .8s ease-in;border-radius:0 0 50% 50%"></i><i style="position:absolute;left:0;right:0;bottom:0;height:0;background:#000;transition:height .8s ease-in;border-radius:50% 50% 0 0"></i><b style="position:absolute;left:0;right:0;top:46%;text-align:center;color:#aaa;font:400 22px \'Black Han Sans\',sans-serif;opacity:0;transition:opacity .6s .9s">사망</b>';
+      document.body.appendChild(el); this.el = el;
+      requestAnimationFrame(() => requestAnimationFrame(() => { try { el.children[0].style.height = '51%'; el.children[1].style.height = '51%'; el.children[2].style.opacity = '1'; } catch (e) { } }));
+    }
+    this.t += dt;
+    if (this.t >= 2.8) this.begin();
+    return true;
+  },
+  begin() {
+    if (this.el) { this.el.remove(); this.el = null; } this.t = -1;
+    ME.dead = false; ME.hp = 100; ME.stunT = ME.knockT = 0; this.on = true; this.g = 30; G.godT = G.t + 32; this.look(ME.char, true);
+    const b = document.createElement('div'); b.id = 'ghostUI';
+    b.style.cssText = 'position:fixed;left:50%;top:max(34px,env(safe-area-inset-top));transform:translateX(-50%);z-index:30;padding:8px 16px;border-radius:12px;background:rgba(20,24,40,.72);border:1px solid rgba(180,200,255,.35);color:#dfe6ff;font:700 13px "Noto Sans KR",sans-serif;text-align:center;pointer-events:none';
+    document.body.appendChild(b); this.ban = b; document.body.classList.add('ghostMode');
+    toast('유령이 됐다 — 아무도 너를 못 본다. 유령끼리만 채팅이 보인다', 4000);
+  },
+  tick(dt) {
+    this.wrapRender();
+    if (!this.on) return;
+    this.g -= dt; G.godT = Math.max(G.godT, G.t + 2); if (ME.vehicle) exitVehicle(true);
+    if (this.ban) this.ban.textContent = `유령 · ${Math.ceil(Math.max(0, this.g))}초 뒤 ${WIPE.on ? '새 인생 시작' : '병원에서 부활'} · 공격·상호작용 불가`;
+    if (this.g <= 0) this.end();
+  },
+  end() {
+    this.on = false; this.look(ME.char, false); if (this.ban) { this.ban.remove(); this.ban = null; } document.body.classList.remove('ghostMode');
+    if (WIPE.on) { try { if (ACCT.on) ACCT.beacon(); } catch (e) { } try { location.href = G.online && G.room ? inviteLink(G.room) : location.pathname; } catch (e) { location.reload(); } return; }
+    ME.respawn(); if (ME.recov) ME.recov.t = ME.recov.dur; // 회복실 대기 없이 바로 퇴원
+  },
+  wrapRender() { // 유령인 다른 사람은 산 사람 화면에 안 그린다 (유령끼리는 반투명으로 보인다)
+    if (typeof renderer === 'undefined' || !renderer || renderer._gh) return; renderer._gh = true;
+    const orig = renderer.render.bind(renderer);
+    renderer.render = function (sc, cam) {
+      const hid = [];
+      for (const rp of G.players.values()) { if (!rp.ghost || !rp.char) continue; if (!GHOST.on) { if (rp.char.root.visible) { rp.char.root.visible = false; hid.push(rp); } } else if (!rp._gLook) { rp._gLook = 1; GHOST.look(rp.char, true); } }
+      try { return orig(sc, cam); } finally { for (const rp of hid) rp.char.root.visible = true; }
+    };
+  },
+};
+{
+  // 피해: 마지막 한 방 크기 기록 · 빈사 중엔 한 대만 더 맞아도 죽는다 · 유령은 피해 없음
+  const _td = ME.takeDamage;
+  ME.takeDamage = function (amt, from, w) {
+    if (GHOST.on) return; ME._lastAmt = +amt || 0;
+    if (DOWN.on) { if ((+amt || 0) >= 4 && !(G.godT > G.t)) { ME.lastW = w; DOWN.from = from || DOWN.from; DOWN.finish(); } return; }
+    return _td.apply(this, arguments);
+  };
+  const _die = ME.die;
+  ME.die = function (from) { if (!this.dead && !DOWN.force && !GHOST.on && DOWN.can()) { DOWN.start(from); return; } return _die.apply(this, arguments); };
+  const _ta = tryAttack; tryAttack = function () { if (GHOST.on || DOWN.on) return; return _ta.apply(this, arguments); };
+  const _di = doInteract; doInteract = function () { if (GHOST.on) { toast('유령은 아무것도 만질 수 없다'); return; } if (DOWN.on) return; return _di.apply(this, arguments); };
+  const _pm = NET.playerMsg; NET.playerMsg = function () { const m = _pm.apply(this, arguments); if (GHOST.on) m.gh = 1; return m; };
+  const _ns = NET.send; NET.send = function (m) { if (GHOST.on && m && m.t === 'chat' && !m.sys) m = Object.assign({}, m, { gh: 1 }); return _ns.apply(this, arguments.length > 1 ? [m, ...[].slice.call(arguments, 1)] : [m]); };
+  const _od = NET.onData; NET.onData = function (m, conn) {
+    if (m && m.t === 'p' && m.f && m.f !== ME.id) { const rp = G.players.get(m.f); const was = rp && rp.ghost; if (rp) { rp.ghost = !!m.gh; if (was && !rp.ghost) { rp._gLook = 0; GHOST.look(rp.char, false); } } }
+    if (m && m.t === 'chat' && m.gh) { if (!GHOST.on) { GHOST._mute = true; try { return _od.apply(this, arguments); } finally { GHOST._mute = false; } } m.m = '[유령] ' + m.m; }
+    return _od.apply(this, arguments);
+  };
+  const _cl = UI.chatLine; UI.chatLine = function () { if (GHOST._mute) return; return _cl.apply(this, arguments); };
+  if (typeof LIFE2 !== 'undefined') LIFE2.reg({ key: 'downghost', tick(dt) { DOWN.tick(dt); GHOST.tick(dt); } });
+}
+
+// ================= 절대자로 가는 길: 늘 보이는 다음 목표 + 단계 보상 =================
+// 게임의 큰 목표(Absolute 쟁취)까지 가는 길을 10단계로 나눠, 화면 왼쪽 위에 "지금 할 일"을 항상 보여 준다.
+// 단계를 깨면 바로 보상(돈 + 경험치)을 주고 다음 단계가 열린다. 누르면 전체 단계와 진행도를 볼 수 있다.
+const PATH = LIFE2.reg({
+  key: 'path', i: 0, f: {}, el: null, _t: 0,
+  W() { try { return LEDGER.total(); } catch (e) { return ME.money | 0; } },
+  seats() { try { return ABS.S ? ABS.seatsOf(ME.id) : 0; } catch (e) { return 0; } },
+  S: [
+    { t: '첫 일 하기', d: '폰 > 직업 · 경력에서 일을 고르고 한 번 근무한다', ok: s => !!s.f.work, r: [20000, 80] },
+    { t: '₩100,000 모으기', d: '현금 + 카드 합계', p: s => [s.W(), 100000], r: [30000, 120] },
+    { t: '내 차 갖기', d: '자동차 대리점에서 차를 산다', ok: () => (ME.garage || []).length > 0, r: [40000, 150] },
+    { t: '첫 사업체 사기', d: '폰 > Absolute에서 사업체를 산다. 사업체가 지지율을 올려 준다', ok: () => (ABS.biz || []).length >= 1, r: [80000, 250] },
+    { t: '의석 1개 얻기', d: '한 지역에서 지지율 22%를 넘기고 1위가 되면 그 지역 의석이 내 것', p: s => [s.seats(), 1], r: [150000, 400] },
+    { t: '₩2,000,000 모으기', d: '사업 · 투자 · 일 · (몰래) 다른 방법도', p: s => [s.W(), 2000000], r: [200000, 600] },
+    { t: '의석 3개', d: '다른 지역에도 사업체를 사고 유세를 한다', p: s => [s.seats(), 3], r: [300000, 800] },
+    { t: '의석 6개', d: '11석 중 6석 = 과반. 가문들과 다른 플레이어가 막으려 든다', p: s => [s.seats(), 6], r: [500000, 1200] },
+    { t: 'Absolute 쟁취', d: 'Sebellion Capital의 Union Capitol에서 쟁취 비용을 내고 표결', ok: () => !!(ABS.S && ABS.S.hold && ABS.S.hold.id === ME.id), r: [1000000, 2000] },
+    { t: 'Absolute 10분 지키기', d: '모두가 뺏으러 온다. 의석과 돈을 지켜라', p: () => [Math.floor((ABS.holdSec || 0) / 60), 10], r: [3000000, 5000] },
+  ],
+  load(v) { v = v || {}; this.i = LIFE2.num(v.i, 0, this.S.length, 0) | 0; this.f = v.f && typeof v.f === 'object' ? { work: !!v.f.work } : {}; },
+  save() { return { i: this.i, f: this.f }; },
+  on(name) { if (name === 'work') this.f.work = true; },
+  prog(st) { if (st.p) { const [a, b] = st.p(this); return [Math.min(a, b), b]; } return [st.ok(this) ? 1 : 0, 1]; },
+  done(st) { if (st.p) { const [a, b] = st.p(this); return a >= b; } return st.ok(this); },
+  tick(dt) {
+    if ((this._t -= dt) > 0) return; this._t = 0.5;
+    if (!ADMIN.on && this.i < this.S.length) { const st = this.S[this.i]; let ok = false; try { ok = this.done(st); } catch (e) { } if (ok) this.clear(st); }
+    this.hud();
+  },
+  clear(st) {
+    const [cash, xp] = st.r; ME.money += cash; try { GOALS.gainXp(xp); } catch (e) { } this.i++;
+    sfx('levelup'); try { CINE.big(`목표 달성 · ${st.t}`, `보상 +${fmtMoney(cash)} · 경험치 +${xp}${this.i < this.S.length ? ' · 다음: ' + this.S[this.i].t : ' · 절대자의 길 완주'}`, '#ffd34a', 4200); } catch (e) { toast(`목표 달성: ${st.t} · +${fmtMoney(cash)}`, 4000); }
+    if (this.i >= 6) try { NET.send({ t: 'chat', m: `[절대자의 길] ${ME.name} — ${st.t} 달성`, sys: 1 }); } catch (e) { }
+    saveGame();
+  },
+  hud() {
+    const box = $('#topL'); if (!box || !G.started) return;
+    if (!this.el || !this.el.isConnected) {
+      const d = document.createElement('div'); d.id = 'pathLine'; d.style.cssText = 'pointer-events:auto;cursor:pointer;margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.12);max-width:230px';
+      d.innerHTML = '<div class="pl1" style="font:700 10.5px \'Noto Sans KR\',sans-serif;color:#d4a84b;letter-spacing:.5px"></div><div class="pl2" style="font:800 13px \'Noto Sans KR\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div><div style="height:3px;background:rgba(255,255,255,.12);border-radius:2px;margin:4px 0 2px;overflow:hidden"><i class="pl3" style="display:block;height:100%;width:0;background:#d4a84b"></i></div><div class="pl4" style="font:600 10.5px \'Noto Sans KR\',sans-serif;color:#9a958a"></div>';
+      d.onclick = e => { e.stopPropagation(); sfx('ui'); this.open(); };
+      box.appendChild(d); this.el = d;
+    }
+    const q = s => this.el.querySelector(s); const iss = typeof ISSUE !== 'undefined' ? ISSUE.cur() : null;
+    if (this.i >= this.S.length) { q('.pl1').textContent = '절대자의 길 · 완주'; q('.pl2').textContent = '명예의 전당에 이름이 남았다'; q('.pl3').style.width = '100%'; q('.pl4').textContent = iss ? `오늘: ${iss.n}` : ''; return; }
+    const st = this.S[this.i]; let a = 0, b = 1; try { [a, b] = this.prog(st); } catch (e) { }
+    q('.pl1').textContent = `다음 목표 ${this.i + 1}/${this.S.length}`; q('.pl2').textContent = st.t;
+    q('.pl3').style.width = Math.round(Math.min(1, a / b) * 100) + '%';
+    q('.pl4').textContent = `보상 ${fmtMoney(st.r[0])}${b > 1 ? ` · ${b >= 10000 ? fmtMoney(a) + ' / ' + fmtMoney(b) : a + ' / ' + b}` : ''}${iss ? ` · 오늘: ${iss.n}` : ''}`;
+  },
+  open() {
+    const items = this.S.map((st, k) => {
+      let pr = ''; try { const [a, b] = this.prog(st); if (b > 1) pr = b >= 10000 ? ` (${fmtMoney(a)} / ${fmtMoney(b)})` : ` (${a}/${b})`; } catch (e) { }
+      return { ic: '', t: `${k < this.i ? '✓ ' : k === this.i ? '▶ ' : ''}${k + 1}. ${st.t}`, p: fmtMoney(st.r[0]), d: st.d + (k === this.i ? pr : ''), dis: true, disMsg: k < this.i ? '이미 달성' : k === this.i ? '지금 하는 중' : '앞 단계를 먼저' };
+    });
+    const iss = typeof ISSUE !== 'undefined' ? ISSUE.cur() : null;
+    UI.openMenu('절대자의 길', `돈으로 Sebellion을 사서 절대적인 무언가를 차지하는 10단계. 단계마다 보상이 나온다.${iss ? `<br><b style="color:#d4a84b">오늘의 도시 이슈: ${escHtml(iss.n)}</b> — ${escHtml(iss.d)}` : ''}`, items);
+  },
+});
+
+// ================= 오늘의 도시 이슈: 매일 규칙이 조금씩 바뀐다 =================
+// 게임 하루마다 도시 전체에 이슈가 하나 생긴다(같은 방이면 모두 같은 이슈). 수입 · 세무조사 · 정치 활동 효과가 바뀌어서
+// 매일 같은 방법으로만 돈 버는 패턴을 깨고, 그날 유리한 쪽으로 움직이게 만든다.
+const ISSUE = {
+  L: [
+    { k: 'boom', n: '경기 호황', d: '모든 일 수입 +30%', inc: 1.3, w: 3 },
+    { k: 'slump', n: '경기 불황', d: '일 수입 -20% · 대신 정치 활동(유세·기부) 효과 +30%', inc: 0.8, abs: 1.3, w: 2 },
+    { k: 'crack', n: '국세청 집중 단속', d: '세무조사 확률 2배 · 오늘은 깨끗하게', audit: 2, w: 2 },
+    { k: 'strike', n: '세무서 파업', d: '오늘은 세무조사가 없다', audit: 0, w: 1 },
+    { k: 'elect', n: '선거 열기', d: '정치 활동 효과 +50% · 의석을 뺏을 기회', abs: 1.5, w: 2 },
+    { k: 'scandal', n: '정치 스캔들', d: '정치 활동 효과 -30% · S-Net에 폭로가 쏟아진다', abs: 0.7, w: 2 },
+    { k: 'heat', n: '폭염 경보', d: '야외 기피 업무 수당 · 일 수입 +15%', inc: 1.15, w: 2 },
+    { k: 'calm', n: '평온한 하루', d: '특별한 변화 없음', w: 1 },
+  ],
+  pickDay(day) {
+    const seed = hashStr(String(G.room || 'solo') + ':' + day); const tot = this.L.reduce((s, x) => s + x.w, 0);
+    let a = (seed % 10007) / 10007 * tot; for (const x of this.L) { a -= x.w; if (a <= 0) return x; } return this.L[0];
+  },
+  cur() { if (!G.started) return null; const d = G.day | 0; if (this._d === d && this._c) return this._c; let c = this.pickDay(d); const y = this.pickDay(d - 1); if (c.k === y.k) c = this.L[(this.L.indexOf(c) + 1) % this.L.length]; if (this._d !== undefined && this._d !== d) setTimeout(() => { try { announce('오늘의 도시 이슈', `${c.n} — ${c.d}`); } catch (e) { } }, 1500); this._d = d; this._c = c; return c; },
+};
+{
+  const _net = ECON.net; ECON.net = function (n, job) { const c = ISSUE.cur(); return _net.call(this, c && c.inc ? n * c.inc : n, job); };
+  if (typeof NTS !== 'undefined' && NTS) { const _ch = NTS.chance; NTS.chance = function () { const c = ISSUE.cur(); const p = _ch.apply(this, arguments); return c && c.audit !== undefined ? Math.min(0.9, p * c.audit) : p; }; }
+  const _am = ABS.mult; ABS.mult = function () { const c = ISSUE.cur(); return _am.apply(this, arguments) * (c && c.abs ? c.abs : 1); };
+}
+
+// ================= 나무 다양하게: 같은 종류 안에서도 모양·색이 다른 변종 =================
+// 참나무 자리 → 단풍 · 은행 · 수양버들 · 포플러 · 플라타너스 / 소나무 자리 → 가문비 · 전나무 / 덤불 자리 → 꽃덤불 · 생울타리
+// (나무 종류 자체는 그대로라 벌목·열매 등 기존 규칙은 안 바뀐다. 모양만 다양해진다)
+const TREEVAR = {
+  MIX: {
+    oak: [['oak', 46], ['oak~maple', 13], ['oak~ginkgo', 11], ['oak~willow', 8], ['oak~poplar', 12], ['oak~plane', 10]],
+    pine: [['pine', 55], ['pine~spruce', 28], ['pine~fir', 17]],
+    bush: [['bush', 64], ['bush~flower', 22], ['bush~hedge', 14]],
+    birch: [['birch', 75], ['birch~aspen', 25]],
+  },
+  geos() {
+    const ico = d => new THREE.IcosahedronGeometry(1, d);
+    const jitter = (g, amt, seed) => { const p = g.attributes.position, r = mulberry32(seed), m = new Map(); for (let i = 0; i < p.count; i++) { const k = p.getX(i).toFixed(3) + p.getY(i).toFixed(3) + p.getZ(i).toFixed(3); if (!m.has(k)) m.set(k, [(r() - .5) * amt, (r() - .5) * amt, (r() - .5) * amt]); const d = m.get(k); p.setXYZ(i, p.getX(i) + d[0], p.getY(i) + d[1], p.getZ(i) + d[2]); } g.computeVertexNormals(); return g; };
+    const merge = parts => { const gs = parts.map(([g, x, y, z, sc, rx, ry]) => { let c = g.clone(); if (c.index) { const n = c.toNonIndexed(); c.dispose(); c = n; } c.scale(sc[0], sc[1], sc[2]); if (rx) c.rotateX(rx); if (ry) c.rotateY(ry); return c.translate(x, y, z); }); const o = mergeGeos(gs); o.computeVertexNormals(); return o; };
+    const cyl = (r0, r1, h, y) => new THREE.CylinderGeometry(r0, r1, h, 7).translate(0, y, 0);
+    const G = TREE_GEO;
+    G['oak~maple'] = { trunk: cyl(0.2, 0.36, 3.6, 1.8), leaf: jitter(merge([[ico(1), 0, 4.8, 0, [3.0, 2.0, 3.0]], [ico(1), 1.4, 4.4, 0.8, [1.9, 1.4, 1.9]], [ico(1), -1.5, 4.5, -0.6, [2.0, 1.5, 2.0]], [ico(1), 0.3, 5.8, -0.4, [1.8, 1.3, 1.8]]]), 0.35, 21), leafCol: [0xc8402a, 0xd8662a, 0xb83226, 0xe08a30], trunkCol: 0x4a3024 };
+    G['oak~ginkgo'] = { trunk: cyl(0.18, 0.3, 5, 2.5), leaf: jitter(merge([[ico(1), 0, 4.8, 0, [2.0, 1.8, 2.0]], [ico(1), 0.2, 6.1, 0.1, [1.6, 1.5, 1.6]], [ico(1), 0, 7.2, 0, [1.0, 1.1, 1.0]]]), 0.3, 22), leafCol: [0xf0c832, 0xe8b828, 0xf5d850], trunkCol: 0x5a4434 };
+    const wl = [[ico(1), 0, 4.7, 0, [2.6, 1.5, 2.6]]]; for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + (i % 3) * 0.2, r = 2.0 + (i % 2) * 0.35; wl.push([new THREE.CylinderGeometry(0.22, 0.06, 3.2, 5), Math.sin(a) * r, 3.3 - (i % 3) * 0.25, Math.cos(a) * r, [1, 1, 1]]); }
+    G['oak~willow'] = { trunk: cyl(0.26, 0.42, 3.6, 1.8), leaf: jitter(merge(wl), 0.12, 23), leafCol: [0x8ab040, 0x9ac050, 0x7aa038], trunkCol: 0x4e3a2a };
+    G['oak~poplar'] = { trunk: cyl(0.16, 0.26, 3, 1.5), leaf: jitter(merge([[ico(1), 0, 5.8, 0, [1.15, 3.6, 1.15]], [ico(1), 0.2, 4.2, 0.1, [1.0, 1.6, 1.0]]]), 0.22, 24), leafCol: [0x4a8a32, 0x3e7a2a, 0x569a3a], trunkCol: 0x6a5a48 };
+    G['oak~plane'] = { trunk: cyl(0.24, 0.4, 4.2, 2.1), leaf: jitter(merge([[ico(2), 0, 5.6, 0, [2.5, 2.2, 2.5]], [ico(1), 1.2, 5.0, 0.4, [1.6, 1.3, 1.6]]]), 0.28, 25), leafCol: [0x5a9a3a, 0x6aaa44, 0x4e8a34], trunkCol: 0x8a8070 };
+    const sp = []; for (let i = 0; i < 6; i++) sp.push([new THREE.ConeGeometry(1, 1, 8), 0, 2.4 + i * 1.25, 0, [2.0 - i * 0.3, 2.3, 2.0 - i * 0.3]]);
+    G['pine~spruce'] = { trunk: cyl(0.16, 0.26, 3, 1.5), leaf: jitter(merge(sp), 0.12, 26), leafCol: [0x1d3d30, 0x24463a, 0x1a3628], trunkCol: 0x3e2c22 };
+    const fr = []; for (let i = 0; i < 3; i++) fr.push([new THREE.ConeGeometry(1, 1, 9), 0, 2.8 + i * 1.9, 0, [3.0 - i * 0.8, 3.2, 3.0 - i * 0.8]]);
+    G['pine~fir'] = { trunk: cyl(0.2, 0.32, 3.5, 1.75), leaf: jitter(merge(fr), 0.18, 27), leafCol: [0x2a5a2e, 0x336636, 0x24502a], trunkCol: 0x4a3426 };
+    G['birch~aspen'] = { trunk: cyl(0.14, 0.2, 7.5, 3.75), leaf: jitter(merge([[ico(1), 0, 6.8, 0, [1.4, 2.2, 1.4]], [ico(1), 0.4, 5.6, 0.2, [1.1, 1.3, 1.1]], [ico(1), -0.3, 7.8, -0.2, [0.9, 1.0, 0.9]]]), 0.3, 28), leafCol: [0xc8c040, 0xb0b838, 0xd8c848], trunkCol: 0xeeeae0 };
+    G['bush~flower'] = { trunk: null, leaf: jitter(merge([[ico(1), 0, 0.6, 0, [1.2, 0.85, 1.2]], [ico(1), 0.6, 0.5, 0.3, [0.8, 0.6, 0.8]], [ico(1), -0.5, 0.5, -0.2, [0.8, 0.6, 0.8]]]), 0.25, 29), leafCol: [0xe87aa8, 0xf0f0f0, 0xb07ad8, 0xf2c040], trunkCol: 0 };
+    G['bush~hedge'] = { trunk: null, leaf: jitter(merge([[new THREE.BoxGeometry(1, 1, 1, 3, 2, 2), 0, 0.6, 0, [2.4, 1.2, 1.1]]]), 0.14, 30), leafCol: [0x2e6a2a, 0x356f30, 0x2a5e26], trunkCol: 0 };
+  },
+  assign() {
+    if (typeof TREES === 'undefined') return;
+    for (const t of TREES) { const M = this.MIX[t.type]; if (!M) continue; const r = hash2(Math.floor(t.x * 7) + 11, Math.floor(t.z * 7) - 3) * 100; let a = 0; for (const [k, w] of M) { a += w; if (r < a) { if (k !== t.type) t.vt = k; break; } } }
+  },
+};
+{
+  const _btg = buildTreeGeos; buildTreeGeos = function () { const r = _btg.apply(this, arguments); try { TREEVAR.geos(); } catch (e) { console.warn('treevar', e); } return r; };
+  const _bti = buildTreeInstances; buildTreeInstances = function () { try { TREEVAR.assign(); } catch (e) { } return _bti.apply(this, arguments); };
+}
+
+// ================= 동물 소리: 종마다 다른 목소리 (성대 + 입 모양 필터 + 떨림 + 숨소리) =================
+// 원래는 삐 소리 한두 개로 울었는데, 이제 종마다 음높이 · 길이 · 입 모양(포먼트) · 떨림 · 반복 횟수가 다르다.
+// 평소 울음(가끔) · 맞았을 때 · 죽을 때 세 가지. 소리가 없던 종도 전부 운다.
+const VOX = {
+  // f: 시작→끝 음높이, d: 길이, w: 파형, F: 입 모양 [주파수, 날카로움, 크기], v: [떨림 속도, 깊이], n: 숨소리 양, rep: [횟수, 간격], g: 크기
+  SP: {
+    dog: { f: [520, 330], d: 0.13, w: 'sawtooth', F: [[700, 4, 1], [1600, 6, 0.5]], n: 0.25, rep: [2, 0.2], g: 0.55 },
+    wolf: { f: [380, 560, 300], d: 1.6, w: 'sawtooth', F: [[620, 5, 1], [1100, 7, 0.35]], v: [5, 8], n: 0.12, g: 0.45 },
+    fox: { f: [900, 1300, 500], d: 0.35, w: 'sawtooth', F: [[1400, 5, 1], [2600, 7, 0.4]], n: 0.4, g: 0.4 },
+    cat: { f: [520, 760, 430], d: 0.6, w: 'sawtooth', F: [[800, 3, 0.6], [1500, 5, 1], [2800, 6, 0.3]], v: [6, 6], n: 0.08, g: 0.35 },
+    cow: { f: [150, 175, 118], d: 1.4, w: 'sawtooth', F: [[400, 4, 1], [900, 6, 0.4]], v: [3, 3], n: 0.15, g: 0.6 },
+    moose: { f: [180, 120], d: 1.3, w: 'sawtooth', F: [[350, 4, 1], [800, 5, 0.4]], n: 0.25, g: 0.55 },
+    camel: { f: [210, 150, 120], d: 1.0, w: 'sawtooth', F: [[450, 3, 1], [1000, 5, 0.4]], v: [9, 10], n: 0.4, g: 0.5 },
+    hippo: { f: [110, 90], d: 0.25, w: 'square', F: [[300, 3, 1]], n: 0.5, rep: [4, 0.28], g: 0.6 },
+    rhino: { f: [160, 120], d: 0.4, w: 'sawtooth', F: [[500, 2, 1]], n: 0.9, rep: [2, 0.5], g: 0.55 },
+    giraffe: { f: [95, 92], d: 1.2, w: 'sine', F: [[200, 2, 1]], v: [2, 2], n: 0.05, g: 0.5 },
+    pig: { f: [260, 200], d: 0.14, w: 'square', F: [[500, 5, 1], [1200, 6, 0.4]], n: 0.6, rep: [3, 0.18], g: 0.45 },
+    boar: { f: [200, 150], d: 0.2, w: 'square', F: [[420, 4, 1]], n: 0.7, rep: [3, 0.22], g: 0.5 },
+    horse: { f: [900, 1150, 420], d: 1.1, w: 'sawtooth', F: [[900, 4, 1], [2000, 6, 0.4]], v: [11, 30], n: 0.2, g: 0.45 },
+    zebra: { f: [700, 500], d: 0.18, w: 'sawtooth', F: [[900, 4, 1]], n: 0.5, rep: [4, 0.24], g: 0.45 },
+    deer: { f: [900, 640], d: 0.45, w: 'sawtooth', F: [[1100, 5, 1], [2300, 6, 0.3]], n: 0.15, g: 0.38 },
+    sheep: { f: [430, 470, 400], d: 0.85, w: 'sawtooth', F: [[700, 4, 1], [1700, 6, 0.4]], v: [7, 22], n: 0.1, g: 0.42 },
+    goat: { f: [520, 560, 470], d: 0.7, w: 'sawtooth', F: [[850, 4, 1], [2000, 6, 0.45]], v: [9, 30], n: 0.12, g: 0.42 },
+    lion: { f: [140, 110, 70], d: 1.6, w: 'sawtooth', F: [[300, 3, 1], [700, 4, 0.6]], v: [4, 4], n: 0.9, g: 0.8 },
+    tiger: { f: [160, 90], d: 1.2, w: 'sawtooth', F: [[340, 3, 1], [800, 4, 0.5]], n: 0.8, g: 0.75 },
+    bear: { f: [120, 85], d: 1.0, w: 'sawtooth', F: [[260, 3, 1], [600, 4, 0.5]], v: [5, 6], n: 0.9, g: 0.7 },
+    polarbear: { f: [110, 80], d: 1.1, w: 'sawtooth', F: [[240, 3, 1], [560, 4, 0.5]], n: 0.9, g: 0.7 },
+    panda: { f: [600, 700, 520], d: 0.35, w: 'sawtooth', F: [[900, 4, 1]], n: 0.2, rep: [2, 0.4], g: 0.35 },
+    elephant: { f: [520, 900, 640], d: 1.0, w: 'sawtooth', F: [[1000, 3, 1], [2400, 5, 0.6]], v: [6, 20], n: 0.3, g: 0.7 },
+    rabbit: { f: [2200, 2600], d: 0.05, w: 'triangle', F: [[2400, 4, 1]], n: 0.6, rep: [3, 0.08], g: 0.22 },
+    squirrel: { f: [2800, 2400], d: 0.04, w: 'square', F: [[2600, 4, 1]], n: 0.3, rep: [6, 0.07], g: 0.25 },
+    raccoon: { f: [1500, 1200], d: 0.06, w: 'square', F: [[1600, 4, 1]], n: 0.4, rep: [5, 0.09], g: 0.28 },
+    badger: { f: [300, 220], d: 0.5, w: 'sawtooth', F: [[600, 3, 1]], n: 0.8, g: 0.4 },
+    otter: { f: [2200, 2800, 2000], d: 0.25, w: 'sine', F: [[2400, 3, 1]], n: 0.1, rep: [2, 0.3], g: 0.3 },
+    crab: { f: [3000, 3000], d: 0.015, w: 'square', F: [[4000, 2, 1]], n: 0.8, rep: [5, 0.06], g: 0.2 },
+    turtle: { f: [200, 200], d: 0.5, w: 'sine', F: [[3000, 1, 1]], n: 1.0, g: 0.25, hiss: 1 },
+    duck: { f: [520, 440], d: 0.14, w: 'sawtooth', F: [[1100, 8, 1], [2400, 8, 0.5]], n: 0.3, rep: [3, 0.18], g: 0.4 },
+    goose: { f: [650, 520], d: 0.22, w: 'sawtooth', F: [[1200, 6, 1], [2600, 7, 0.5]], n: 0.25, rep: [2, 0.3], g: 0.45 },
+    pigeon: { f: [420, 480, 360], d: 0.5, w: 'sine', F: [[500, 2, 1]], v: [14, 25], n: 0.05, rep: [2, 0.65], g: 0.3 },
+    crow: { f: [780, 600], d: 0.28, w: 'sawtooth', F: [[1200, 5, 1], [2200, 6, 0.6]], n: 0.6, rep: [3, 0.42], g: 0.45 },
+    seagull: { f: [1500, 2200, 1100], d: 0.42, w: 'sawtooth', F: [[1900, 4, 1], [3200, 5, 0.4]], n: 0.15, rep: [3, 0.35], g: 0.4 },
+    flamingo: { f: [600, 520], d: 0.25, w: 'sawtooth', F: [[1000, 5, 1]], n: 0.3, rep: [3, 0.3], g: 0.4 },
+    ostrich: { f: [70, 60], d: 0.8, w: 'sine', F: [[150, 2, 1]], n: 0.1, rep: [2, 1.0], g: 0.6 },
+    pheasant: { f: [1600, 1300], d: 0.12, w: 'sawtooth', F: [[1800, 5, 1]], n: 0.4, rep: [2, 0.14], g: 0.4 },
+    peacock: { f: [900, 1600, 1100], d: 0.55, w: 'sawtooth', F: [[1600, 4, 1], [3000, 6, 0.5]], n: 0.2, rep: [2, 0.7], g: 0.5 },
+    penguin: { f: [500, 700, 450], d: 0.35, w: 'sawtooth', F: [[900, 4, 1]], n: 0.3, rep: [4, 0.32], g: 0.4 },
+    chicken: { f: [700, 600], d: 0.09, w: 'sawtooth', F: [[1200, 5, 1], [2500, 6, 0.4]], n: 0.35, rep: [4, 0.16], g: 0.35 },
+  },
+  voice(sp, x, z, mode) {
+    const c = AU.ctx; if (!c || !sp) return; const s = AU.spatial(x, z, mode === 'idle' ? 55 : 75); let vol = s.v * sp.g * (mode === 'die' ? 1.15 : mode === 'hurt' ? 1.05 : 0.8); if (vol < 0.01) return;
+    const k = (0.92 + Math.random() * 0.16) * (mode === 'hurt' ? 1.18 : mode === 'die' ? 0.92 : 1), L = mode === 'die' ? 1.8 : mode === 'hurt' ? 0.7 : 1;
+    const rep = mode === 'hurt' ? Math.min(2, sp.rep ? sp.rep[0] : 1) : mode === 'die' ? 1 : (sp.rep ? sp.rep[0] : 1), gap = sp.rep ? sp.rep[1] * L : 0;
+    const t0 = c.currentTime + 0.01;
+    for (let i = 0; i < rep; i++) {
+      const t = t0 + i * Math.max(gap, sp.d * L + 0.04), d = sp.d * L * (0.9 + Math.random() * 0.2), out = AU.out(s.p), env = c.createGain();
+      env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.04, d * 0.25)); env.gain.setValueAtTime(vol, t + d * 0.6); env.gain.exponentialRampToValueAtTime(0.0001, t + d); env.connect(out);
+      if (!sp.hiss) {
+        const o = c.createOscillator(); o.type = sp.w; const F = sp.f.map(f => f * k * (1 - i * 0.02));
+        o.frequency.setValueAtTime(F[0], t); if (F.length === 3) { o.frequency.exponentialRampToValueAtTime(F[1], t + d * 0.35); o.frequency.exponentialRampToValueAtTime(F[2], t + d); } else o.frequency.exponentialRampToValueAtTime(F[1], t + d);
+        if (sp.v) { const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = sp.v[0]; lg.gain.value = sp.v[1]; lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(t + d + 0.05); }
+        const dry = c.createGain(); dry.gain.value = 0.12; o.connect(dry); dry.connect(env);
+        for (const [f, q, g] of sp.F) { const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f * (mode === 'hurt' ? 1.1 : 1); bp.Q.value = q; const fg = c.createGain(); fg.gain.value = g * 0.9; o.connect(bp); bp.connect(fg); fg.connect(env); }
+        o.start(t); o.stop(t + d + 0.05);
+      }
+      if (sp.n > 0 && AU.noise) {
+        const ns = c.createBufferSource(); ns.buffer = AU.noise; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = (sp.F[0] ? sp.F[0][0] : 1000) * 1.3; bp.Q.value = 1.2;
+        const ng = c.createGain(); ng.gain.value = sp.n * 0.55; ns.connect(bp); bp.connect(ng); ng.connect(env); ns.start(t, Math.random()); ns.stop(t + d + 0.05);
+      }
+    }
+  },
+  play(kind, x, z, mode) { const sp = this.SP[kind]; if (sp) { this.voice(sp, x, z, mode); return true; } return false; },
+};
+{
+  // 맞을 때 · 죽을 때: 새 목소리가 있는 종은 새 소리로
+  const _cry = SFX2.cry; let _cur = null;
+  SFX2.cry = function (sh, T, N, R) { if (_cur && VOX.play(_cur.kind, _cur.x, _cur.z, sh.endsWith('!') ? 'die' : 'hurt')) return; return _cry.apply(this, arguments); };
+  const _dd = dealDamage; dealDamage = function (tg) { _cur = tg && tg.kind === 'animal' ? ANIMALS[tg.id] : null; try { return _dd.apply(this, arguments); } finally { _cur = null; } };
+  // 평소 울음: 모든 종이 가끔 운다 (가까이 있을 때만)
+  if (typeof LIFE2 !== 'undefined') LIFE2.reg({ key: 'voxidle', _t: 0, tick(dt) {
+    if ((this._t -= dt) > 0) return; this._t = 0.5; if (!AU.ctx || typeof ANIMALS === 'undefined') return;
+    for (const a of ANIMALS) { if (!a || a.state === 'dead' || !VOX.SP[a.kind]) continue; const d = Math.hypot(a.x - ME.x, a.z - ME.z); if (d > 45) continue; if (Math.random() < 0.5 * 0.028) VOX.play(a.kind, a.x, a.z, 'idle'); }
+  } });
+}
+
+// ================= 계정 보안: 2단계 인증 · 복구 코드 · 비밀번호 찾기 · 기기 관리 · 계정 삭제 =================
+// · 로그인: 비밀번호 → (켜 둔 사람은) 인증 앱 6자리 코드 또는 복구 코드
+// · 6번 틀리면 잠금: 10분 → 20분 → 40분 … 최대 하루 (서버가 센다)
+// · 새로 가입하거나 비밀번호를 바꿀 땐 8자 이상 + 영문/숫자 섞기
+// · 폰 > 계정 · 보안: 2단계 인증 켜기/끄기 · 복구 코드 · 비밀번호 바꾸기 · 다른 기기 로그아웃 · 계정 삭제
+// · 관리자: 폰 > 접속 기록 (누가 언제 로그인·접속했는지, 서버에 30일 보관)
+const SEC = {
+  ask(t, def) { try { const v = window.prompt(t, def || ''); return v == null ? null : String(v).trim(); } catch (e) { return null; } },
+  strong(pw) { if (!pw || pw.length < 8) return '비밀번호는 8자 이상'; if (!/[A-Za-z가-힣]/.test(pw) || !/\d/.test(pw)) return '비밀번호에 글자와 숫자를 섞어 주세요'; return null; },
+  code(c) { c = String(c || '').trim(); return /^\d{6}$/.test(c.replace(/\s/g, '')) ? { otp: c.replace(/\s/g, '') } : c ? { rc: c } : null; },
+  async pwK(pw) { return ACCT.kdf(ACCT.nick, pw); },
+  err(r) { return { otp: '2단계 인증 코드가 필요해요', otpbad: `인증 코드가 틀렸어요${r.left != null ? ` (남은 시도 ${r.left})` : ''}`, rc: '복구 코드가 틀렸어요', confirm: '닉네임을 정확히 다시 입력해야 해요', already: '이미 켜져 있어요', nopend: '처음부터 다시 해 주세요', slow: '너무 자주 시도했어요 — 잠시 뒤 다시', pw: `비밀번호가 틀렸어요${r.left != null ? ` (남은 시도 ${r.left})` : ''}` }[r.err] || ACCT.errTxt(r); },
+  showRc(rc, title) {
+    UI.openMenu(title || '복구 코드 — 지금 꼭 적어 두세요', `휴대폰을 잃어버리거나 비밀번호를 잊었을 때 이 코드로 들어올 수 있어요. <b>한 번 쓰면 사라지고, 이 화면을 닫으면 다시 볼 수 없어요.</b> 캡처하거나 종이에 적어 두세요.<br><br><b style="font-size:17px;letter-spacing:2px;user-select:text;-webkit-user-select:text">${rc.map(escHtml).join('<br>')}</b>`, [{ ic: '', t: '적어 뒀어요', p: '', fn: () => { } }]);
+  },
+  async info() { return ACCT.on ? ACCT.call({ op: 'info', nick: ACCT.nick, tok: ACCT.tok }) : { err: 'tok' }; },
+  async open() {
+    if (!ACCT.on) { toast('계정으로 로그인해야 쓸 수 있어요'); return; }
+    const I = await this.info(); if (!I.ok) { toast(this.err(I)); return; }
+    const L = [
+      { ic: '', t: I.totp ? '2단계 인증 끄기' : '2단계 인증 켜기', p: '', d: I.totp ? '지금 켜져 있음 · 끄려면 비밀번호 + 코드' : '구글 OTP 같은 인증 앱 코드로 한 번 더 확인 (추천)', fn: () => setTimeout(() => I.totp ? this.totpOff() : this.totpOn(), 30) },
+      { ic: '', t: '복구 코드 새로 받기', p: '', d: `남은 복구 코드 ${I.rcLeft}개 · 비밀번호를 잊었을 때 필요`, fn: () => setTimeout(() => this.rcNew(), 30) },
+      { ic: '', t: '비밀번호 바꾸기', p: '', d: '바꾸면 다른 기기는 전부 로그아웃', fn: () => setTimeout(() => this.chpw(), 30) },
+      { ic: '', t: '다른 기기 모두 로그아웃', p: '', d: `지금 로그인된 기기 ${I.sess}개`, fn: () => setTimeout(() => this.revoke(), 30) },
+      { ic: '', t: '계정 삭제', p: '', d: '돈·집·기록 전부 영구 삭제 · 되돌릴 수 없음', fn: () => setTimeout(() => this.del(), 30) },
+    ];
+    UI.openMenu('계정 · 보안', `<b>${escHtml(ACCT.nick)}</b> · 가입 ${I.ct ? new Date(I.ct).toLocaleDateString('ko-KR') : '-'} · 2단계 인증 ${I.totp ? '<b style="color:#4fd18b">켜짐</b>' : '<b style="color:#ff8a7a">꺼짐</b>'} · 복구 코드 ${I.rcLeft}개`, L);
+  },
+  async totpOn() {
+    const r = await ACCT.call({ op: 'totpNew', nick: ACCT.nick, tok: ACCT.tok }); if (!r.ok) { toast(this.err(r)); return; }
+    const key = r.secret.replace(/(.{4})/g, '$1 ').trim();
+    UI.openMenu('2단계 인증 켜기', `1) 폰에 <b>Google Authenticator</b>나 <b>Microsoft Authenticator</b> 앱을 깔아요<br>2) 아래 <b>인증 앱에 추가</b>를 누르거나, 앱에서 "설정 키 입력"으로 이 키를 넣어요<br><b style="font-size:15px;letter-spacing:1px;user-select:text;-webkit-user-select:text">${escHtml(key)}</b><br><a href="${escHtml(r.uri)}" style="color:#d4a84b;font-weight:800">인증 앱에 추가 →</a><br>3) 앱에 뜬 6자리 숫자를 입력해요`, [
+      { ic: '', t: '6자리 코드 입력', p: '', fn: () => setTimeout(async () => {
+        const c = this.ask('인증 앱에 뜬 6자리 숫자'); if (!c) return; const q = await ACCT.call({ op: 'totpOn', nick: ACCT.nick, tok: ACCT.tok, otp: c });
+        if (!q.ok) { toast(this.err(q)); sfx('error'); return; } sfx('levelup'); toast('2단계 인증이 켜졌어요', 3000); this.showRc(q.rc);
+      }, 30) },
+    ]);
+  },
+  async totpOff() {
+    const pw = this.ask('비밀번호'); if (!pw) return; const c = this.code(this.ask('인증 앱 6자리 코드 (또는 복구 코드)')); if (!c) return;
+    const r = await ACCT.call(Object.assign({ op: 'totpOff', nick: ACCT.nick, tok: ACCT.tok, k: await this.pwK(pw) }, c)); toast(r.ok ? '2단계 인증을 껐어요' : this.err(r), 3000);
+  },
+  async rcNew() {
+    const pw = this.ask('비밀번호'); if (!pw) return; const I = await this.info(); let c = {}; if (I.totp) { c = this.code(this.ask('인증 앱 6자리 코드')); if (!c) return; }
+    const r = await ACCT.call(Object.assign({ op: 'rcNew', nick: ACCT.nick, tok: ACCT.tok, k: await this.pwK(pw) }, c)); if (!r.ok) { toast(this.err(r)); sfx('error'); return; } this.showRc(r.rc, '새 복구 코드 — 예전 코드는 이제 안 돼요');
+  },
+  async chpw() {
+    const old = this.ask('지금 비밀번호'); if (!old) return; const nw = this.ask('새 비밀번호 (8자 이상, 글자+숫자)'); if (!nw) return; const e = this.strong(nw); if (e) { toast(e); return; }
+    if (this.ask('새 비밀번호 한 번 더') !== nw) { toast('새 비밀번호가 서로 달라요'); return; }
+    const r = await ACCT.call({ op: 'pw', nick: ACCT.nick, k: await this.pwK(old), nk: await this.pwK(nw) });
+    if (r.ok) { ACCT.tok = r.tok; ACCT.remember(); toast('비밀번호를 바꿨어요 — 다른 기기는 로그아웃됐어요', 3500); } else toast(this.err(r));
+  },
+  async revoke() { const r = await ACCT.call({ op: 'revokeAll', nick: ACCT.nick, tok: ACCT.tok }); toast(r.ok ? '이 기기만 남기고 모두 로그아웃했어요' : this.err(r), 3000); },
+  async del() {
+    if (this.ask(`정말 삭제할까요? 돈·집·옷·기록이 전부 사라지고 되돌릴 수 없어요.\n계속하려면 닉네임 "${ACCT.nick}"을 그대로 입력하세요`) !== ACCT.nick) { toast('취소했어요'); return; }
+    const pw = this.ask('비밀번호'); if (!pw) return; const I = await this.info(); let c = {}; if (I.totp) { c = this.code(this.ask('인증 앱 6자리 코드 (또는 복구 코드)')); if (!c) return; }
+    const r = await ACCT.call(Object.assign({ op: 'del', nick: ACCT.nick, tok: ACCT.tok, k: await this.pwK(pw), confirm: ACCT.nick }, c));
+    if (!r.ok) { toast(this.err(r)); sfx('error'); return; }
+    try { WIPE.on = true; } catch (e) { } ACCT.on = false; ACCT.nick = ACCT.tok = ACCT.data = null; ACCT.remember(); try { localStorage.removeItem('sbc3d_save'); } catch (e) { }
+    alert('계정을 삭제했어요. 그동안 고마웠어요.'); location.href = location.pathname;
+  },
+  async forgot() { // 로비: 비밀번호 찾기 (복구 코드)
+    const nick = ($('#nameIn').value || '').normalize('NFC').trim(); if (!ACCT.NICK_RE.test(nick)) { toast('닉네임 칸에 내 닉네임을 먼저 입력해 주세요'); return; }
+    const rc = this.ask('복구 코드 (예: AB12C-3D4E5)\n복구 코드가 없으면 비밀번호를 찾을 수 없어요'); if (!rc) return;
+    const nw = this.ask('새 비밀번호 (8자 이상, 글자+숫자)'); if (!nw) return; const e = this.strong(nw); if (e) { toast(e); return; }
+    if (this.ask('새 비밀번호 한 번 더') !== nw) { toast('새 비밀번호가 서로 달라요'); return; }
+    const r = await ACCT.call({ op: 'reset', nick, rc, nk: await ACCT.kdf(nick, nw) });
+    if (!r.ok) { toast(this.err(r), 3500); sfx('error'); return; }
+    ACCT.set(r); toast(`비밀번호를 새로 정했어요 · 남은 복구 코드 ${r.rcLeft}개`, 4000); try { const n = $('#nameIn'); n.value = ACCT.nick; n.disabled = true; $('#acctOut').classList.add('hidden'); $('#acctIn').classList.remove('hidden'); $('#acctName').textContent = '로그인: ' + ACCT.nick; } catch (e) { }
+  },
+  // ---------- 관리자: 접속 기록 ----------
+  EV: { join: '방 접속', login: '로그인', 'login-fail': '로그인 실패', 'login-2fa': '2단계 코드 요청', 'login-locked': '잠긴 계정 시도', reg: '가입', logout: '로그아웃', del: '계정 삭제', reset: '비번 재설정', 'reset-fail': '재설정 실패', totpOn: '2단계 켬', totpOff: '2단계 끔', revokeAll: '전체 로그아웃', pw: '비번 변경', 'pw-fail': '비번 변경 실패', 'del-fail': '삭제 실패' },
+  async log(days = 3, q = '') {
+    if (!ADMIN.ast || !ACCT.on) { toast('관리자 로그인이 필요해요'); return; }
+    const r = await ADMIN.srvCall({ op: 'log', ast: ADMIN.ast, nick: ACCT.nick, days, q }); if (!r || !r.ok) { toast(r && r.err === 'ses' ? '관리자 세션이 만료됐어요 — 다시 관리자 로그인' : '기록을 못 불러왔어요'); return; }
+    const f = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    const L = [
+      { ic: '', t: '기간: 오늘~3일', p: days === 3 ? '보는 중' : '', fn: () => setTimeout(() => this.log(3, q), 30) },
+      { ic: '', t: '기간: 7일', p: days === 7 ? '보는 중' : '', fn: () => setTimeout(() => this.log(7, q), 30) },
+      { ic: '', t: '기간: 30일', p: days === 30 ? '보는 중' : '', fn: () => setTimeout(() => this.log(30, q), 30) },
+      { ic: '', t: q ? `검색 해제 (${q})` : '닉네임으로 검색', p: '', fn: () => setTimeout(() => { const s = q ? '' : this.ask('찾을 닉네임 (일부만 써도 돼요)'); if (s === null) return; this.log(days, s); }, 30) },
+      ...r.L.slice(0, 200).map(e => ({ ic: '', t: `${f(e[0])} · ${e[2] || '?'} · ${this.EV[e[1]] || e[1]}${e[3] ? ' ' + e[3] : ''}`, p: '', d: `${e[6] || '?'}${e[5] ? ' · ' + e[5] : ''} · 기기표시 ${e[4] || '-'}`, dis: true, disMsg: '기록' })),
+    ];
+    UI.openMenu('접속 기록 (관리자만)', `최근 ${days}일 · 기록 ${r.n}건 · 접속한 사람 ${r.users}명${q ? ` · "${escHtml(q)}" 검색` : ''}<br><small>IP는 저장하지 않고 알아볼 수 없게 바꾼 표시만 남겨요 (같은 기기인지 구별용)</small>`, L);
+  },
+};
+{
+  // 로그인: 2단계 인증 코드가 필요하면 물어보고 다시 보낸다
+  const _call = ACCT.call;
+  ACCT.call = async function (o, ms) {
+    let r = await _call.apply(this, arguments);
+    if (o && o.op === 'login' && r && r.err === 'otp') { const c = SEC.code(SEC.ask('2단계 인증: 인증 앱의 6자리 숫자\n(폰을 잃어버렸으면 복구 코드)')); if (c) r = await _call.call(this, Object.assign({}, o, c), ms); }
+    return r;
+  };
+  const _et = ACCT.errTxt; ACCT.errTxt = function (r) { if (r && ['otp', 'otpbad', 'rc', 'confirm', 'slow'].includes(r.err)) return SEC.err(r); if (r && r.err === 'pw' && r.left != null) return `비밀번호가 틀렸어요 (남은 시도 ${r.left} · 다 틀리면 잠겨요)`; return _et.apply(this, arguments); };
+  // 새 가입: 더 강한 비밀번호
+  const _rg = ACCT.register; ACCT.register = async function (nick, pw) { const e = SEC.strong(pw); if (e) return { err: 'x', msg: e }; return _rg.apply(this, arguments); };
+  // 로비: 비밀번호 찾기 버튼
+  const addForgot = () => { try { const row = $('#acctOut'); if (row && !$('#acctForgot')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'acctForgot'; b.className = 'btn b3'; b.textContent = '비번 찾기'; b.style.cssText = 'flex:0 0 auto;min-width:68px;font-size:12px'; b.onclick = () => SEC.forgot(); row.appendChild(b); } } catch (e) { } };
+  const _il = ACCT.initLobby; ACCT.initLobby = function () { const r = _il.apply(this, arguments); addForgot(); return r; };
+  addForgot(); // 로비는 이 코드보다 먼저 만들어지므로 바로 한 번 붙인다
+  // 폰 앱: 계정 · 보안 / 관리자: 접속 기록
+  LIFE2.reg({ key: 'secapp', phone() {
+    const L = []; if (ACCT.on) L.push({ ic: '', t: '계정 · 보안 (설정)', p: 0, d: '2단계 인증 · 복구 코드 · 비번 · 기기 · 삭제', fn: () => setTimeout(() => SEC.open(), 30) });
+    if (ADMIN.ast) L.push({ ic: '', t: '접속 기록 (관리자)', p: 0, d: '누가 언제 접속했는지', fn: () => setTimeout(() => SEC.log(3), 30) });
+    return L;
+  } });
+}
+
+// ================= 실내 = 실제 건물 자리 =================
+// 예전엔 건물에 들어가면 맵 밖 별도 공간(x 6200~)으로 순간이동했다. 이제 실내가 그 건물이 서 있는 바로 그 자리, 그 높이에 만들어진다.
+// · 실내 크기는 건물 외벽 안에 맞춘다 · 들어가 있는 동안 그 건물 외벽 충돌은 꺼 두고(안에서 움직일 수 있게), 나오면 되돌린다
+// · 다른 사람도 내가 실제 그 건물 안에 있는 것으로 보인다 (밖에서는 외벽에 가려 안 보임)
+// 문제가 생기면 INPLACE = false 로 예전 방식(별도 공간)으로 돌아간다.
+const INPLACE = true;
+if (INPLACE) {
+  const _slot = INTERIOR.slot;
+  INTERIOR.slot = function (b) { if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.z)) return _slot.apply(this, arguments); const y = Number.isFinite(b.y0) ? b.y0 : groundHeight(b.x, b.z); return { x: b.x, y: y + 0.06, z: b.z }; };
+  const OFF = []; // 꺼 둔 외벽 충돌 상자
+  const shellOff = b => {
+    shellOn(); const x0 = b.x - b.w / 2 - 0.6, x1 = b.x + b.w / 2 + 0.6, z0 = b.z - b.d / 2 - 0.6, z1 = b.z + b.d / 2 + 0.6;
+    for (const c of COLLIDERS) { if (c.circle || c.type === 'int' || c._off) continue; if (c.x0 >= x0 && c.x1 <= x1 && c.z0 >= z0 && c.z1 <= z1 && (c.x1 - c.x0) * (c.z1 - c.z0) > 4) { c._off = [c.y0, c.y1]; c.y0 = -99999; c.y1 = -99998; OFF.push(c); } }
+  };
+  const shellOn = () => { while (OFF.length) { const c = OFF.pop(); if (c._off) { c.y0 = c._off[0]; c.y1 = c._off[1]; c._off = null; } } };
+  const _en = INTERIOR.enter; INTERIOR.enter = function (b) { const was = this.cur; const r = _en.apply(this, arguments); try { if (this.cur && this.cur !== was && this.cur.b) shellOff(this.cur.b); } catch (e) { } return r; };
+  const _dp = INTERIOR.dispose; INTERIOR.dispose = function (keep) { const r = _dp.apply(this, arguments); if (!keep) shellOn(); return r; };
+}
