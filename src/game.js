@@ -10175,7 +10175,7 @@ const LAW = {
     if (ADMIN.on) ADMIN.adminTick(dt);
     if (this.esc) { const E = this.esc, pr = E.pr; const inside = ME.x > pr.x0 && ME.x < pr.x1 && ME.z > pr.z0 && ME.z < pr.z1; if ((G.t > E.until && !inside) || G.t > E.until + 60 || ME.jail) this.restoreDoors(); }
     if (ME.jail) {
-      const j = ME.jail; ME.hp = Math.max(ME.hp, 100); ME.dead = false; if (ADMIN.on) { this.release('관리자는 수감되지 않는다'); return; }
+      const j = ME.jail; ME.hp = Math.max(ME.hp, 100); ME.dead = false; if (ADMIN.on && !ADMIN.card) { this.release('관리자는 수감되지 않는다'); return; }
       const c = this.cellOf(j); if (!c) { this.release(); return; }
       // 감방 밖으로 나가면(벽 끼임·순간이동 등) 감방으로 되돌린다
       if (ME.x < c.x0 - 0.6 || ME.x > c.x1 + 0.6 || ME.z < c.z0 - 0.7 || ME.z > c.z1 + 0.6 || Math.abs(ME.y - groundHeight(c.x, c.z)) > 3) this.putInCell(c);
@@ -10228,7 +10228,7 @@ if (ADMIN.enabled()) {
     ADMIN.busy = true; btn.disabled = true; ADMIN.lobbyMsg('busy', '비밀번호 확인 중…');
     const r = await ADMIN.tryPw(pw), sk = r.sk; ADMIN.busy = false; btn.disabled = false; inp.value = '';
     if (r.locked) { ADMIN.sk = null; ADMIN.pre = false; try { sfx('error'); } catch (e) { } ADMIN.lockUI(); }
-    else if (sk) { ADMIN.sk = sk; ADMIN.pre = true; inp.placeholder = '✓ 확인됨'; ADMIN.lobbyMsg('ok', '비밀번호 확인 완료 — 게임에 들어가면 관리자 모드가 켜져요'); }
+    else if (sk) { ADMIN.sk = sk; ADMIN.pre = true; inp.placeholder = '✓ 확인됨'; ADMIN.lobbyMsg('ok', '비밀번호 확인 완료 — 게임에 들어가면 폰에 관리자 신분증이 생겨요'); }
     else { ADMIN.sk = null; ADMIN.pre = false; ADMIN.lobbyMsg('err', `비밀번호가 틀렸어요 (남은 시도 ${r.left}회)`); try { sfx('error'); } catch (e) { } }
   };
   ADMIN.lockUI(); // 새로고침해도 잠금 유지
@@ -27959,7 +27959,7 @@ const SEC = {
     ACCT.set(r); toast(`비밀번호를 새로 정했어요 · 남은 복구 코드 ${r.rcLeft}개`, 4000); try { const n = $('#nameIn'); n.value = ACCT.nick; n.disabled = true; $('#acctOut').classList.add('hidden'); $('#acctIn').classList.remove('hidden'); $('#acctName').textContent = '로그인: ' + ACCT.nick; } catch (e) { }
   },
   // ---------- 관리자: 접속 기록 ----------
-  EV: { join: '방 접속', login: '로그인', 'login-fail': '로그인 실패', 'login-2fa': '2단계 코드 요청', 'login-locked': '잠긴 계정 시도', reg: '가입', logout: '로그아웃', del: '계정 삭제', reset: '비번 재설정', 'reset-fail': '재설정 실패', totpOn: '2단계 켬', totpOff: '2단계 끔', revokeAll: '전체 로그아웃', pw: '비번 변경', 'pw-fail': '비번 변경 실패', 'del-fail': '삭제 실패' },
+  EV: { join: '방 접속', login: '로그인', 'login-fail': '로그인 실패', 'login-2fa': '2단계 코드 요청', 'login-locked': '잠긴 계정 시도', reg: '가입', logout: '로그아웃', del: '계정 삭제', reset: '비번 재설정', 'reset-fail': '재설정 실패', totpOn: '2단계 켬', totpOff: '2단계 끔', revokeAll: '전체 로그아웃', pw: '비번 변경', 'pw-fail': '비번 변경 실패', 'del-fail': '삭제 실패', 'admin-del': '관리자가 계정 삭제' },
   async log(days = 3, q = '') {
     if (!ADMIN.ast || !ACCT.on) { toast('관리자 로그인이 필요해요'); return; }
     const r = await ADMIN.srvCall({ op: 'log', ast: ADMIN.ast, nick: ACCT.nick, days, q }); if (!r || !r.ok) { toast(r && r.err === 'ses' ? '관리자 세션이 만료됐어요 — 다시 관리자 로그인' : '기록을 못 불러왔어요'); return; }
@@ -27992,7 +27992,7 @@ const SEC = {
   // 폰 앱: 계정 · 보안 / 관리자: 접속 기록
   LIFE2.reg({ key: 'secapp', phone() {
     const L = []; if (ACCT.on) L.push({ ic: '', t: '계정 · 보안 (설정)', p: 0, d: '2단계 인증 · 복구 코드 · 비번 · 기기 · 삭제', fn: () => setTimeout(() => SEC.open(), 30) });
-    if (ADMIN.ast) L.push({ ic: '', t: '접속 기록 (관리자)', p: 0, d: '누가 언제 접속했는지', fn: () => setTimeout(() => SEC.log(3), 30) });
+    if (ADMIN.ast) L.push({ ic: '', t: '관리자 신분증', p: 0, d: ADMIN.on ? '권한 사용 중 · 누르면 관리 메뉴' : '꺼내면 관리자 권한 · 석방 · 접속 기록 · 계정 삭제', fn: () => setTimeout(() => IDCARD.open(), 30) });
     return L;
   } });
 }
@@ -28014,4 +28014,47 @@ if (INPLACE) {
   const shellOn = () => { while (OFF.length) { const c = OFF.pop(); if (c._off) { c.y0 = c._off[0]; c.y1 = c._off[1]; c._off = null; } } };
   const _en = INTERIOR.enter; INTERIOR.enter = function (b) { const was = this.cur; const r = _en.apply(this, arguments); try { if (this.cur && this.cur !== was && this.cur.b) shellOff(this.cur.b); } catch (e) { } return r; };
   const _dp = INTERIOR.dispose; INTERIOR.dispose = function (keep) { const r = _dp.apply(this, arguments); if (!keep) shellOn(); return r; };
+}
+
+// ================= 관리자 신분증 (관리자 모드 대신) =================
+// · "관리자 모드 ON/OFF" 버튼 · 관리자 옷 · 무한 돈 · 모든 무기 자동 지급을 없앴다. 관리자 계정도 평소엔 보통 시민처럼 산다(체포·수감도 된다).
+// · 관리자 인증이 되면 폰에 "관리자 신분증"이 생긴다. 신분증으로: 권한 꺼내기/넣기 · 관리 메뉴(비행·텔레포트·차량·무기·날씨·추방 등)
+//   · 감옥에서 즉시 석방 · 다른 사람 접속 기록 보기 · 다른 계정 삭제
+const IDCARD = {
+  card: true,
+  open() {
+    const A = ADMIN; if (!A.ast) { toast('관리자 인증이 필요해요'); return; }
+    const L = [];
+    if (ME.jail) L.push({ ic: '', t: '신분증 제시 — 즉시 석방', p: '', d: '교도관에게 관리자 신분증을 보여 준다', fn: () => { LAW.release('관리자 신분증 확인 — 즉시 석방'); } });
+    L.push(A.on
+      ? { ic: '', t: '관리 메뉴 열기', p: '', d: '비행 · 속도 · 회복 · 수배 해제 · 시간 · 날씨 · 차량 · 무기 · 텔레포트 · 추방', fn: () => setTimeout(() => A.panel(), 30) }
+      : { ic: '', t: '신분증 꺼내기 (권한 사용)', p: '', d: '체력 무한 · 체포 면제 · 관리 메뉴 · 방장 권한', fn: () => setTimeout(() => this.on(), 30) });
+    if (A.on) L.push({ ic: '', t: '신분증 넣기 (보통 시민으로)', p: '', d: '권한을 끄고 평범하게 플레이', fn: () => this.off() });
+    L.push({ ic: '', t: '접속 기록', p: '', d: '누가 언제 로그인·접속했는지 (30일)', fn: () => setTimeout(() => SEC.log(3), 30) });
+    L.push({ ic: '', t: '계정 삭제 (다른 사람)', p: '', d: '닉네임으로 계정을 영구 삭제', fn: () => setTimeout(() => this.udel(), 30) });
+    UI.openMenu('관리자 신분증', `<b>${escHtml(ACCT.nick || ME.name)}</b> · Sebellion 연합 관리자<br>${A.on ? '<b style="color:#4fd18b">권한 사용 중</b>' : '<b style="color:#9a958a">신분증 보관 중 — 보통 시민</b>'}`, L);
+  },
+  on() {
+    const A = ADMIN; if (A.on) return; A.sk = A.sk || A._sk2; if (!A.sk) { toast('관리자 비밀번호를 다시 확인해 주세요'); setTimeout(() => A.login(), 30); return; }
+    A.on = true; A.pre = false; A._sk2 = A.sk; try { A.announce(); } catch (e) { } try { A.beginProgress(); } catch (e) { } try { A.wsSync(); } catch (e) { }
+    toast('관리자 신분증을 꺼냈다 — 권한 사용 중', 2600); sfx('ui');
+  },
+  off() {
+    const A = ADMIN; if (!A.on) return; A._sk2 = A.sk; A.on = false; A.ready = false; A.pending = false; ME.god = false; ME.fly = false; ME.speedMul = 1; ME.vy = 0;
+    try { A.wsSync(); } catch (e) { } try { A.hideStatus(); } catch (e) { } toast('신분증을 넣었다 — 보통 시민', 2400); sfx('ui');
+  },
+  async udel() {
+    const A = ADMIN; const t = SEC.ask('삭제할 계정 닉네임'); if (!t) return; if (SEC.ask(`"${t}" 계정을 영구 삭제합니다. 되돌릴 수 없어요.\n확인하려면 닉네임을 한 번 더 입력하세요`) !== t) { toast('취소했어요'); return; }
+    const r = await A.srvCall({ op: 'udel', ast: A.ast, nick: ACCT.nick, target: t });
+    toast(r && r.ok ? `"${t}" 계정을 삭제했어요` : r && r.err === 'noacct' ? '그런 계정이 없어요' : r && r.err === 'ses' ? '관리자 세션 만료 — 다시 인증해 주세요' : '삭제 실패', 3500);
+  },
+};
+{
+  const A = ADMIN; A.card = true;
+  // 인증되면 바로 권한을 켜지 않는다 → 신분증만 받는다 (옷·돈·무기 자동 지급 없음)
+  A.enter = function () { if (!this.ast) { toast('관리자 로그인이 필요해요'); return; } this._sk2 = this.sk; this.pre = false; toast('관리자 인증 완료 — 폰 > 관리자 신분증', 3200); };
+  A.autoLogin = function () { if (this.sk && this.ast && !this.on) { this._sk2 = this.sk; this.pre = false; } };
+  A.toggle = function () { IDCARD.open(); };
+  A.hud = function () { const b = $('#admToggle'); if (b) b.remove(); };
+  A.open = function () { if (!this.enabled()) { toast('관리자 기능이 없는 빌드'); return; } if (this.ast) IDCARD.open(); else this.login(); };
 }
