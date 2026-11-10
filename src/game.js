@@ -9447,7 +9447,7 @@ const UI = {
     // 휴대폰 탭: 주요 · 생활 · 사회 · 설정
     const TAB_OF = t => /^Absolute$|재벌 랭킹|직업|경력|의뢰|장소|지도|차 부르기|택시|튜토리얼|가이드|즐겨찾기|집으로|근무 기록|알바 공고|채용|이력서|자격증|부동산|교통|도움말/.test(t) ? 'main' : /구급|도시락|반려|춤|시점|저장|사진|가방|금융|가계부|목표|알람|쇼핑|건강|놀거리|도시 정보|꾸미기|내 기록/.test(t) ? 'life' : /정치|일보|도시 생활|커뮤니티|랭킹|업적|현상금|신고|초대|문자|알림 센터|친구 목록|위치 공유|사람 찾기|감정 표현|치안/.test(t) ? 'social' : 'set';
     const TABS = [['main', '주요'], ['life', '생활'], ['social', '사회'], ['set', '설정']];
-    this.openMenu('' + PH.n, desc, ALL.filter(it => TAB_OF(it.t) === tab), { phone: PH.id, after: box => {
+    this.openMenu('' + PH.n, desc, (typeof PHGROUP !== 'undefined' ? PHGROUP.apply(ALL) : ALL).filter(it => TAB_OF(it.t) === tab), { phone: PH.id, after: box => {
       // 폰 홈화면: 상태바(시계·신호·배터리) + 앱 그리드 + 하단 독(탭·닫기)
       const hh = String(Math.floor(G.time) % 24).padStart(2, '0'), mm = String(Math.floor((G.time % 1) * 60)).padStart(2, '0');
       const top = document.createElement('div'); top.innerHTML = `<div class="phbar"><span>${PH.n}</span><i>${G.online ? '▂▄▆█' : '▂'} ${IS_TOUCH ? '' : ''}</i></div><div class="phclock"><b>${hh}:${mm}</b><small>${fmtMoney(CARD.bal)} · ${G.online ? `${G.players.size + 1}명 접속` : '혼자 플레이'}</small></div>`;
@@ -22264,7 +22264,7 @@ const BOMB2 = {
       if (this.near(f.x, f.z, 160)) { const n = Math.min(4, Math.floor(dt * 55 * fin + Math.random())); for (let k = 0; k < n; k++) { const a = rnd(0, TAU), r = Math.sqrt(Math.random()) * f.R; FX.fire(f.x + Math.cos(a) * r, f.y + 0.05, f.z + Math.sin(a) * r, rnd(0.8, 1.5)); } if (Math.random() < dt * 3) FX.smoke(f.x + rnd(-1, 1), f.y + 1.2, f.z + rnd(-1, 1), 0.12, 1.2); }
       if ((f.dT -= dt) <= 0) { f.dT = 0.5; const hot = (x, y, z) => Math.hypot(x - f.x, z - f.z) < f.R && y > f.y - 1 && y < f.y + 2.2;
         if (!ME.dead && !ME.vehicle && hot(ME.x, ME.y, ME.z)) { ME.takeDamage(9, f.by === ME.id ? 'n' : f.by, 'fire'); if (Math.random() < 0.3) toast('뜨거워! 불 밖으로 나가자', 1000); }
-        if (G.isHost || !G.online) { for (const p of PEDS) { if (p.state === 'dead' || p.state === 'parked') continue; if (hot(p.x, p.y || f.y, p.z)) { pedDamage(p, 10, f.by, { kind: 'gun' }); if (p.state !== 'dead') { p.state = 'flee'; p.timer = 5; p.fx = f.x; p.fz = f.z; } } } for (const a of ANIMALS) if (a.state !== 'dead' && hot(a.x, a.y ?? f.y, a.z)) animalDamage(a, 10, f.by); }
+        if (G.isHost || !G.online) { for (const p of PEDS) { if (p.state === 'dead' || p.state === 'parked') continue; if (hot(p.x, p.y || f.y, p.z)) { pedDamage(p, 10, f.by, { kind: 'fire' }); if (p.state !== 'dead') { p.state = 'flee'; p.timer = 5; p.fx = f.x; p.fz = f.z; } } } for (const a of ANIMALS) if (a.state !== 'dead' && hot(a.x, a.y ?? f.y, a.z)) animalDamage(a, 10, f.by); }
         for (const v of vehicles.values()) if (v.ctrl === 'local' && !v.dead && Math.hypot(v.x - f.x, v.z - f.z) < f.R + 1) v.damage(40, f.by); }
       if (f.t > f.D) { scene.remove(f.L); this.fires.splice(i, 1); } }
   },
@@ -25090,7 +25090,7 @@ body.touch #admToggle{top:8px!important;right:58px!important}
         f.dT = 0.5; const hot = (x, y, z) => Math.hypot(x - f.x, z - f.z) < f.R && y > f.y - 1 && y < f.y + 2.2;
         if (!ME.dead && !ME.vehicle && hot(ME.x, ME.y, ME.z)) { ME.takeDamage(9, f.by === ME.id ? 'n' : f.by, 'fire'); if (Math.random() < 0.3) toast('뜨거워! 불 밖으로 나가자', 1000); }
         if (G.isHost || !G.online) {
-          for (const p of PEDS) { if (p.state === 'dead' || p.state === 'parked') continue; if (hot(p.x, p.y || f.y, p.z)) { pedDamage(p, 10, f.by, { kind: 'gun' }); if (p.state !== 'dead') { p.state = 'flee'; p.timer = 5; p.fx = f.x; p.fz = f.z; } } }
+          for (const p of PEDS) { if (p.state === 'dead' || p.state === 'parked') continue; if (hot(p.x, p.y || f.y, p.z)) { pedDamage(p, 10, f.by, { kind: 'fire' }); if (p.state !== 'dead') { p.state = 'flee'; p.timer = 5; p.fx = f.x; p.fz = f.z; } } }
           for (const a of ANIMALS) if (a.state !== 'dead' && hot(a.x, a.y ?? f.y, a.z)) animalDamage(a, 10, f.by);
         }
         for (const v of vehicles.values()) if (v.ctrl === 'local' && !v.dead && Math.hypot(v.x - f.x, v.z - f.z) < f.R + 1) v.damage(40, f.by);
@@ -27209,7 +27209,7 @@ if (window.__SBC) Object.assign(window.__SBC, { busFixI5: true });
   CB.CATS = [['', '전체'], ['tip', '제보'], ['pol', '정치'], ['job', '구인'], ['free', '자유'], ['qna', '질문'], ['brag', '자랑'], ['idea', '건의']];
   const txt = id => { try { const e = document.getElementById(id); return e ? e.textContent.trim() : ''; } catch (e) { return ''; } };
   const _pi = CB.phoneItem.bind(CB);
-  CB.phoneItem = function () { const o = _pi(); o.t = 'S-Net'; if (this.srv()) o.d = '도시의 인터넷 — 제보·정치·구인·자유'; return o; };
+  CB.phoneItem = function () { const o = _pi(); o.t = 'S-Net (커뮤니티)'; if (this.srv()) o.d = '도시의 인터넷 — 제보·정치·구인·자유'; return o; };
   const _l = CB.list.bind(CB);
   CB.list = function () { const p = _l(); try { $('#cbTitle').textContent = this.cat === 'tip' ? 'S-Net · 제보 (경찰 수사함)' : this.cat === 'pol' ? 'S-Net · 정치' : this.cat === 'job' ? 'S-Net · 구인' : 'S-Net'; } catch (e) { } return p; };
   const _b = CB.build.bind(CB);
@@ -27291,7 +27291,7 @@ const NTS = (typeof LIFE2 === 'undefined') ? null : LIFE2.reg({
     this.cpaUntil = G.day + 3; toast(`세무사 계약 · ${this.cpaUntil}일차까지 조사 확률이 크게 준다`, 3200); sfx('cash'); saveGame();
   },
   line() { return this.u > 0 ? `미신고 ${fmtMoney(this.u)} · 조사 확률 ${Math.round(this.chance() * 100)}%/일` : `세율 ${Math.round(this.rate() * 100)}% · 신고할 소득 없음`; },
-  phone() { return { ic: '', t: '국세청', p: 0, d: this.line(), fn: () => setTimeout(() => this.open(), 30) }; },
+  phone() { return { ic: '', t: '국세청 (세금 · 금융)', p: 0, d: this.line(), fn: () => setTimeout(() => this.open(), 30) }; },
   open() {
     const d = this.due();
     const desc = `세율 <b>${Math.round(this.rate() * 100)}%</b> (대통령 정책으로 바뀜) · 월급·임대료는 세금을 이미 떼고 들어온다.<br>` +
@@ -27336,3 +27336,233 @@ if (NTS && window.__SBC) window.__SBC.NTS = NTS;
     return r;
   };
 }
+
+// ================= 화상: 불에 닿으면 몸에 불이 붙고, 점점 검게 타다가 죽는다 =================
+// 불(화재 구역 · 화염병 · 불난 차 등 'fire' 피해)에 닿으면 불이 붙는다. 불은 저절로 꺼지지 않고 점점 세진다.
+// 끄는 법: 물에 들어가기. 몸은 탄 정도만큼 검게 변하고, 죽어도 그대로 검게 남는다.
+const BURN = {
+  list: new Set(), BLACK: null,
+  ignite(o, by) {
+    if (!o || (o === ME ? ME.dead : o.state === 'dead')) return;
+    const fresh = !(o.burn > 0); o.burn = Math.min(1, (o.burn || 0) + 0.25); o._burnBy = by || o._burnBy || 'n'; o._burnAcc = o._burnAcc || 0; this.list.add(o);
+    if (fresh && o === ME) { toast('몸에 불이 붙었다! 물로 뛰어들어!', 3000); sfx('error'); }
+  },
+  blacken(ch, k) {
+    if (!ch || !ch.root) return; if (!this.BLACK) this.BLACK = new THREE.Color(0x0d0b0a);
+    ch.root.traverse(m => {
+      if (!m.isMesh || !m.material || Array.isArray(m.material) || !m.material.color) return;
+      if (!m.userData.bOrig) { if (k <= 0) return; m.material = m.material.clone(); m.userData.bOrig = m.material.color.clone(); }
+      m.material.color.copy(m.userData.bOrig).lerp(this.BLACK, k);
+    });
+  },
+  out(o) { o.burn = 0; o._burnAcc = 0; this.list.delete(o); },
+  wet(o) { if (o === ME) return !!ME.swim; return !!o.swim || (typeof waterAt === 'function' && (() => { try { return waterAt(o.x, o.z); } catch (e) { return false; } })()); },
+  tick(dt) {
+    for (const o of this.list) {
+      const isMe = o === ME, dead = isMe ? ME.dead : o.state === 'dead';
+      if (!isMe && (!PEDS.includes(o))) { this.list.delete(o); continue; }
+      o._char = isMe ? ME.char : o.char; o._black = Math.max(o._black || 0, Math.min(0.92, (o.burn || 0) * 0.95));
+      this.blacken(o._char, o._black);
+      if (dead) { this.out(o); continue; }
+      if (this.wet(o)) { if (isMe) { toast('불이 꺼졌다', 2000); sfx('ui'); } this.out(o); continue; }
+      o.burn = Math.min(1, o.burn + dt * 0.04);
+      if (Math.random() < dt * 9) FX.fire(o.x + rnd(-0.25, 0.25), (o.y || 0) + rnd(0.3, 1.5), o.z + rnd(-0.25, 0.25), rnd(0.5, 0.9));
+      o._burnAcc += (3 + 10 * o.burn) * dt;
+      if (o._burnAcc >= 4) {
+        const d = o._burnAcc; o._burnAcc = 0;
+        if (isMe) ME.takeDamage(d, o._burnBy === ME.id ? 'n' : o._burnBy, 'burn');
+        else if (G.isHost || !G.online) { pedDamage(o, d, o._burnBy, { kind: 'burn' }); if (o.state !== 'dead' && o.state !== 'flee') { o.state = 'flee'; o.timer = 4; o.fx = o.x + rnd(-3, 3); o.fz = o.z + rnd(-3, 3); } }
+        else this.list.delete(o);
+      }
+    }
+    // 살아난 나: 검은 몸 되돌리기
+    if (ME.dead) ME._burnDied = true;
+    else if (ME._black > 0 && !(ME.burn > 0) && (ME._burnDied || ME.hp >= 95)) { ME._black = 0; ME._burnDied = false; this.blacken(ME.char, 0); } // 다시 살아나거나 다 나으면 원래 몸
+  },
+};
+{
+  const _td = ME.takeDamage;
+  ME.takeDamage = function (amt, from, w) { if (w === 'fire') BURN.ignite(ME, from); return _td.apply(this, arguments); };
+  const _pd = pedDamage;
+  pedDamage = function (p, amt, from, opts = {}) { if (opts && opts.kind === 'fire') BURN.ignite(p, from); return _pd.apply(this, arguments); };
+  const _psi = pedSetIdentity;
+  pedSetIdentity = function (p) { if (p) { BURN.out(p); if (p._black) { p._black = 0; BURN.blacken(p.char, 0); } } return _psi.apply(this, arguments); };
+  if (typeof LIFE2 !== 'undefined') LIFE2.reg({ key: 'burnx', tick(dt) { BURN.tick(dt); } });
+}
+
+// ================= 사망 = 전부 잃는다 (영구 사망) =================
+// 죽으면 돈·카드·예금·대출·아이템·무기·경력·자격증·평판·직업·레벨 등 캐릭터 진행이 전부 초기화된다. 이름과 기본 외형만 남는다.
+// (땅·건물 같은 월드 소유물은 따로 저장돼서 이 초기화에 포함되지 않는다)
+// 끄려면 PERMADEATH = false
+const PERMADEATH = true;
+const WIPE = {
+  on: false,
+  run() {
+    if (this.on || !PERMADEATH || ADMIN.on) return; this.on = true;
+    const o = { name: ME.name, outfit: (typeof WARDROBE !== 'undefined' && WARDROBE.base) || ME.outfit };
+    try {
+      if (ACCT.on) { ACCT.data = o; clearTimeout(ACCT._timer); ACCT._timer = 0; ACCT._t = 0; ACCT._last = ''; ACCT.push(o); }
+      else if (NET.wsMode && NET.pOn) { NET.pData = o; PSAVE._t = 0; PSAVE._last = ''; PSAVE._pv = o; PSAVE.flush(true); }
+      else localStorage.setItem('sbc3d_save', JSON.stringify(o));
+    } catch (e) { console.warn('wipe', e); }
+    setTimeout(() => {
+      try { const dl = $('#deathLoss'); if (dl) { const b = document.createElement('b'); b.textContent = '모든 것을 잃었다 — 돈·경력·자격증·평판까지. 새 인생으로 다시 시작한다'; dl.prepend(b); } $('#deathSub').textContent = '영구 사망'; } catch (e) { }
+    }, 400);
+    setTimeout(() => { try { if (ACCT.on) ACCT.beacon(); } catch (e) { } location.reload(); }, 9000);
+  },
+};
+{
+  const _die = ME.die;
+  ME.die = function () { const was = this.dead; const r = _die.apply(this, arguments); try { if (!was && this.dead) WIPE.run(); } catch (e) { } return r; };
+  const _sg = saveGame; saveGame = function () { if (WIPE.on) return; return _sg.apply(this, arguments); };
+}
+
+// ================= 건물 안 사람들: 층을 오가며 돌아다닌다 =================
+// 실내에 들어가면 손님·주민이 돌아다닌다. 높은 건물에서는 계단을 걸어 오르내리고, 엘리베이터를 타고 사라졌다가 다른 층에서 나온다.
+// 단층 건물은 문으로 들어오고 나간다. (실내는 내 화면에만 만들어지는 공간이라, 이 사람들도 내 화면에서만 움직인다)
+const INNPC = {
+  HOMES: ['house', 'villa', 'home'],
+  SAY: ['몇 층이었더라…', '엘리베이터 너무 느려', '계단으로 가자, 운동 삼아', '여기 처음 와 보네', '사람 많네', '아 깜빡했다', '화장실 어디지?', '잠깐 올라갔다 올게'],
+  fy(I, k) { return I.O.y + k * I.FH + 0.02; },
+  lane(I, k) { return k % 2 ? 'B' : 'A'; },
+  cx(I, L) { const S = I.ST; return L === 'A' ? (S.ax0 + S.ax1) / 2 : (S.bx0 + S.bx1) / 2; },
+  // k층에서 k+1층으로 오르는 계단: 아래 발판 · 계단 시작 z · 끝 z · 위 발판 (건물 기준 좌표)
+  flight(I, k) { const S = I.ST, L = this.lane(I, k), x = this.cx(I, L); return L === 'A' ? { x, z0: S.z1, z1: S.z0, bot: S.z1 + 0.6, top: S.z0 - 0.6 } : { x, z0: S.z0, z1: S.z1, bot: S.z0 - 0.6, top: S.z1 + 0.6 }; },
+  reserved(I, lx, lz) { const S = I.ST, H = I.SH; if (S && lx > S.bx0 - 0.6 && lz > S.z0 - 1.8 && lz < S.z1 + 1.8) return true; if (H && lx < H.x1 + 0.6 && lz < H.z1 + 1.9) return true; return false; },
+  point(I, k) {
+    const y = I.O.y + k * I.FH; const R = I.plats.filter(p => !p.ramp && p.x0 !== undefined && Math.abs(p.y - y) < 0.06 && (p.x1 - p.x0) > 1.6 && (p.z1 - p.z0) > 1.6); if (!R.length) return null;
+    const tot = R.reduce((s, r) => s + (r.x1 - r.x0) * (r.z1 - r.z0), 0);
+    for (let n = 0; n < 14; n++) { let a = Math.random() * tot, r = R[0]; for (const q of R) { a -= (q.x1 - q.x0) * (q.z1 - q.z0); if (a <= 0) { r = q; break; } } const x = rnd(r.x0 + 0.7, r.x1 - 0.7), z = rnd(r.z0 + 0.7, r.z1 - 0.7); if (!this.reserved(I, x - I.O.x, z - I.O.z)) return { x, z }; }
+    return null;
+  },
+  mk(I, k, at) {
+    const ch = new Character(randomOutfit(mulberry32((Math.random() * 1e9) | 0), 'civ'), { shadow: false }); ch.setWeapon && ch.setWeapon('fist'); scene.add(ch.root);
+    const p = at || this.point(I, k) || I.spawn; const w = { ch, k, x: p.x, z: p.z, y: this.fy(I, k), yaw: Math.random() * TAU, mode: 'idle', t: rnd(0.5, 4), tgt: null, then: null, st: 0, lx: p.x, lz: p.z };
+    ch.root.position.set(w.x, w.y, w.z); I.walk.push(w); return w;
+  },
+  spawn(I) {
+    I.walk = []; I.walkT = 0; if (!I || !I.b) return; const home = this.HOMES.includes(I.b.kind);
+    for (let k = I.lo; k <= I.hi; k++) { const n = home ? (Math.random() < 0.5 ? 1 : 0) : I.tall ? 2 : Math.max(2, Math.min(4, Math.round(I.W * I.D / 70))); for (let i = 0; i < n; i++) this.mk(I, k); }
+  },
+  clear(I) { if (!I || !I.walk) return; for (const w of I.walk) { const c = w.ch; scene.remove(c.root); if (c.nameTag) { disposeSprite(c.nameTag); c.nameTag = null; } if (c.bubble) { disposeSprite(c.bubble); c.bubble = null; } Character.all.delete(c); } I.walk = []; },
+  go(w, x, z, then) { w.tgt = { x, z }; w.then = then || null; w.mode = 'walk'; w.st = 0; w.lx = w.x; w.lz = w.z; },
+  decide(I, w) {
+    const r = Math.random(), L = (lx, lz) => ({ x: I.O.x + lx, z: I.O.z + lz });
+    if (I.tall && r < 0.32) {
+      const up = w.k < I.NF - 1 && (w.k === 0 || Math.random() < 0.5);
+      if (up) { const f = this.flight(I, w.k), p = L(f.x, f.bot); this.go(w, p.x, p.z, { stairs: 1, dir: 1 }); return; }
+      if (w.k > 0) { const f = this.flight(I, w.k - 1), p = L(f.x, f.top); this.go(w, p.x, p.z, { stairs: 1, dir: -1 }); return; }
+    }
+    if (I.lift && r < 0.45) { const p = L(I.SH.dx, I.SH.z1 + 1.0); this.go(w, p.x, p.z, { lift: 1 }); return; }
+    if (!I.tall && r < 0.12 && w.k === 0) { this.go(w, I.exit.x, I.exit.z - 0.4, { out: 1 }); return; }
+    const p = this.point(I, w.k); if (p) this.go(w, p.x, p.z); else { w.mode = 'idle'; w.t = rnd(2, 5); }
+  },
+  hide(w, t) { w.mode = 'gone'; w.t = t; w.ch.root.visible = false; },
+  arrive(I, w) { // 다시 나타나기: 계단 · 엘리베이터 · 정문으로
+    const L = (lx, lz) => ({ x: I.O.x + lx, z: I.O.z + lz }); let k = I.lo + Math.floor(Math.random() * (I.hi - I.lo + 1)), p = null;
+    if (I.lift && Math.random() < 0.5) p = L(I.SH.dx, I.SH.z1 + 1.0);
+    else if (I.tall) { if (k > 0) { const f = this.flight(I, k - 1); p = L(f.x, f.top); } else { const f = this.flight(I, 0); p = L(f.x, f.bot); } }
+    else { k = 0; p = { x: I.spawn.x, z: I.spawn.z }; }
+    w.k = k; w.x = p.x; w.z = p.z; w.y = this.fy(I, k); w.ch.root.visible = true; w.mode = 'idle'; w.t = 0.3;
+  },
+  update(I, dt) {
+    if (!I || !I.walk) return;
+    for (const w of I.walk) {
+      const ch = w.ch; let spd = 0;
+      if (w.mode === 'gone') { if ((w.t -= dt) <= 0) this.arrive(I, w); continue; }
+      if (w.mode === 'idle') { if ((w.t -= dt) <= 0) this.decide(I, w); }
+      else if (w.mode === 'walk') {
+        const dx = w.tgt.x - w.x, dz = w.tgt.z - w.z, d = Math.hypot(dx, dz);
+        if (d < 0.35) {
+          const th = w.then; w.then = null;
+          if (th && th.stairs) { const k0 = th.dir > 0 ? w.k : w.k - 1; const f = this.flight(I, k0); w.fl = { f, k0, dir: th.dir, s: 0, dur: Math.abs(f.z1 - f.z0) / 1.0 }; w.mode = 'stairs'; }
+          else if (th && th.lift) { w.mode = 'liftWait'; w.t = rnd(1.5, 3.5); }
+          else if (th && th.out) this.hide(w, rnd(10, 25));
+          else { w.mode = 'idle'; w.t = rnd(2, 7); if (Math.random() < 0.08 && Math.hypot(ME.x - w.x, ME.z - w.z) < 8) ch.say(pick(this.SAY), 3); }
+        } else {
+          spd = 1.25; const s = Math.min(d, spd * dt); let nx = w.x + dx / d * s, nz = w.z + dz / d * s;
+          try { const r = resolveCircle(nx, nz, 0.3, w.y + 0.3, 1.5); nx = r.x; nz = r.z; } catch (e) { }
+          w.x = nx; w.z = nz; w.yaw = dampAng(w.yaw, Math.atan2(dx, dz), 8, dt);
+          w.st += dt; if (w.st > 1.5) { if (Math.hypot(w.x - w.lx, w.z - w.lz) < 0.4) { w.mode = 'idle'; w.t = rnd(0.5, 2); w.then = null; } w.st = 0; w.lx = w.x; w.lz = w.z; }
+        }
+      }
+      else if (w.mode === 'stairs') {
+        const F = w.fl, f = F.f; F.s = Math.min(1, F.s + dt / F.dur); const u = F.dir > 0 ? F.s : 1 - F.s;
+        const lz = f.z0 + (f.z1 - f.z0) * u; w.x = I.O.x + f.x; w.z = I.O.z + lz; w.y = this.fy(I, F.k0) + I.FH * u; spd = 1.0;
+        w.yaw = Math.atan2(0, (f.z1 - f.z0) * F.dir);
+        if (F.s >= 1) {
+          w.k = F.dir > 0 ? F.k0 + 1 : F.k0; w.y = this.fy(I, w.k); const ez = F.dir > 0 ? f.top : f.bot; w.z = I.O.z + ez;
+          if (w.k < I.lo || w.k > I.hi) this.hide(w, rnd(6, 16)); else { w.mode = 'idle'; w.t = rnd(0.3, 1.2); }
+        }
+      }
+      else if (w.mode === 'liftWait') { if ((w.t -= dt) <= 0) this.hide(w, rnd(5, 14)); }
+      ch.root.position.set(w.x, w.y, w.z); ch.root.rotation.y = w.yaw;
+      const dm = Math.hypot(ME.x - w.x, ME.z - w.z); ch.setDetail && ch.setDetail(dm < 22);
+      ch.update(dt, { speed: spd, grounded: true, state: 'normal', idleLook: 0.2, work: false });
+    }
+  },
+};
+{
+  const _bld = INTERIOR.build; INTERIOR.build = function () { const I = _bld.apply(this, arguments); try { INNPC.spawn(I); } catch (e) { console.warn('innpc', e); } return I; };
+  const _sc = STAFF.clear; STAFF.clear = function (I) { try { INNPC.clear(I); } catch (e) { } return _sc.apply(this, arguments); };
+  const _su = STAFF.update; STAFF.update = function (I, dt) { const r = _su.apply(this, arguments); try { INNPC.update(I, dt); } catch (e) { } return r; };
+}
+
+// ================= 지하철 사람들 더 자연스럽게 =================
+// · 서로 겹치지 않게 비켜 간다 · 계단에서는 느려진다 · 사람마다 걷는 속도가 다르다 · 대합실에서 가끔 멈춰 폰을 본다
+if (typeof METRO !== 'undefined' && METRO.crowdTick) {
+  const _ct = METRO.crowdTick;
+  METRO.crowdTick = function (dt) {
+    const r = _ct.apply(this, arguments);
+    try {
+      const L = this.crowd; const s = this.cur;
+      for (const v of L) {
+        if (v.delay > 0 || !v.ch.root.visible) continue;
+        if (v._s0 === undefined) { v._s0 = (v.spd || 1.3) * rnd(0.85, 1.15); v._py = v.y; }
+        const vy = Math.abs(v.y - v._py) / Math.max(dt, 1e-3); v._py = v.y;
+        v.spd = v._s0 * (vy > 0.15 ? 0.68 : 1); // 계단: 천천히
+        if (v.moving && v.wait == null && !(v.pause > 0) && vy < 0.05 && Math.random() < dt * 0.025) { v.pause = rnd(1.5, 4); if (Math.random() < 0.3 && Math.hypot(ME.x - v.x, ME.z - v.z) < 10) v.ch.say(pick(['잠깐만…', '어 문자 왔네', '몇 분 남았지?', '출구가 몇 번이었더라']), 2.5); }
+      }
+      // 서로 비켜 가기 (같은 높이에 있는 사람끼리만)
+      for (let i = 0; i < L.length; i++) { const a = L[i]; if (a.delay > 0) continue;
+        for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (b.delay > 0 || Math.abs(a.y - b.y) > 0.8) continue;
+          const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d > 0.58 || d < 1e-4) continue;
+          const k = (0.58 - d) * 0.5, ux = dx / d, uz = dz / d; const aw = a.wait != null ? 0.25 : 1, bw = b.wait != null ? 0.25 : 1;
+          a.x -= ux * k * aw; a.z -= uz * k * aw; b.x += ux * k * bw; b.z += uz * k * bw;
+          if (s) { a.y = this.floor(s, a.x, a.z, a.y + 0.3); b.y = this.floor(s, b.x, b.z, b.y + 0.3); }
+          a.ch.root.position.set(a.x, a.y, a.z); b.ch.root.position.set(b.x, b.y, b.z);
+        }
+      }
+    } catch (e) { }
+    return r;
+  };
+}
+
+// ================= 휴대폰 앱 정리: 겹치는 기능을 하나로 묶는다 =================
+// 같은 일을 하는 앱이 여러 개라 헷갈리던 것을 폴더 하나로 합친다. 기능 자체는 그대로고, 들어가는 문만 하나로 줄인다.
+// · 구급상자 사용 · 도시락 먹기 → 가방에서 쓴다 (중복이라 뺌)
+const PHGROUP = {
+  DROP: /^구급상자 사용$|^도시락 먹기$/,
+  G: [
+    ['직업 · 경력', /^직업$|^근무 기록|^내 경력/, '지금 직업 · 근무 기록 · 경력'],
+    ['지도 · 장소 찾기', /^지도$|^장소 찾기|^즐겨찾기 장소/, '지도 · 길 안내 · 즐겨찾기'],
+    ['친구 · 초대', /^친구 초대|^친구 목록|^위치 공유|^사람 찾기/, '초대 · 친구 · 위치 공유 · 파티'],
+    ['정치 · 뉴스', /^정치 · 경제|^Sebellion 일보|^돌발 사건/, '정부 · 신문 · 돌발 사건'],
+    ['가이드 · 도움말', /^가이드$|^조작법|^인트로 다시 보기|^튜토리얼/, '가이드 · 조작법 · 인트로'],
+    ['문자 · 알림 센터', /^문자|^알림 센터/, '문자 · 알림'],
+    ['목표 · 내 기록', /^오늘의 목표|^내 기록/, '오늘의 목표 · 레벨 · 도감 · 탐험'],
+    ['치안 · 신고', /^치안 \(|^경찰 신고/, '수배 · 112 신고 · 기록'],
+  ],
+  apply(ALL) {
+    const list = ALL.filter(it => it && !this.DROP.test(it.t || '')); const out = []; const used = new Set();
+    for (const it of list) {
+      if (used.has(it)) continue; const g = this.G.find(([, re]) => re.test(it.t || ''));
+      if (!g) { out.push(it); continue; }
+      const mem = list.filter(x => g[1].test(x.t || '')); mem.forEach(x => used.add(x));
+      if (mem.length < 2) { out.push(it); continue; }
+      const alert = mem.map(x => x.d || '').find(d => /신고할 사건|선거 중|새 /.test(d));
+      out.push({ ic: '', t: g[0], p: 0, d: alert || g[2], fn: () => setTimeout(() => UI.openMenu(g[0], '', mem.map(x => Object.assign({}, x))), 30) });
+    }
+    return out;
+  },
+};
