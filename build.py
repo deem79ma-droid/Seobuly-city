@@ -120,7 +120,12 @@ def _minify(code):
     except Exception as e:
         print('압축 생략:', e); return code
 jsm = _minify(js)
-out = tpl.replace('/*__JS__*/', jsm)
+if '/*__JS__*/' in tpl:
+    out = tpl.replace('/*__JS__*/', jsm, 1)
+elif '/*__GAME_JS__*/' in tpl:
+    out = tpl.replace('/*__GAME_JS__*/', jsm, 1)
+else:
+    raise SystemExit('template is missing /*__JS__*/ (or /*__GAME_JS__*/)')
 # ================= 보안: CDN 파일 무결성(SRI) + 콘텐츠 보안 정책(CSP) =================
 # SRI: 빌드할 때 CDN 파일을 받아 지문(sha384)을 찍어 둔다 → CDN 파일이 바뀌거나 조작되면 브라우저가 실행을 거부한다.
 #      (빌드하는 곳이 인터넷에 못 붙으면 SRI만 빼고 정상 빌드. SRI=0 으로 끌 수 있다)
@@ -184,6 +189,33 @@ CSP = '; '.join([
 ])
 if os.environ.get('CSP') == '0': CSP = ''
 out = out.replace('<meta http-equiv="Content-Security-Policy" content="__CSP__">\n', ('<meta http-equiv="Content-Security-Policy" content="%s">\n' % CSP) if CSP else '')
+# 인라인 스크립트를 넣은 뒤 script-src 해시를 다시 찍는다.
+# 템플릿에 예전 배포본의 sha256이 그대로 있어도, 합쳐진 게임 코드와 맞춘다.
+def _csp_hashes(html):
+    bodies = re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', html, flags=re.S)
+    if not bodies:
+        raise SystemExit('no inline scripts to hash')
+    parts = []
+    for body in bodies:
+        digest = hashlib.sha256(body.encode('utf-8')).digest()
+        parts.append("'sha256-%s'" % base64.b64encode(digest).decode('ascii'))
+    return ' '.join(parts)
+def _rewrite_csp(html):
+    hashed = _csp_hashes(html)
+    def repl(m):
+        policy = re.sub(
+            r"script-src [^;]*",
+            "script-src 'self' " + hashed + " https://cdn.jsdelivr.net https://unpkg.com",
+            m.group(1),
+            count=1,
+        )
+        return 'content="' + policy + '"'
+    rewritten, n = re.subn(r'content="(default-src[^"]*)"', repl, html, count=1)
+    if n != 1 and os.environ.get('CSP') != '0':
+        raise SystemExit('CSP script-src hash was not rewritten')
+    return rewritten
+if os.environ.get('CSP') != '0':
+    out = _rewrite_csp(out)
 open(os.path.join(out_dir, 'index.html'), 'w', encoding='utf-8').write(out)
 # ---- 검색엔진/공유용 정적 파일 (og.png, robots.txt, sitemap.xml) → 배포 폴더로 복사 ----
 import shutil
