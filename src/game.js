@@ -6861,6 +6861,7 @@ function raycastWorld(o, d, maxD, opt = {}) {
   const test = (t, kind, ref, head) => { if (t !== null && t < best.t && t >= 0) best = { t, kind, ref, head }; };
   const near = (x, z) => { const px = x - o.x, pz = z - o.z; const along = px * d.x + pz * d.z; if (along < -3 || along > maxD + 3) return false; const lat = Math.abs(px * d.z - pz * d.x); return lat < 4; };
   for (const p of PEDS) { if (p.state === 'dead' || p.state === 'parked' || !near(p.x, p.z)) continue; test(raySphere(o, d, p.x, p.y + 1.63, p.z, 0.16), 'ped', p, true); test(raySphere(o, d, p.x, p.y + 1.18, p.z, 0.32), 'ped', p); test(raySphere(o, d, p.x, p.y + 0.55, p.z, 0.3), 'ped', p); }
+  if (typeof REPTILIANS !== 'undefined') for (const rp of REPTILIANS.list) { if (rp.state === 'dead' || !near(rp.x, rp.z)) continue; test(raySphere(o, d, rp.x, rp.y + 1.55, rp.z, 0.16), 'reptile', rp, true); test(raySphere(o, d, rp.x, rp.y + 0.95, rp.z, 0.28), 'reptile', rp); }
   for (const a of ANIMALS) { if (a.state === 'dead' || !near(a.x, a.z)) continue; const S = a.S; const r = S.biped ? S.h * 0.4 : Math.max(S.body[1], S.body[2]) * 0.6; test(raySphere(o, d, a.x, a.y + (S.biped ? S.h * 0.5 : S.leg + S.body[1] * 0.4), a.z, r), 'animal', a); if (!S.biped) { const fx = Math.sin(a.yaw) * S.body[0] * 0.35, fz = Math.cos(a.yaw) * S.body[0] * 0.35; test(raySphere(o, d, a.x + fx, a.y + S.leg + S.body[1] * 0.4, a.z + fz, r), 'animal', a); test(raySphere(o, d, a.x - fx, a.y + S.leg + S.body[1] * 0.4, a.z - fz, r), 'animal', a); } }
   for (const [id, rp] of G.players) { if (id === ME.id || rp.dead || rp.veh || !sameSpace(rp) || !near(rp.x, rp.z)) continue; test(raySphere(o, d, rp.x, rp.y + 1.63, rp.z, 0.16), 'player', rp, true); test(raySphere(o, d, rp.x, rp.y + 1.18, rp.z, 0.32), 'player', rp); test(raySphere(o, d, rp.x, rp.y + 0.55, rp.z, 0.3), 'player', rp); }
   if (opt.self) { test(raySphere(o, d, ME.x, ME.y + 1.2, ME.z, 0.35), 'me', ME); }
@@ -6895,6 +6896,7 @@ function dealDamage(tg, amt, from, opts = {}) {
   }
   if (tg.kind === 'ped') { if (G.isHost) pedDamage(PEDS[tg.id], amt, from, opts); else { NET.send({ t: 'pdmg', id: tg.id, amt, from, k: opts.kind, w: opts.w }); const p = PEDS[tg.id]; if (p) { p.act = 'hit'; p.actT = 0; } } return; }
   if (tg.kind === 'animal') { if (G.isHost) animalDamage(ANIMALS[tg.id], amt, from, opts); else NET.send({ t: 'admg', id: tg.id, amt, from }); return; }
+  if (tg.kind === 'reptile') { if (typeof REPTILIANS !== 'undefined') REPTILIANS.hurt(tg.id, amt); return; }
   if (tg.kind === 'veh') { const v = vehicles.get(tg.id); if (v) v.damage(amt, from); }
 }
 // 플레이어 피해 메시지 전송 (방장은 보내는 순간 사건 기록 → 신고 수사의 근거)
@@ -6971,6 +6973,7 @@ function tryAttack() {
     const dmg = shotDamage(w, !!h.head);
     if (h.kind === 'ped') { dealDamage({ kind: 'ped', id: h.ref.id }, dmg, ME.id, { kind: 'gun', w, head: !!h.head }); imp = 'blood'; anyHit = true; }
     else if (h.kind === 'animal') { dealDamage({ kind: 'animal', id: h.ref.id }, dmg, ME.id, { kind: 'gun', w, head: !!h.head }); imp = 'blood'; anyHit = true; }
+    else if (h.kind === 'reptile') { dealDamage({ kind: 'reptile', id: h.ref.id }, dmg, ME.id, { kind: 'gun', w, head: !!h.head }); imp = 'blood'; anyHit = true; }
     else if (h.kind === 'player') { dealDamage({ kind: 'player', id: h.ref.id }, dmg, ME.id, { kind: 'gun', w, head: !!h.head }); imp = 'blood'; anyHit = true; }
     else if (h.kind === 'veh') { h.ref.damage(dmg * 2.2, ME.id); anyHit = true; if (h.ref.driver && h.ref.driver !== ME.id && G.players.has(h.ref.driver) && Math.random() < 0.3) dealDamage({ kind: 'player', id: h.ref.driver }, dmg * 0.5, ME.id); if (h.ref.ai && !h.ref.dead) { const p = PEDS.find(q => q.state === 'parked'); } }
     FX.tracer(_m, h.p); FX.impact(h.p, imp);
@@ -6993,6 +6996,7 @@ function meleeResolve() {
   const consider = (x, z, kind, id, ref) => { const dx = x - ME.x, dz = z - ME.z; const d = Math.hypot(dx, dz); if (d > R + 0.4) return; const f = (dx * fx + dz * fz) / (d || 1); if (f < 0.45 && d > 0.8) return; if (d < bd) { bd = d; best = { kind, id, ref, x, z }; } };
   for (const p of PEDS) if (p.state !== 'dead' && p.state !== 'parked' && Math.abs((p.y ?? ME.y) - ME.y) < 2) consider(p.x, p.z, 'ped', p.id, p); // 층이 다르면(지하철 위·아래) 안 맞는다
   for (const a of ANIMALS) if (a.state !== 'dead' && Math.abs((a.y ?? ME.y) - ME.y) < 2.5) consider(a.x, a.z, 'animal', a.id, a);
+  if (typeof REPTILIANS !== 'undefined') for (const rp of REPTILIANS.list) if (rp.state !== 'dead' && Math.abs((rp.y ?? ME.y) - ME.y) < 2.5) consider(rp.x, rp.z, 'reptile', rp.id, rp);
   for (const [id, rp] of G.players) if (id !== ME.id && !rp.dead && !rp.veh && sameSpace(rp) && Math.abs(rp.y - ME.y) < 2) consider(rp.x, rp.z, 'player', id, rp);
   for (const v of vehicles.values()) if (v.mesh.visible && Math.abs((v.y ?? ME.y) - ME.y) < 3) for (const [cx, cz] of v.circles()) consider(cx, cz, 'veh', v.id, v);
   if (best) {
@@ -8954,7 +8958,7 @@ const NET = {
         for (const d of m.dyn) if (!vehicles.has(d[0])) { const v = new Vehicle(d[0], d[1], d[2], d[3], d[4], d[5], { owner: d[6] }); v.dyn = true; }
         for (const p of m.picks) if (!PICKUPS.has(p[0])) spawnPickup(p[1], p[2], p[3], p[0], LOOT.clean(p[4]));
         for (const s of m.seats) { const v = vehicles.get(s[0]); if (v) { v.driver = s[1]; v.passenger = s[2]; } }
-        toast(`${m.n}의 Absolute thing에 접속!`); UI.chatLine(null, `${m.n}님의 방에 접속했습니다`); this.updateRoomInfo(); break;
+        toast(`${m.n}의 Reptilian Attack에 접속!`); UI.chatLine(null, `${m.n}님의 방에 접속했습니다`); this.updateRoomInfo(); break;
       }
       case 'reid': { if (G.isHost) break; const nid = newTabId(); toast('같은 기기의 다른 탭과 겹쳐서 새 플레이어 ID로 접속'); ME.id = nid; G.myId = nid; this.hello(); break; }
       case 'bye': { const rp = G.players.get(m.f); if (!rp) break; if (!G.isHost) UI.chatLine(null, `${rp.name}님이 나갔습니다`); removeRemote(m.f); TAXI.removeOwnedBy(m.f); this.updateRoomInfo(); break; }
@@ -9705,7 +9709,7 @@ const SHARE = {
   share() {
     const link = inviteLink(G.room);
     if (navigator.share) { // 버튼을 누른 그 순간(사용자 제스처)에 바로 호출해야 안드로이드/아이폰 공유 창이 뜬다
-      navigator.share({ title: 'Absolute thing 3D', text: `Absolute thing 같이 하자! 방 코드 ${G.room} · 링크 누르면 바로 들어와`, url: link }).then(() => toast('공유 완료')).catch(e => { if (!e || e.name !== 'AbortError') this.copy(); });
+      navigator.share({ title: 'Reptilian Attack', text: `Reptilian Attack 같이 하자! 방 코드 ${G.room} · 링크 누르면 바로 들어와`, url: link }).then(() => toast('공유 완료')).catch(e => { if (!e || e.name !== 'AbortError') this.copy(); });
       return;
     }
     this.copy();
@@ -10794,7 +10798,7 @@ const ACCT = {
       $('#acctOut').classList.toggle('hidden', this.on); $('#acctIn').classList.toggle('hidden', !this.on);
       const n = $('#nameIn');
       if (this.on) {
-        n.value = this.nick; n.disabled = true; $('#acctName').innerHTML = ''; const b = document.createElement('b'); b.textContent = this.nick; $('#acctName').append('로그인: ', b, this.offline ? ' (서버 확인 못 함)' : '');
+        if (document.activeElement !== n && n.dataset.user !== '1') n.value = this.nick; n.disabled = true; $('#acctName').innerHTML = ''; const b = document.createElement('b'); b.textContent = this.nick; $('#acctName').append('로그인: ', b, this.offline ? ' (서버 확인 못 함)' : '');
         if (this.data && this.data.outfit && typeof preview !== 'undefined' && preview) { lobbyOutfit = Object.assign({}, this.data.outfit); preview.ch.setOutfit(lobbyOutfit); buildCustomizer($('#cust'), lobbyOutfit, o => preview.ch.setOutfit(o)); }
         msg(this.data ? `저장된 돈 ${fmtMoney(this.data.money || 0)} · 어느 기기에서든 이어서 해요` : '새 계정 — 지금부터 진행 상황이 서버에 저장돼요', '#7fd88a');
       } else { n.disabled = false; msg('닉네임 + 비밀번호로 가입하면 돈·집·옷·직업이 서버에 저장되고 멀티플레이를 할 수 있어요'); }
@@ -10972,7 +10976,7 @@ function initThree() {
 let preview = null, lobbyOutfit = null;
 function initLobby() {
   const sv = loadSave(); let q = 3; try { const s = localStorage.getItem('sbc3d_q'); if (s !== null) q = +s; else if (IS_TOUCH) q = ((navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4) ? 1 : 2; /* 기기 자동: 저사양 폰은 보통, 그 외 폰은 높음 */ } catch (e) { }
-  $('#qualIn').value = q; $('#nameIn').value = sv?.name || ('시민' + Math.floor(Math.random() * 900 + 100));
+  $('#qualIn').value = q; { const nameEl = $('#nameIn'); if (nameEl && document.activeElement !== nameEl && nameEl.dataset.user !== '1') nameEl.value = sv?.name || ('시민' + Math.floor(Math.random() * 900 + 100)); if (nameEl && !nameEl._lockName) { nameEl._lockName = 1; nameEl.addEventListener('input', () => { nameEl.dataset.user = '1'; }); } }
   lobbyOutfit = sv?.outfit || randomOutfit(); const rc = URLP.get('room'); if (rc) $('#codeIn').value = rc.toUpperCase();
   const cv = $('#preview'); const pr = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); pr.setPixelRatio(Math.min(2, devicePixelRatio)); pr.outputColorSpace = THREE.SRGBColorSpace; pr.toneMapping = THREE.ACESFilmicToneMapping; pr.toneMappingExposure = 1.0;
   const ps = new THREE.Scene(); const pc = new THREE.PerspectiveCamera(32, 3 / 4, 0.1, 50); pc.position.set(0, 1.25, 4.6); pc.lookAt(0, 0.95, 0);
@@ -11103,7 +11107,7 @@ async function loadWorld() {
   LAW.restore(sv && sv.law); // 수배·남은 형기는 새로고침해도 그대로
   NET.updateRoomInfo(); setInterval(() => NET.heartbeat(), 2000);
   NET.flush(); if (G.online && !G.isHost) NET.hello();
-  announce('Absolute thing', 'Event Plaza · ' + (G.online && G.isHost ? `방 코드 ${G.room}` : 'P 휴대폰 · E 상호작용'));
+  announce('Reptilian Attack', '렙틸리언이 구역을 지킨다 · ' + (G.online && G.isHost ? `방 코드 ${G.room}` : 'P 휴대폰 · E 상호작용'));
   _later.forEach(m => toast(m, 5000)); _later = [];
   if (G.online && G.isHost) {
     UI.chatLine(null, `//: 방코드 ${G.room}`);
@@ -12805,7 +12809,7 @@ const CINE_EV = {
     const sb = R.seoburi;
     C.play({
       col: '#ffd34a', shots: [
-        C.dolly([sb.cx + 900, 260, sb.cz + 420], [sb.cx + 380, 130, sb.cz + 160], [sb.cx, 60, sb.cz], null, 5.5, { title: 'Absolute thing', sub: '절대적인 무언가 · SEBELLION UNION', fov: 50 }),
+        C.dolly([sb.cx + 900, 260, sb.cz + 420], [sb.cx + 380, 130, sb.cz + 160], [sb.cx, 60, sb.cz], null, 5.5, { title: 'Reptilian Attack', sub: '렙틸리언 어택 · 파충류의 도시', fov: 50 }),
         reg('seoburi', 5, 230, 110, 0.9, 2.1),
         Object.assign(reg('plaza', 4, 110, 30, -0.6, 0.6), { pos: k => { const a = -0.6 + 1.2 * C.E(k); return [Math.sin(a) * 110, LAND + 25 + 70 * C.E(k), Math.cos(a) * 110]; }, at: { 1.5: () => FX.confetti(0, LAND + 30, 0) } }),
         reg('jiolle', 4, 170, 70, 2.2, 3.0),
@@ -12925,7 +12929,7 @@ const CINE_EV = {
   sleep() { CINE.eyes(true); },
   wake(alarm) { CINE.eyes(true); setTimeout(() => { CINE.eyes(false); if (alarm) CINE.card(`${CINE.esc(SLEEP.fmt ? SLEEP.fmt(G.time) : '')}<small>상쾌한 아침</small>`, 'cine-day', 2600); }, 450); },
   // 15) 새 날
-  newDay(d) { if (SLEEP.on) return; CINE.card(`${d}일차<small>${['일', '월', '화', '수', '목', '금', '토'][d % 7]}요일 · Absolute thing</small>`, 'cine-day', 3000); },
+  newDay(d) { if (SLEEP.on) return; CINE.card(`${d}일차<small>${['일', '월', '화', '수', '목', '금', '토'][d % 7]}요일 · Reptilian Attack</small>`, 'cine-day', 3000); },
   // 16) 대통령 당선 (모두에게)
   president(P) {
     const C = CINE, ai = P.ai, nm = ai ? 'AI 행정부' : P.name;
@@ -18005,7 +18009,7 @@ const QOL = {
     const L = this.baks(); UI.openMenu('저장 백업 (이 기기)', '10분마다 자동으로 3개까지 · 되돌리면 그 시점으로 다시 시작한다', L.length ? L.map((b, i) => ({ ic: '', t: `백업 ${i + 1} · ${new Date(b.t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`, p: '', d: `${b.d | 0}일차 · 두 번 누르면 이 백업으로 되돌리고 다시 시작`, fn: btn => { if (!LIFE2.confirm(btn, '한 번 더 누르면 되돌리고 다시 시작')) return true; this._restoring = true; try { localStorage.setItem('sbc3d_save', b.s); } catch (e) { } location.reload(); } })) : [{ ic: '', t: '백업 없음', p: '', d: '10분쯤 놀면 생긴다', dis: true, disMsg: '없음' }]);
   },
   // ---------- 197 오류 신고 ----------
-  errText() { const v = (document.querySelector('meta[name=sbc-ver]') || {}).content || ''; return [`Absolute thing 오류 보고 ${new Date().toISOString()}`, `버전 ${v} · 품질 ${G.quality} · ${navigator.userAgent}`, `위치 ${Math.round(ME.x)},${Math.round(ME.z)} · ${G.online ? (G.isHost ? '방장' : '참가자') : '혼자'} · 그리기 ${PERF._last.calls}`, ...this.errs.slice(-10)].join('\n'); },
+  errText() { const v = (document.querySelector('meta[name=sbc-ver]') || {}).content || ''; return [`Reptilian Attack 오류 보고 ${new Date().toISOString()}`, `버전 ${v} · 품질 ${G.quality} · ${navigator.userAgent}`, `위치 ${Math.round(ME.x)},${Math.round(ME.z)} · ${G.online ? (G.isHost ? '방장' : '참가자') : '혼자'} · 그리기 ${PERF._last.calls}`, ...this.errs.slice(-10)].join('\n'); },
   errMenu() {
     const txt = this.errText(); UI.openMenu('오류 신고', `오류 ${this.errs.length}건 기록 · 아래 글을 복사해서 보내 주세요 (자동으로 보내지 않는다)`, [{ ic: '', t: '복사하기', p: '', fn: () => { try { navigator.clipboard.writeText(txt).then(() => toast('복사했다'), () => toast('복사가 안 되면 글을 길게 눌러 복사')); } catch (e) { toast('복사가 안 되면 글을 길게 눌러 복사'); } return true; } }], { extra: `<textarea readonly style="width:100%;height:140px;margin-top:8px;background:rgba(0,0,0,.35);color:#cfd6e6;border:1px solid rgba(255,255,255,.15);border-radius:8px;font:11px monospace">${escHtml(txt)}</textarea>` });
   },
@@ -21026,15 +21030,15 @@ const METRO = {
   // 서울 지하철 색 · depth: B2=-13 / B3=-21.5 / B4=-30 (겹치지 않게 층 분리)
   // D = 구역 id 순서(노선). 환승은 같은 구역을 여러 노선이 공유.
   LINES: [
-    { id: 1, n: '1호선', col: 0x0052a4, css: '#0052A4', lit: 0x7ab8ff, NT: 3, depth: -13, D: [14, 9, 1, 4, 3, 6] },
-    { id: 2, n: '2호선', col: 0x00a84d, css: '#00A84D', lit: 0x7dffb0, NT: 3, depth: -21.5, loop: 1, elev: 1, D: [7, 8, 2, 3, 6, 5, 12, 11, 10, 9] },
-    { id: 3, n: '3호선', col: 0xef7c1c, css: '#EF7C1C', lit: 0xffc080, NT: 3, depth: -13, D: [17, 2, 1, 5, 20] },
-    { id: 4, n: '4호선', col: 0x00a5de, css: '#00A5DE', lit: 0x8adfff, NT: 3, depth: -21.5, D: [25, 24, 14, 1, 4, 27] },
-    { id: 5, n: '5호선', col: 0x996cac, css: '#996CAC', lit: 0xd0b0ff, NT: 3, depth: -30, D: [19, 13, 9, 10, 5, 22] },
-    { id: 6, n: '6호선', col: 0xcd7c2f, css: '#CD7C2F', lit: 0xffc090, NT: 3, depth: -21.5, D: [15, 14, 10, 1, 6, 16] },
-    { id: 7, n: '7호선', col: 0x747f00, css: '#747F00', lit: 0xc8d060, NT: 3, depth: -30, D: [18, 17, 8, 1, 12, 20] },
-    { id: 8, n: '8호선', col: 0xe6186c, css: '#E6186C', lit: 0xff90c0, NT: 3, depth: -13, D: [26, 24, 9, 4, 3, 28] },
-    { id: 9, n: '9호선', col: 0xbdb092, css: '#BDB092', lit: 0xffe8c0, NT: 3, depth: -30, express: 1, elev: 1, grade: 1, D: [24, 1, 4, 6, 16] },
+    { id: 1, n: '1호선', col: 0x0052a4, css: '#0052A4', lit: 0x7ab8ff, NT: 6, depth: -13, D: [14, 9, 1, 4, 3, 6] },
+    { id: 2, n: '2호선', col: 0x00a84d, css: '#00A84D', lit: 0x7dffb0, NT: 8, depth: -21.5, loop: 1, elev: 1, D: [7, 8, 2, 3, 6, 5, 12, 11, 10, 9] },
+    { id: 3, n: '3호선', col: 0xef7c1c, css: '#EF7C1C', lit: 0xffc080, NT: 5, depth: -13, D: [17, 2, 1, 5, 20] },
+    { id: 4, n: '4호선', col: 0x00a5de, css: '#00A5DE', lit: 0x8adfff, NT: 6, depth: -21.5, D: [25, 24, 14, 1, 4, 27] },
+    { id: 5, n: '5호선', col: 0x996cac, css: '#996CAC', lit: 0xd0b0ff, NT: 6, depth: -30, D: [19, 13, 9, 10, 5, 22] },
+    { id: 6, n: '6호선', col: 0xcd7c2f, css: '#CD7C2F', lit: 0xffc090, NT: 5, depth: -21.5, D: [15, 14, 10, 1, 6, 16] },
+    { id: 7, n: '7호선', col: 0x747f00, css: '#747F00', lit: 0xc8d060, NT: 6, depth: -30, D: [18, 17, 8, 1, 12, 20] },
+    { id: 8, n: '8호선', col: 0xe6186c, css: '#E6186C', lit: 0xff90c0, NT: 5, depth: -13, D: [26, 24, 9, 4, 3, 28] },
+    { id: 9, n: '9호선', col: 0xbdb092, css: '#BDB092', lit: 0xffe8c0, NT: 6, depth: -30, express: 1, elev: 1, grade: 1, D: [24, 1, 4, 6, 16] },
   ],
   NAMES: {
     1: '광장', 2: '서불리북', 3: '금융', 4: '서불리중앙', 5: '남시장', 6: '항구',
@@ -21131,6 +21135,28 @@ const METRO = {
         }
         L.tail[ti] = { out: this.mkPath(po), inn: this.mkPath(pi), hT, cx, cz, axX: axX ? 1 : 0 };
       }
+      // 순환선: 마지막→첫 역 링크 추가 (폐곡선)
+      if (L.loop && L.S.length >= 3 && L.links.length === L.S.length - 1) {
+        const A = L.S[L.S.length - 1], B = L.S[0];
+        const cA = { x: A.O.x, z: A.O.z + this.ZC }, cB = { x: B.O.x, z: B.O.z + this.ZC };
+        const dx = cB.x - cA.x, dz = cB.z - cA.z; const axX = Math.abs(dx) >= Math.abs(dz);
+        const hx = Math.sign(dx) || 1, hz = Math.sign(dz) || 1;
+        const eA = axX ? { x: cA.x + hx * this.TX, z: cA.z } : { x: cA.x, z: cA.z + hz * this.TX };
+        const eB = axX ? { x: cB.x - hx * this.TX, z: cB.z } : { x: cB.x, z: cB.z - hz * this.TX };
+        const span = Math.hypot(eB.x - eA.x, eB.z - eA.z); const D = clamp(span * 0.4, 40, 480);
+        const pts = [];
+        for (let s = 0; s < this.TX; s += 6) pts.push(axX ? { x: cA.x + hx * s, z: cA.z } : { x: cA.x, z: cA.z + hz * s });
+        const p1 = axX ? { x: eA.x + hx * D, z: eA.z } : { x: eA.x, z: eA.z + hz * D };
+        const p2 = axX ? { x: eB.x - hx * D, z: eB.z } : { x: eB.x, z: eB.z - hz * D };
+        const N = Math.max(14, Math.ceil(span / 5));
+        for (let k = 0; k <= N; k++) {
+          const tt = k / N, u = 1 - tt;
+          pts.push({ x: u * u * u * eA.x + 3 * u * u * tt * p1.x + 3 * u * tt * tt * p2.x + tt * tt * tt * eB.x, z: u * u * u * eA.z + 3 * u * u * tt * p1.z + 3 * u * tt * tt * p2.z + tt * tt * tt * eB.z });
+        }
+        for (let s = this.TX - 6; s >= 0; s -= 6) pts.push(axX ? { x: cB.x - hx * s, z: cB.z } : { x: cB.x, z: cB.z - hz * s });
+        pts[pts.length - 1] = { x: cB.x, z: cB.z };
+        L.links.push({ center: this.mkPath(pts), fwd: this.lane(pts), bwd: this.lane(pts.slice().reverse()), from: L.S.length - 1, to: 0 });
+      }
       this.schedule(L);
     }
     this.buildTunnels(); this.buildEntrances(); this.buildTrains();
@@ -21165,33 +21191,109 @@ const METRO = {
   runS(L, tau) { const vm = 17, a = 1.0; if (L >= vm * vm / a) { const ta = vm / a, T = L / vm + ta; if (tau < ta) return 0.5 * a * tau * tau; if (tau > T - ta) { const r = T - tau; return L - 0.5 * a * r * r; } return 0.5 * a * ta * ta + vm * (tau - ta); } const T = 2 * Math.sqrt(L / a); return tau < T / 2 ? 0.5 * a * tau * tau : L - 0.5 * a * (T - tau) * (T - tau); },
   // 시간표: 정방향으로 끝까지 → 회차 → 역방향으로 끝까지 → 회차 → 반복 (하루 1440초에 딱 맞춘다)
   schedule(L) {
-    const n = L.S.length, seq = [], K = L.links; const turn = (ti) => { const T = L.tail[ti]; seq.push({ k: 'tout', st: ti, path: T.out, d: this.runT(T.out.L) }); seq.push({ k: 'trev', st: ti, path: T.out, d: 10 }); seq.push({ k: 'tin', st: ti, path: T.inn, d: this.runT(T.inn.L) }); };
-    for (let i = 0; i < n; i++) { seq.push({ k: 'dwell', st: i, dir: 1, d: i === 0 ? 26 : i === n - 1 ? 16 : 22, path: i < n - 1 ? K[i].fwd : K[i - 1].fwd, s: i < n - 1 ? 0 : null }); if (i < n - 1) seq.push({ k: 'run', dir: 1, path: K[i].fwd, d: this.runT(K[i].fwd.L), from: i, to: i + 1 }); }
+    if (L.loop) return this.scheduleLoop(L);
+    const n = L.S.length, seq = [], K = L.links; const turn = (ti) => { const T = L.tail[ti]; if (!T) return; seq.push({ k: 'tout', st: ti, path: T.out, d: this.runT(T.out.L) }); seq.push({ k: 'trev', st: ti, path: T.out, d: 8 }); seq.push({ k: 'tin', st: ti, path: T.inn, d: this.runT(T.inn.L) }); };
+    const dwell = (i, end) => end ? 18 : 12;
+    for (let i = 0; i < n; i++) { seq.push({ k: 'dwell', st: i, dir: 1, d: dwell(i, i === 0 || i === n - 1), path: i < n - 1 ? K[i].fwd : K[i - 1].fwd, s: i < n - 1 ? 0 : null }); if (i < n - 1) seq.push({ k: 'run', dir: 1, path: K[i].fwd, d: this.runT(K[i].fwd.L), from: i, to: i + 1 }); }
     turn(n - 1);
-    for (let i = n - 1; i >= 0; i--) { seq.push({ k: 'dwell', st: i, dir: -1, d: i === n - 1 ? 26 : i === 0 ? 16 : 22, path: i > 0 ? K[i - 1].bwd : K[0].bwd, s: i > 0 ? 0 : null }); if (i > 0) seq.push({ k: 'run', dir: -1, path: K[i - 1].bwd, d: this.runT(K[i - 1].bwd.L), from: i, to: i - 1 }); }
+    for (let i = n - 1; i >= 0; i--) { seq.push({ k: 'dwell', st: i, dir: -1, d: dwell(i, i === 0 || i === n - 1), path: i > 0 ? K[i - 1].bwd : K[0].bwd, s: i > 0 ? 0 : null }); if (i > 0) seq.push({ k: 'run', dir: -1, path: K[i - 1].bwd, d: this.runT(K[i - 1].bwd.L), from: i, to: i - 1 }); }
     turn(0);
     for (const e of seq) if (e.k === 'dwell' && e.s === null) e.s = e.path.L;
-    const P = seq.reduce((a, e) => a + e.d, 0); const k = Math.max(1, Math.round(1440 / P)); const extra = (1440 / k - P) / 2; for (const e of seq) if (e.k === 'trev') e.d += extra;
     let t = 0; for (const e of seq) { e.t0 = t; t += e.d; } L.seq = seq; L.P = t;
+    this.normalizePeriod(L);
+  },
+  // 배차: 첨두 기준 P/NT ≈ 2.5분이 되도록 스케일 (시각적으로 역간 주행은 비례 유지)
+  normalizePeriod(L) {
+    if (!L.seq || !L.NT) return;
+    const want = 150 * L.NT; // 첨두 전편성 기준
+    if (L.P < 30) return;
+    const sc = want / L.P;
+    if (sc > 0.35 && sc < 2.8) {
+      for (const e of L.seq) e.d *= sc;
+      let t = 0; for (const e of L.seq) { e.t0 = t; t += e.d; } L.P = t;
+    }
+  },
+  // 2호선 순환: 내선(dir+1)·외선(dir-1) 한 바퀴씩, 회차선 없음
+  scheduleLoop(L) {
+    const n = L.S.length, seq = [], K = L.links;
+    if (K.length < n) { /* 폐곡선 링크 부족 시 일반 스케줄 */ const loop = L.loop; L.loop = 0; this.schedule(L); L.loop = loop; return; }
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, link = K[i];
+      seq.push({ k: 'dwell', st: i, dir: 1, d: 12, path: link.fwd, s: 0, loop: '내선' });
+      seq.push({ k: 'run', dir: 1, path: link.fwd, d: this.runT(link.fwd.L), from: i, to: j, loop: '내선' });
+    }
+    for (let i = 0; i < n; i++) {
+      const j = (i - 1 + n) % n, link = K[j];
+      seq.push({ k: 'dwell', st: i, dir: -1, d: 12, path: link.bwd, s: 0, loop: '외선' });
+      seq.push({ k: 'run', dir: -1, path: link.bwd, d: this.runT(link.bwd.L), from: i, to: j, loop: '외선' });
+    }
+    let t = 0; for (const e of seq) { e.t0 = t; t += e.d; } L.seq = seq; L.P = t;
+    this.normalizePeriod(L);
   },
   clock() { return (G.time || 0) * 60; },
   // 열차 k의 지금 상태
   state(L, k, o = {}) {
-    const P = L.P; const tau = (((this.clock() + k * P / L.NT) % P) + P) % P; let e = L.seq[0], ei = 0;
+    const P = L.P || 1; const rawAct = this.activeNT(L); const act = Math.max(1, rawAct > 0 ? rawAct : L.NT);
+    if (rawAct === 0 || k >= (rawAct > 0 ? rawAct : act)) { o.hide = true; o.e = L.seq[0] || { k: 'dwell', d: 1, t0: 0, path: null, s: 0, st: 0, dir: 1 }; o.path = null; o.L = L; o.tau = 0; return o; }
+    const tau = (((this.clock() + k * P / act) % P) + P) % P; let e = L.seq[0], ei = 0;
     for (let i = 0; i < L.seq.length; i++) { const q = L.seq[i]; if (tau >= q.t0 && tau < q.t0 + q.d) { e = q; ei = i; break; } }
     const el = tau - e.t0; o.e = e; o.ei = ei; o.el = el; o.left = e.d - el; o.tau = tau; o.L = L;
     if (e.k === 'dwell') { o.path = e.path; o.s = e.s; o.st = e.st; o.dir = e.dir; o.open = clamp(Math.min((el - 2) / 1.4, (e.d - 2.5 - el) / 1.4), 0, 1); o.turn = false; }
     else if (e.k === 'run') { o.path = e.path; o.s = this.runS(e.path.L, el); o.st = -1; o.dir = e.dir; o.open = 0; o.turn = false; }
     else { o.path = e.path; o.s = e.k === 'trev' ? e.path.L : this.runS(e.path.L, el); o.st = e.st; o.dir = e.st === 0 ? 1 : -1; o.open = 0; o.turn = true; }
-    o.hide = false; { const termI = o.dir > 0 ? ((L.shortAt != null && L.trains[k] && k === 0) ? L.shortAt : L.S.length - 1) : 0; o.to = L.S[termI] || L.S[0]; o.dest = o.to ? (o.to.n + '행') : ''; } return o;
+    // 운행 시간: 첫차 ~05:30 · 막차 ~00:30
+    const h = (G.time || 0) % 24; o.hide = (h >= 0.5 && h < 5.5);
+    o.loopDir = e.loop || null;
+    // 행선: 단기면 실제 회차역, 순환이면 다음 주요역, 일반이면 종착
+    if (L.loop) {
+      const ahead = o.dir > 0 ? Math.floor(L.S.length / 2) : 0;
+      const ti = o.dir > 0 ? (o.st >= 0 ? (o.st + ahead) % L.S.length : ahead) : (o.st >= 0 ? (o.st - ahead + L.S.length) % L.S.length : 0);
+      o.to = L.S[ti]; o.dest = (e.loop ? e.loop + '순환 · ' : '') + (o.to ? o.to.n + ' 방면' : '');
+    } else {
+      let termI = o.dir > 0 ? L.S.length - 1 : 0;
+      if (L.shortAt != null && k === 0) {
+        if (o.dir > 0) {
+          termI = L.shortAt;
+          // 이미 회차역에 정차 중이면 반대 방향 행선(기점) 표시
+          if (e.k === 'dwell' && e.st === L.shortAt) { termI = 0; o.dir = -1; }
+        } else termI = 0;
+      }
+      o.to = L.S[termI] || L.S[0];
+      o.dest = o.to ? (o.to.n + '행') : '';
+      o.atTerm = !!(e.k === 'dwell' && (e.st === 0 || e.st === L.S.length - 1 || (L.shortAt != null && k === 0 && e.st === L.shortAt)));
+    }
+    return o;
   },
   // 이 역 · 이 방향에 다음 열차가 설 때까지 (초) · 지금 서 있는 열차
   board4(L, i, dir) {
-    let best = { eta: 1e9, k: -1 }, dw = null, out = null;
+    let best = { eta: 1e9, k: -1 }, best2 = { eta: 1e9, k: -1 }, dw = null, out = null;
     for (let k = 0; k < L.NT; k++) { const T = L.trains[k]; if (!T) continue; const s = T.s_;
+      if (s.hide) continue;
       if (s.e && s.e.k === 'dwell' && s.st === i && s.dir === dir) dw = { k, s };
-      const tau = s.tau; for (const e of L.seq) { if (e.k !== 'dwell' || e.st !== i || e.dir !== dir) continue; let d = e.t0 - tau; if (d < 0) d += L.P; if (d < best.eta) best = { eta: d, k }; if (tau - e.t0 - e.d >= 0 && tau - e.t0 - e.d < 9) out = { k, ago: tau - e.t0 - e.d }; } }
-    return { dw, next: best, out };
+      const tau = s.tau; for (const e of L.seq) { if (e.k !== 'dwell' || e.st !== i || e.dir !== dir) continue; let d = e.t0 - tau; if (d < 0) d += L.P; if (d < best.eta) { best2 = best; best = { eta: d, k }; } else if (d < best2.eta && k !== best.k) best2 = { eta: d, k }; if (tau - e.t0 - e.d >= 0 && tau - e.t0 - e.d < 9) out = { k, ago: tau - e.t0 - e.d }; } }
+    return { dw, next: best, next2: best2, out };
+  },
+  etaLabel(sec) {
+    if (sec == null || sec > 1e8) return '도착 정보 없음';
+    if (sec < 20) return '곧 도착';
+    if (sec < 75) return '1분 후';
+    const m = Math.max(1, Math.round(sec / 60));
+    return m + '분 후';
+  },
+  // 시간대별 운행 편성 수 → 배차간격 (첨두 2~4분 · 평시 5~8분 · 심야 10~12분)
+  activeNT(L) {
+    const h = (G.time || 0) % 24;
+    if (h >= 0.5 && h < 5.5) return 0; // 운휴
+    const peak = (h >= 7 && h < 9) || (h >= 17 && h < 20);
+    const late = h >= 22 || h < 0.5;
+    const f = peak ? 1 : late ? 0.35 : 0.55;
+    return Math.max(2, Math.min(L.NT, Math.round(L.NT * f)));
+  },
+  targetHw() {
+    const h = (G.time || 0) % 24;
+    if ((h >= 7 && h < 9) || (h >= 17 && h < 20)) return 150; // 2.5분
+    if (h >= 22 || h < 0.5) return 660; // 11분
+    return 360; // 6분
   },
   // ---------- 지상 출구 · 땅 뚫기 ----------
   buildEntrances() {
@@ -21293,7 +21395,7 @@ const METRO = {
       for (let k = 0; k < L.NT; k++) { const cars = []; for (let c = 0; c < 5; c++) { const g = new THREE.Group(); g.userData.metro = true; const d = new THREE.Mesh(G4.gD, doorM); g.add(new THREE.Mesh(G4.gB, bodyM), new THREE.Mesh(G4.gG, glassM), d, new THREE.Mesh(G4.gL, MAT.glow)); if (c === 0 || c === 4) g.add(new THREE.Mesh(G4.gN, bodyM), new THREE.Mesh(G4.gNL, MAT.glow)); g.visible = false; scene.add(g); cars.push({ g, d, x: 0, z: 0, tx: 1, tz: 0 }); } L.trains.push({ k, L, cars, s_: {} }); }
     }
   },
-  carT(L, k, c, s, out = {}) { const T = L.trains[k], st = T.s_; if (!st.path) return null; this.at(st.path, st.s + this.CARS[c], out); const elev = !!L.elev && !(st.e && st.e.k === 'dwell'); out.y = elev ? (LAND + 8.15) : (LAND + (L.depth || (L.id === 1 ? this.B2 : this.B3))); return out; },
+  carT(L, k, c, s, out = {}) { const T = L.trains[k], st = T.s_; if (!st.path) return null; this.at(st.path, st.s + this.CARS[c], out); const elev = !!L.elev && !(st.e && st.e.k === 'dwell'); out.y = elev ? (LAND + 9.5) : (LAND + (L.depth || (L.id === 1 ? this.B2 : this.B3))); return out; },
   // ---------- 지하인가? 바닥 높이 ----------
   inHole(s, x, z) { for (const e of s.exits) { const h = e.hole; if (x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1) return true; } return false; },
   inBox(s, x, z) { const lx = x - s.O.x, lz = z - s.O.z; return lx > -this.TX - 2 && lx < this.TX + 2 && lz > this.ZC - 12.5 && lz < this.CZ1 + 17; },
@@ -21370,11 +21472,11 @@ const METRO = {
     const gates = [];
     for (let i = 0; i < 6; i++) { const x = -5 + i * 2; B(x, B1, 0, 0.32, 1.02, 1.6, 0xc8ccd2, true); GLS(x, B1 + 1.07, 0, 0.05, 1.4, 1.5, 0xd8eef8); B(x, B1 + 2.47, 0, 0.1, 0.06, 1.6, STEEL); col(x - 0.16, -0.8, x + 0.16, 0.8, B1 - 0.3, B1 + 2.7); B(x, B1 + 1.02, 0, 0.36, 0.05, 1.64, 0x3a3e46); Lt(x, B1 + 1.075, 0.55, 0.22, 0.01, 0.2, 0x2ad870); Lt(x, B1 + 1.075, -0.55, 0.22, 0.01, 0.2, 0x2a9ad8); Lt(x + (i < 5 ? 0.17 : -0.17), B1 + 0.75, 0, 0.01, 0.12, 0.5, 0x2ad870); }
     for (let i = 0; i < 5; i++) { const x = -4 + i * 2; const fm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.75, 0.04), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.7 })); fm.position.set(O.x + x, O.y + B1 + 0.45, O.z); group.add(fm); gates.push({ x, open: 0, t: 0, fm, col: addC(O.x + x - 0.85, O.z - 0.06, O.x + x + 0.85, O.z + 0.06, O.y + B1 + 2.7, O.y + B1 - 0.3) }); }
-    sign(['개찰구', 'GATES · 교통카드를 찍으세요'], 4, 0.8, 0, B1 + 3.3, 0.05, 0, '#1c2a3a', '#ffffff', L0.css);
+    sign(['개찰구', '교통카드를 찍어 주세요'], 4, 0.8, 0, B1 + 3.3, 0.05, 0, '#1c2a3a', '#ffffff', L0.css);
     const board = sign(['', '', ''], 5.2, 1.0, 0, B1 + 4.25, 0.05, 0, '#0a0d12', '#ff9a2a');
     // 발매기 · 노선도 · 고객안내센터 · 편의점 · 물품보관함 · ATM · 의자 · 화분
     for (let i = 0; i < 4; i++) { const x = -6 + i * 2; B(x, B1, CZ1 - 0.55, 1.4, 1.95, 0.7, 0x2a5ad0, true); B(x, B1 + 1.95, CZ1 - 0.55, 1.45, 0.08, 0.72, 0x1a3a90); Lt(x, B1 + 1.2, CZ1 - 0.91, 0.9, 0.6, 0.02, 0x6ad8ff); B(x + 0.45, B1 + 0.85, CZ1 - 0.91, 0.25, 0.06, 0.02, 0x111111); B(x - 0.3, B1 + 0.6, CZ1 - 0.92, 0.5, 0.12, 0.03, 0x222222); }
-    sign(['승차권 발매 · 교통카드 충전', 'TICKETS'], 6.4, 0.7, -3, B1 + 2.9, CZ1 - 0.1, Math.PI, '#2a5ad0', '#ffffff');
+    sign(['승차권 발매 · 교통카드 충전', '교통카드'], 6.4, 0.7, -3, B1 + 2.9, CZ1 - 0.1, Math.PI, '#2a5ad0', '#ffffff');
     item(-3, B1, CZ1 - 1.8, '발매기 (교통카드 · 노선 요금)', () => this.ticketMenu(), 2.6);
     { const t = canvasTex(1024, 420, (c) => { c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, 1024, 420); c.fillStyle = '#1c2a3a'; c.font = '900 42px "Noto Sans KR",sans-serif'; c.textAlign = 'left'; c.fillText('Sebellion 도시철도 노선도 (1~9호선)', 36, 42);
         this.LINES.forEach((L, li) => { const y = 100 + li * 34, n = L.S.length; c.strokeStyle = L.css; c.lineWidth = 8; c.beginPath(); c.moveTo(90, y); c.lineTo(940, y); c.stroke(); c.fillStyle = L.css; c.font = '900 16px "Noto Sans KR",sans-serif'; c.fillText(L.n, 8, y + 5);
@@ -21461,7 +21563,9 @@ const METRO = {
         const leaf = new THREE.InstancedMesh(new THREE.BoxGeometry(0.92, 2.05, 0.05), new THREE.MeshBasicMaterial({ color: 0x9fd0e8, transparent: true, opacity: 0.55 }), DX.length * 2); leaf.frustumCulled = false; group.add(leaf);
         psd[sd] = { sd, edge, doors, leaf, open: 0 };
         const to = sd === lv.fwd ? lv.L.S[lv.li + 1] : lv.L.S[lv.li - 1]; const no = sd === lv.fwd ? 1 : 2;
-        for (const x of [-6, 6]) sign([`${lv.L.n} ${no}`, to ? `${to.n} 방면` : '종착역 · 타지 마세요'], 2.4, 0.75, x, Y + 3.15, edge + (sd === 'S' ? 0.3 : -0.3), sd === 'S' ? Math.PI : 0, LCSS);
+        const loopL = lv.L.loop; const circ = loopL ? (sd === lv.fwd ? '내선순환' : '외선순환') : null;
+        const toLab = circ ? `${circ} · ${(to && to.n) || lv.L.S[(lv.li + (sd === lv.fwd ? 1 : lv.L.S.length - 1)) % lv.L.S.length].n} 방면` : (to ? `${to.n} 방면` : '종착역 · 타지 마세요');
+        for (const x of [-6, 6]) sign([`${lv.L.n} ${no}번`, toLab], 2.6, 0.75, x, Y + 3.15, edge + (sd === 'S' ? 0.3 : -0.3), sd === 'S' ? Math.PI : 0, LCSS);
       }
       const pboards = { S: sign(['', ''], 3.6, 0.6, -28, Y + 3.4, PZ0 + 0.7, Math.PI, '#0a0d12', '#ff9a2a'), N: sign(['', ''], 3.6, 0.6, 28, Y + 3.4, PZ1 - 0.7, 0, '#0a0d12', '#ff9a2a') };
       // 계단 안내 · 환승 안내
@@ -21517,16 +21621,40 @@ const METRO = {
   },
   trainVis(und) {
     const cam = camera.position, o = {};
-    for (const L of this.LINES) for (let k = 0; k < L.NT; k++) { const T = L.trains[k], st = T.s_; const elevRun = !!L.elev && !(st.e && st.e.k === 'dwell'); const show = (und || elevRun) && !!st.path; const Y = elevRun ? (LAND + 8.15) : (LAND + (L.depth || (L.id === 1 ? this.B2 : this.B3)));
+    for (const L of this.LINES) for (let k = 0; k < L.NT; k++) { const T = L.trains[k], st = T.s_; const elevRun = !!L.elev && !(st.e && st.e.k === 'dwell'); const show = !st.hide && (und || elevRun) && !!st.path; const Y = elevRun ? (LAND + 9.5) : (LAND + (L.depth || (L.id === 1 ? this.B2 : this.B3)));
       for (let c = 0; c < 5; c++) { const car = T.cars[c]; if (!show) { car.g.visible = false; continue; } this.carT(L, k, c, 0, o); car.x = o.x; car.z = o.z; car.tx = o.tx; car.tz = o.tz; const vis = Math.hypot(o.x - cam.x, o.z - cam.z) < (elevRun ? 420 : 260) && Math.abs(cam.y - Y) < (elevRun ? 40 : 9); car.g.visible = vis; if (!vis) continue; car.g.position.set(o.x, Y, o.z); car.g.rotation.y = Math.atan2(-o.tz, o.tx) + (c === 0 ? Math.PI : 0); car.d.visible = st.open < 0.5; } }
   },
-  vText(V) { return V.term && V.ph !== 'dwell' ? '이 승강장은 종착역입니다' : V.ph === 'away' ? `${V.to ? V.to.n + '행 · ' : ''}${Math.max(1, Math.ceil(V.t + 9))}초 후 도착` : V.ph === 'in' ? `${V.to ? V.to.n + '행 ' : ''}열차가 들어오고 있습니다` : V.ph === 'dwell' ? (V.term ? '종착역입니다 · 모두 내리세요' : `${V.to.n}행 · 문이 열렸습니다`) : '열차가 출발합니다'; },
+  vText(V) {
+    if (V.noservice) return '오늘은 운행이 끝났습니다';
+    const dest = V.dest || (V.to ? (V.loopDir ? `${V.loopDir}순환 · ${V.to.n} 방면` : V.to.n + '행') : '');
+    if (V.term && V.ph !== 'dwell') return '이 승강장은 종착역입니다';
+    if (V.ph === 'dwell') return V.term ? '종착역입니다 · 모두 내리세요' : `${dest} · 문이 열렸습니다`;
+    if (V.ph === 'in') return `${dest} · 열차가 들어오고 있습니다`;
+    if (V.ph === 'out') return '열차가 출발합니다';
+    const eta = this.etaLabel(V.t);
+    const n2 = V.t2 != null ? ` · 그다음 ${this.etaLabel(V.t2)}` : '';
+    return `${dest} · ${eta}${n2}`;
+  },
   stationTick(s, dt, isCur) {
     const b = s.b, O = s.O;
     // 승강장 두 쪽의 열차 상태 (전광판 · 스크린도어 · 사람들이 쓴다)
     for (const lv of s.lv) for (const dir of [1, -1]) { const L = lv.L, sd = this.side(lv, dir), V = lv.T[sd], q = this.board4(L, lv.li, dir); const wasDw = V.ph === 'dwell';
       if (q.dw) { V.ph = 'dwell'; V.t = q.dw.s.left; V.open = q.dw.s.open; V.k = q.dw.k; } else if (q.next.eta < 11) { V.ph = 'in'; V.t = q.next.eta; V.open = 0; } else if (q.out) { V.ph = 'out'; V.t = 9 - q.out.ago; V.open = 0; } else { V.ph = 'away'; V.t = q.next.eta - 9; V.open = 0; }
-      const has = dir > 0 ? !!L.S[lv.li + 1] : !!L.S[lv.li - 1]; const termI = dir > 0 ? ((L.shortAt != null && has && lv.li < L.shortAt) ? L.shortAt : L.S.length - 1) : 0; V.to = has ? L.S[termI] : null; V.term = !has; V.dest = V.to ? (V.to.n + '행') : '종착';
+      const h = (G.time || 0) % 24; V.noservice = (h >= 0.5 && h < 5.5);
+      const has = L.loop ? true : (dir > 0 ? !!L.S[lv.li + 1] : !!L.S[lv.li - 1]);
+      let termI = dir > 0 ? L.S.length - 1 : 0;
+      if (!L.loop && L.shortAt != null && has && dir > 0 && lv.li < L.shortAt) termI = L.shortAt;
+      if (L.loop) termI = (lv.li + Math.floor(L.S.length / 2)) % L.S.length;
+      V.to = has ? L.S[termI] : null; V.term = !has;
+      V.loopDir = L.loop ? (dir > 0 ? '내선' : '외선') : null;
+      // 행선은 실제로 오는 열차의 dest (단기·순환 정합)
+      const tk = q.dw ? q.dw.k : (q.next && q.next.k >= 0 ? q.next.k : -1);
+      const tr = tk >= 0 && L.trains[tk] ? L.trains[tk].s_ : null;
+      if (tr && tr.dest) { V.dest = tr.dest; if (tr.to) V.to = tr.to; }
+      else V.dest = L.loop ? `${V.loopDir}순환 · ${(V.to && V.to.n) || ''} 방면` : (V.to ? V.to.n + '행' : '종착');
+      V.t2 = q.next2 && q.next2.eta < 1e8 ? q.next2.eta : null;
+      if (V.ph === 'away') V.t = Math.max(0, q.next.eta - 9);
+      if (V.noservice) { V.ph = 'away'; V.t = 1e9; V.t2 = null; }
       if (!wasDw && V.ph === 'dwell' && isCur) this.alight(s, lv, sd, V.term); }
     if (!isCur) return; const und = this.isUnder;
     const lz = ME.z - O.z, lx = ME.x - O.x;
@@ -21552,7 +21680,7 @@ const METRO = {
       for (const lv of s.lv) { const LB = b.lv[lv.L.id]; if (!LB) continue; const f = lv.T[lv.fwd], w = lv.T[lv.bwd]; this.led(LB.pboards[lv.fwd], `1번 · ${this.vText(f)}`, '스크린도어에 기대지 마세요'); this.led(LB.pboards[lv.bwd], `2번 · ${this.vText(w)}`, s.lv.length > 1 ? '환승역입니다 · 계단으로 갈아타세요' : '타는 곳과 열차 사이가 넓습니다'); } }
     b.staff.update && b.staff.update(dt, { speed: 0, grounded: true, state: 'normal', idleLook: 0.3 });
   },
-  shortT(V) { return V.term ? '' : V.ph === 'dwell' ? '정차 중' : V.ph === 'in' ? '도착' : V.ph === 'out' ? '출발' : `${Math.max(1, Math.ceil(V.t + 9))}초`; },
+  shortT(V) { return V.term ? '' : V.ph === 'dwell' ? '정차 중' : V.ph === 'in' ? '곧 도착' : V.ph === 'out' ? '출발' : this.etaLabel((V.t || 0) + 9); },
   led(m, a, b) { const t = m.material.map; const key = a + '|' + b; if (m._k === key) return; m._k = key; const c = t.image.getContext('2d'), W = t.image.width, H = t.image.height; c.fillStyle = '#0a0d12'; c.fillRect(0, 0, W, H); c.fillStyle = '#ff9a2a'; c.textAlign = 'center'; c.textBaseline = 'middle'; const fit = (txt, wt, base) => { let f = base; c.font = `${wt} ${f}px "Noto Sans KR",sans-serif`; const w = c.measureText(txt).width; if (w > W * 0.94) { f = Math.floor(f * W * 0.94 / w); c.font = `${wt} ${f}px "Noto Sans KR",sans-serif`; } }; fit(a, 900, Math.round(H * 0.34)); c.fillText(a, W / 2, H * 0.32); c.fillStyle = '#2ad870'; fit(b, 700, Math.round(H * 0.3)); c.fillText(b, W / 2, H * 0.74); t.needsUpdate = true; },
   // ---------- 타기 · 객차 안 · 내리기 ----------
   boardAt(lv, k, s) {
@@ -21561,10 +21689,25 @@ const METRO = {
     const L = lv.L, T = L.trains[k]; if (!T || T.s_.e.k !== 'dwell') return; let bc = 0, bd = 1e9; const o = {}; for (let c = 0; c < 5; c++) { this.carT(L, k, c, 0, o); const d = Math.hypot(ME.x - o.x, ME.z - o.z); if (d < bd) { bd = d; bc = c; } }
     this.carT(L, k, bc, 0, o); const dx = ME.x - o.x, dz = ME.z - o.z; const lx = dx * o.tx + dz * o.tz, lz = dx * -o.tz + dz * o.tx;
     this.ride = { L, k, c: bc, lx: clamp(lx, -8.2, 8.2), lz: clamp(lz, -1.1, 1.1), y: o.y, from: lv.li, last: lv.li, pax: [] }; this.cool = G.t + 1.5;
-    toast(`${L.n} ${T.s_.to.n}행 열차에 탔다 — 내릴 역에서 문이 열리면 걸어서 내리면 된다`, 2800); sfx('door'); try { LIFE2.ev('transit'); } catch (e) { }
+    toast(`${L.n} ${T.s_.dest || ((T.s_.to && T.s_.to.n) ? T.s_.to.n + '행' : '')} 열차에 탔다 — 내릴 역에서 문이 열리면 걸어서 내리면 된다`, 2800); sfx('door'); try { LIFE2.ev('transit'); } catch (e) { }
     this.addPax(bc);
   },
-  addPax(c) { const R = this.ride; if (!R) return; const car = R.L.trains[R.k].cars[c]; const n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const ch = new Character(randomOutfit(mulberry32((Math.random() * 1e9) | 0), 'civ'), { shadow: false }); if (ch.nameTag) ch.nameTag.visible = false; const sx = [-4.35, -0.1, 4.35][i % 3] + rnd(-0.6, 0.6), sz = (i % 2 ? 1 : -1) * 1.15; ch.root.position.set(sx, 0, sz); ch.root.rotation.y = sz > 0 ? Math.PI : 0; car.g.add(ch.root); R.pax.push({ ch, car }); } },
+  addPax(c) {
+    const R = this.ride; if (!R) return; const car = R.L.trains[R.k].cars[c];
+    const h = (G.time || 12) % 24;
+    let base = (h >= 7 && h < 9) || (h >= 17 && h < 20) ? 5 : (h >= 23 || h < 6) ? 1 : 3;
+    const crowd = (this.crowd && this.crowd.length) || 0;
+    base = Math.min(8, base + Math.floor(crowd / 3));
+    const n = Math.max(1, base + Math.floor(Math.random() * 2) - (G.quality <= 0 ? 2 : 0));
+    const seats = [-7.2, -4.35, -1.5, 0.1, 1.5, 4.35, 7.2];
+    for (let i = 0; i < n; i++) {
+      const ch = new Character(randomOutfit(mulberry32((Math.random() * 1e9) | 0), 'civ'), { shadow: false });
+      if (ch.nameTag) ch.nameTag.visible = false;
+      const sx = seats[i % seats.length] + rnd(-0.25, 0.25), sz = (i % 2 ? 1 : -1) * (0.95 + (i % 3) * 0.08);
+      ch.root.position.set(sx, 0, sz); ch.root.rotation.y = sz > 0 ? Math.PI : 0;
+      car.g.add(ch.root); R.pax.push({ ch, car });
+    }
+  },
   clearPax() { const R = this.ride; if (!R) return; for (const p of R.pax) { p.car.g.remove(p.ch.root); if (p.ch.nameTag) { disposeSprite(p.ch.nameTag); p.ch.nameTag = null; } Character.all.delete(p.ch); } R.pax = []; },
   lvOf(s, L) { return s ? s.lv.find(q => q.L === L) : null; },
   rideTick(dt) {
@@ -21593,8 +21736,8 @@ const METRO = {
   hud() {
     let el = document.getElementById('mtBan'); if (!el) { el = document.createElement('div'); el.id = 'mtBan'; el.style.cssText = 'position:fixed;left:50%;top:max(54px,env(safe-area-inset-top));transform:translateX(-50%);z-index:21;padding:6px 14px;border-radius:12px;background:rgba(20,14,40,.88);border:1px solid #7a5aff;color:#fff;font:800 13px "Noto Sans KR",sans-serif;pointer-events:none;display:none;white-space:nowrap'; document.body.appendChild(el); }
     let t = ''; const R = this.ride;
-    if (R) { const st = R.L.trains[R.k].s_; t = st.e.k === 'run' ? `${R.L.n} ${st.to.n}행 · 다음 역 ${R.L.S[st.e.to].n} · ${Math.ceil(st.left)}초` : st.e.k === 'dwell' ? `${R.L.S[st.st].n} 정차 중 · 문 ${st.open > 0.5 ? '열림 — 문 밖으로 걸어 나가면 내린다' : '닫힘'}` : ''; el.style.borderColor = R.L.css; }
-    else if (this.isUnder && this.cur) { const lv = this.lvAt(this.cur, ME.y); t = lv ? `지하 ${lv.PY === this.B2 ? 2 : 3}층 · ${this.cur.n} ${lv.L.n} 승강장${this.paid ? ' · 교통카드 찍음' : ''}` : `지하 1층 · ${this.cur.n} 대합실${this.paid ? ' · 교통카드 찍음' : ''}`; el.style.borderColor = lv ? lv.L.css : '#7a5aff'; }
+    if (R) { const st = R.L.trains[R.k].s_; const dest = st.dest || (st.to ? st.to.n + '행' : ''); t = st.e.k === 'run' ? `${R.L.n} ${dest} · 다음 ${R.L.S[st.e.to] ? R.L.S[st.e.to].n : ''} · ${METRO.etaLabel(st.left)}` : st.e.k === 'dwell' ? `${R.L.S[st.st].n} 정차 중 · 문 ${st.open > 0.5 ? '열림 — 문 밖으로 걸어 나가면 내린다' : '닫힘'}` : ''; el.style.borderColor = R.L.css; }
+    else if (this.isUnder && this.cur) { const lv = this.lvAt(this.cur, ME.y); const fl = lv ? (lv.PY === this.B2 ? 2 : lv.PY === this.B3 ? 3 : lv.PY === this.B4 ? 4 : 2) : 1; t = lv ? `지하 ${fl}층 · ${this.cur.n} ${lv.L.n} 승강장${this.paid ? ' · 교통카드 찍음' : ''}` : `지하 1층 · ${this.cur.n} 대합실${this.paid ? ' · 교통카드 찍음' : ''}`; el.style.borderColor = lv ? lv.L.css : '#7a5aff'; }
     el.style.display = t ? 'block' : 'none'; if (el._t !== t) { el._t = t; el.textContent = t; }
   },
   ticketMenu() {
@@ -21603,7 +21746,7 @@ const METRO = {
     UI.openMenu('승차권 발매기', `지하철 기본요금 ₩1,450${MOVE.tcard ? ' · 교통카드 ₩1,250' : ''} · 갈아타도 요금 그대로`, items);
   },
   infoMenu(s) {
-    const eta = (V) => V.term ? '종착역 (이 쪽은 타지 않는다)' : V.ph === 'dwell' ? '지금 정차 중' : V.ph === 'in' ? '곧 도착' : V.ph === 'out' ? '방금 출발' : `${Math.max(1, Math.ceil(V.t + 9))}초 후`;
+    const eta = (V) => V.term ? '종착역 (이 쪽은 타지 않는다)' : V.ph === 'dwell' ? '지금 정차 중' : V.ph === 'in' ? '곧 도착' : V.ph === 'out' ? '방금 출발' : METRO.etaLabel((V.t || 0) + 9);
     const items = [];
     for (const lv of s.lv) { const nx = lv.L.S[lv.li + 1], pv = lv.L.S[lv.li - 1]; items.push({ ic: '', t: `${lv.L.n} 1번 · ${nx ? nx.n + ' 방면' : '종착'}`, p: '', d: eta(lv.T[lv.fwd]), dis: true, disMsg: eta(lv.T[lv.fwd]) }, { ic: '', t: `${lv.L.n} 2번 · ${pv ? pv.n + ' 방면' : '종착'}`, p: '', d: eta(lv.T[lv.bwd]), dis: true, disMsg: eta(lv.T[lv.bwd]) }); }
     items.push({ ic: '', t: '출구 안내', p: '', d: s.exits.map(e => `${e.no}번`).join(' · ') + ' 출구 · 대합실 벽의 초록 표지를 따라가면 된다', dis: true, disMsg: '초록 출구 표지' });
@@ -22482,15 +22625,15 @@ const LOBBYART = {
     P.forEach((p, i) => { c.save(); c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (let k = 1; k < 4; k++) c.lineTo(p[k][0], p[k][1]); c.closePath(); c.clip(); const xs = p.map(q => q[0]), ys = p.map(q => q[1]); const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); F[order[i]].call(this, c, x0, y0, x1 - x0, y1 - y0, R); c.restore();
       c.strokeStyle = '#000'; c.lineWidth = g * 1.4; c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (let k = 1; k < 4; k++) c.lineTo(p[k][0], p[k][1]); c.closePath(); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = Math.max(1.5, g * 0.25); c.stroke(); });
     const vg = c.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)'); c.fillStyle = vg; c.fillRect(0, 0, W, H);
-    if (logo) { let s = Math.min(W * 0.11, H * 0.2); const mw = maxW || W * 0.6; c.font = `900 ${s}px "Black Han Sans",Impact,sans-serif`; const tw = c.measureText('ABSOLUTE').width * 1.05; if (tw > mw) s *= mw / tw; this.logo(c, Math.max(W * 0.04, s * 0.3), H * 0.05 + s * 0.1, s); }
+    if (logo) { let s = Math.min(W * 0.11, H * 0.2); const mw = maxW || W * 0.6; c.font = `900 ${s}px "Black Han Sans",Impact,sans-serif`; const tw = c.measureText('REPTILIAN').width * 1.05; if (tw > mw) s *= mw / tw; this.logo(c, Math.max(W * 0.04, s * 0.3), H * 0.05 + s * 0.1, s); }
   },
   logo(c, x, y, s) {
     c.save(); c.translate(x, y); c.rotate(-0.06); c.textAlign = 'left'; c.textBaseline = 'top';
     const t = (txt, yy, size, fill, sw) => { c.font = `900 ${size}px "Black Han Sans",Impact,sans-serif`; c.lineJoin = 'round'; c.lineWidth = sw; c.strokeStyle = '#000'; c.strokeText(txt, 0, yy); c.fillStyle = fill; c.fillText(txt, 0, yy); };
-    c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = s * 0.2; c.shadowOffsetY = s * 0.06; t('ABSOLUTE', 0, s, '#ffffff', s * 0.16); c.shadowBlur = 0; c.shadowOffsetY = 0;
-    const g = c.createLinearGradient(0, s * 0.9, 0, s * 1.9); g.addColorStop(0, '#ffe14a'); g.addColorStop(1, '#ff7a2a'); t('THING', s * 0.92, s * 0.95, g, s * 0.15);
-    c.font = `900 ${s * 0.95}px "Black Han Sans",Impact,sans-serif`; const tw2 = c.measureText('THING').width;
-    const sub = typeof I18N !== 'undefined' && I18N.lang === 'en' ? 'THE SEBELLION UNION · ONLINE' : '절대적인 무언가 · SEBELLION UNION'; c.font = `900 ${Math.round(s * 0.24)}px "Noto Sans KR",sans-serif`; const bw = c.measureText(sub).width + s * 0.4; const bx = s * 0.08, by = s * 1.98; c.fillStyle = '#ff2a6a'; c.fillRect(bx, by, bw, s * 0.38); c.fillStyle = '#fff'; c.fillText(sub, bx + s * 0.2, by + s * 0.06); void tw2;
+    c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = s * 0.2; c.shadowOffsetY = s * 0.06; t('REPTILIAN', 0, s, '#ffffff', s * 0.16); c.shadowBlur = 0; c.shadowOffsetY = 0;
+    const g = c.createLinearGradient(0, s * 0.9, 0, s * 1.9); g.addColorStop(0, '#b6ff4a'); g.addColorStop(1, '#2f8f3a'); t('ATTACK', s * 0.92, s * 0.95, g, s * 0.15);
+    c.font = `900 ${s * 0.95}px "Black Han Sans",Impact,sans-serif`; const tw2 = c.measureText('ATTACK').width;
+    const sub = typeof I18N !== 'undefined' && I18N.lang === 'en' ? 'THE SEBELLION UNION · ONLINE' : '렙틸리언 어택 · REPTILIAN ATTACK'; c.font = `900 ${Math.round(s * 0.24)}px "Noto Sans KR",sans-serif`; const bw = c.measureText(sub).width + s * 0.4; const bx = s * 0.08, by = s * 1.98; c.fillStyle = '#ff2a6a'; c.fillRect(bx, by, bw, s * 0.38); c.fillStyle = '#fff'; c.fillText(sub, bx + s * 0.2, by + s * 0.06); void tw2;
     c.restore();
   },
   // 시작 화면에 붙이기
@@ -22531,7 +22674,7 @@ try { if (document.readyState === 'loading') addEventListener('DOMContentLoaded'
 // · 화면 글자(시작 화면 · 화면 표시 · 메뉴 · 알림 · 버튼)를 사전으로 바꾼다. 3D 간판 · 지도 그림 글씨는 그대로
 const I18N_EN = {
   // ---- 시작 화면 ----
-  'Absolute thing': 'ABSOLUTE THING', '닉네임': 'Nickname', '이름': 'Name', '그래픽 품질': 'Graphics', '최고 (울트라 · 그림자 4K · 블룸 · 잔디)': 'Ultra (4K shadows · bloom · grass)', '높음': 'High', '보통': 'Medium', '낮음 (저사양 폰)': 'Low (low-end phones)', '낮음': 'Low', '최고': 'Ultra',
+  'Absolute thing': 'REPTILIAN ATTACK', '닉네임': 'Nickname', '이름': 'Name', '그래픽 품질': 'Graphics', '최고 (울트라 · 그림자 4K · 블룸 · 잔디)': 'Ultra (4K shadows · bloom · grass)', '높음': 'High', '보통': 'Medium', '낮음 (저사양 폰)': 'Low (low-end phones)', '낮음': 'Low', '최고': 'Ultra',
   '비공개방': 'Private room', '— 공개방 목록에 안 보이고, 방 코드로만 들어와요': '— hidden from the list, join by code only', '비공개방 만들기': 'Create private room', '방 코드가 생겨요': 'you get a room code', '방 코드': 'Room code', '참가하기': 'Join', '공개방 20개': '20 public rooms', '새로고침': 'Refresh', '빠른 참가': 'Quick join', '혼자 플레이': 'Play solo', '랜덤 외형': 'Random look', '바로 참가하기': 'Join now',
   '계정': 'Account', '— 위 닉네임 + 비밀번호': '— nickname above + password', '비밀번호 (4자 이상)': 'Password (4+ chars)', '로그인': 'Log in', '가입': 'Sign up', '로그아웃': 'Log out', '관리자': 'Admin', '확인': 'OK', '인원 확인 중…': 'Checking players…', '세계 생성 중…': 'Generating world…', '방': 'room',
   'Seobuly · Jiolle · Event Plaza · Disan Bay · Kaengjibe, Simone Island, 그리고 고립된 Agaton Island.': 'Seobuly · Jiolle · Event Plaza · Disan Bay · Kaengjibe, Simone Island and the isolated Agaton Island.',
@@ -22600,16 +22743,16 @@ Object.assign(I18N_EN, {
   '[총소리]': '[Gunshot]', '앞': 'ahead', '왼쪽': 'left', '오른쪽': 'right', '뒤': 'behind', '오른쪽 앞': 'front right', '왼쪽 앞': 'front left',
 });
 I18N_PH.push(['총소리', 'Gunshot'], ['오른쪽 앞', 'front right'], ['왼쪽 앞', 'front left'], ['접속 중', 'Online'], ['초마다 자동', 's auto'], ['상호작용', 'Interact'], ['탑승', 'board'], ['휴대폰', 'phone'], ['지도', 'map'], ['완료', 'done'], ['보유', 'owned'], ['튜토리얼', 'Tutorial'], ['이송 중', 'transferring']);
-I18N_PH.push(['돈만 있으면 뭐든 할 수 있다 — 40명이 절대적인 무언가를 두고 겨룬다.', 'Money can buy anything — 40 players fight over the Absolute Thing.'], ['Sebellion 연합', 'The Sebellion Union'], ['Sebellion의 왕', 'King of Sebellion'], ['절대적인 무언가', 'The Absolute Thing'], ['재벌 랭킹', 'Tycoon Ranking'], ['순자산', 'Net worth'], ['연합 의회', 'Union Council'], ['의회 표결', 'Council vote'], ['표결', 'vote'], ['의석', 'seats'], ['지지도', 'support'], ['지지', 'support'], ['공석', 'vacant'], ['봉인됨', 'Sealed'], ['사업 제국', 'Business Empire'], ['사업 능력', 'Business powers'], ['정치 활동', 'Politics'], ['거리 유세', 'Street campaign'], ['대형 유세', 'Mega campaign'], ['유세', 'campaign'], ['집회 연설', 'Rally speech'], ['공공사업 기부', 'Public works donation'], ['후원 계약', 'sponsorship'], ['동맹 제안', 'Propose alliance'], ['정치 동맹', 'Political alliance'], ['인수 제안', 'Buyout offer'], ['칙령', 'Decree'], ['무기 금지령', 'Weapons ban'], ['연합 축제', 'Union festival'], ['언론사', 'Media company'], ['여론조사 회사', 'Polling firm'], ['노동조합', 'Labor union'], ['경비업체', 'Security firm'], ['리조트·카지노', 'Resort & casino'], ['여론 광고', 'Opinion ads'], ['토론 방송', 'TV debate'], ['표심 분석', 'Voter analysis'], ['정치 자금 대출', 'Political loan'], ['노동자 대회', 'Workers rally'], ['VIP 초대', 'VIP invite'], ['선거 운동원', 'Campaign worker'], ['후원금 전달', 'Give donation'], ['돈으로 사람 쓰기', 'Buy people with money'], ['고용한 사람', 'Hired people'], ['경호원', 'Bodyguard'], ['일꾼', 'Worker'], ['고용', 'Hire'], ['해고', 'Fire'], ['월급', 'wages'], ['보유 시간', 'hold time'], ['찬성', 'Yes'], ['반대', 'No'], ['서민', 'Commoner'], ['알바생', 'Part-timer'], ['직장인', 'Office worker'], ['중산층', 'Middle class'], ['사장님', 'Boss'], ['갑부', 'Magnate'], ['재벌', 'Tycoon'], ['부자', 'Rich'], ['목표', 'Goal']);
+I18N_PH.push(['파충류가 지배하는 도시 — 인간을 모아 구역을 빼앗고 서버를 지배하라.', 'A city ruled by Reptilians — gather humans, take the zones, dominate the server.'], ['서불리 시티는 렙틸리언의 지배 아래 있다.', 'Seobuly City is under reptilian rule.'], ['Sebellion 연합', 'The Sebellion Union'], ['Sebellion의 왕', 'King of Sebellion'], ['렙틸리언 어택', 'Reptilian Attack'], ['절대적인 무언가', 'The Absolute Thing'], ['재벌 랭킹', 'Tycoon Ranking'], ['순자산', 'Net worth'], ['연합 의회', 'Union Council'], ['의회 표결', 'Council vote'], ['표결', 'vote'], ['의석', 'seats'], ['지지도', 'support'], ['지지', 'support'], ['공석', 'vacant'], ['봉인됨', 'Sealed'], ['사업 제국', 'Business Empire'], ['사업 능력', 'Business powers'], ['정치 활동', 'Politics'], ['거리 유세', 'Street campaign'], ['대형 유세', 'Mega campaign'], ['유세', 'campaign'], ['집회 연설', 'Rally speech'], ['공공사업 기부', 'Public works donation'], ['후원 계약', 'sponsorship'], ['동맹 제안', 'Propose alliance'], ['정치 동맹', 'Political alliance'], ['인수 제안', 'Buyout offer'], ['칙령', 'Decree'], ['무기 금지령', 'Weapons ban'], ['연합 축제', 'Union festival'], ['언론사', 'Media company'], ['여론조사 회사', 'Polling firm'], ['노동조합', 'Labor union'], ['경비업체', 'Security firm'], ['리조트·카지노', 'Resort & casino'], ['여론 광고', 'Opinion ads'], ['토론 방송', 'TV debate'], ['표심 분석', 'Voter analysis'], ['정치 자금 대출', 'Political loan'], ['노동자 대회', 'Workers rally'], ['VIP 초대', 'VIP invite'], ['선거 운동원', 'Campaign worker'], ['후원금 전달', 'Give donation'], ['돈으로 사람 쓰기', 'Buy people with money'], ['고용한 사람', 'Hired people'], ['경호원', 'Bodyguard'], ['일꾼', 'Worker'], ['고용', 'Hire'], ['해고', 'Fire'], ['월급', 'wages'], ['보유 시간', 'hold time'], ['찬성', 'Yes'], ['반대', 'No'], ['서민', 'Commoner'], ['알바생', 'Part-timer'], ['직장인', 'Office worker'], ['중산층', 'Middle class'], ['사장님', 'Boss'], ['갑부', 'Magnate'], ['재벌', 'Tycoon'], ['부자', 'Rich'], ['목표', 'Goal']);
 const I18N = {
   lang: 'ko', cache: new Map(), ph: null, obs: null,
   RX: [[/(\d+)일차/g, 'Day $1'], [/(\d+)구역/g, 'District $1 ·'], [/(\d+)초 뒤/g, 'in $1s'], [/(\d+)초 후/g, 'in $1s'], [/(\d+)초/g, '$1s'], [/(\d+)분/g, '$1 min'], [/(\d+)번 출구/g, 'Exit $1'], [/(\d+)번 승강장/g, 'Platform $1'], [/(\d+)번 타는 곳/g, 'Platform $1'], [/(\d+)번 버스/g, 'Bus $1'], [/(\d+)번/g, '#$1'], [/지하 (\d)층/g, 'B$1'], [/(\d+)층/g, '$1F'], [/(\d+)호선/g, 'Line $1'], [/(\d+)개/g, '$1'], [/(\d+)명/g, '$1 ppl'], [/([\d,]+)원/g, '₩$1'], [/(\S+역)행/g, 'to $1']],
   init() {
-    try { this.lang = localStorage.getItem('sbc3d_lang') || ((navigator.language || 'ko').toLowerCase().startsWith('ko') ? 'ko' : 'en'); } catch (e) { }
+    try { this.lang = localStorage.getItem('sbc3d_lang') || 'ko'; } catch (e) { this.lang = 'ko'; }
     this.ph = I18N_PH.concat(Object.entries(I18N_EN).filter(([k]) => k.length >= 3 && !/^[\s\d]/.test(k))).sort((a, b) => b[0].length - a[0].length);
-    try { document.title = 'Absolute thing · 절대적인 무언가 — Sebellion 연합 오픈월드 멀티플레이'; } catch (e) { }
+    try { document.title = 'Reptilian Attack · 렙틸리언 어택 · 파충류의 도시에서 살아남아라'; } catch (e) { }
     this.switcher(); if (this.lang !== 'en') return;
-    document.documentElement.lang = 'en'; try { document.title = 'Absolute thing - Sebellion Union open-world multiplayer'; } catch (e) { }
+    document.documentElement.lang = 'en'; try { document.title = 'Reptilian Attack · survive the reptilian city'; } catch (e) { }
     this.walk(document.body); this.obs = new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') this.node(m.target); else for (const n of m.addedNodes) this.walk(n); } });
     this.obs.observe(document.body, { childList: true, subtree: true, characterData: true });
   },
@@ -23123,7 +23266,7 @@ Object.assign(ABS, {
     const el = WEALTH.el; if (!el || !G.started) return; let l3 = el.querySelector('.r3'); if (!l3) { l3 = document.createElement('div'); l3.className = 'r3'; l3.style.cssText = "font:800 10.5px 'Noto Sans KR',sans-serif;margin-top:3px"; el.appendChild(l3); }
     const h = this.S.hold && this.S.hold.id; const tx = `ABSOLUTE · ${h ? this.name(h) : '봉인됨'} · 내 의석 ${this.seatsOf(ME.id)}/${ABS_SEATS.length}`; if (l3._t !== tx) { l3._t = tx; l3.textContent = tx; l3.style.color = this.color(h); }
   },
-  intro() { try { CINE.init && CINE.init(); CINE.big('ABSOLUTE THING', 'Sebellion 연합 어딘가의 절대적인 무언가 · 돈으로 그것을 쟁취하라', '#ffe14a', 5200); } catch (e) { }
+  intro() { try { CINE.init && CINE.init(); CINE.big('REPTILIAN ATTACK', '파충류가 지배하는 도시 · 팩션을 모아 구역을 되찾고 서버를 지배하라', '#ffe14a', 5200); } catch (e) { }
     setTimeout(() => toast('돈을 벌어 사업체를 사고(폰 > Absolute) → 지지도를 모아 의석 6개 → Sebellion Capital의 Union Capitol에서 표결', 7000), 5400); },
 });
 
@@ -23147,7 +23290,7 @@ Object.assign(ABS, {
     items.push({ ic: '', t: '사람 고용', p: '', d: `고용 ${HIRE.list.length}명 · 길에서 사람에게 E`, fn: () => this.re(() => HIRE.open()) });
     if (h === ME.id) items.push({ ic: '', t: '칙령 내리기', p: '', d: '세금 · 무기 금지령 · 축제', fn: () => this.re(() => this.openDecree()) });
     items.push({ ic: '', t: '이번 시즌 보유 시간', p: '', d: `나 ${Math.floor(this.holdSec / 60)}분${this.titles.length ? ' · 칭호: ' + this.titles[0] : ''} · 시즌 끝에 가진 사람이 절대자`, fn: () => this.re(() => this.openRank()) });
-    UI.openMenu('ABSOLUTE THING', '돈만 있으면 뭐든 할 수 있다 · 절대적인 무언가를 쟁취하라', items);
+    UI.openMenu('REPTILIAN ATTACK', '팩션을 키워 파충류를 몰아내고 서버를 지배하라', items);
   },
   openPol() {
     const r = this.region(), ok = ABS_SEATS.includes(r), m = this.mult(); const items = [];
@@ -23434,7 +23577,7 @@ const NET40 = {
   };
 }
 // 시작 화면 글자: 새 제목 · Sebellion 연합
-try { const L = document.querySelector('#lobby .logo'); if (L) L.innerHTML = 'ABSOLUTE THING<small>절대적인 무언가 · SEBELLION UNION · ONLINE</small>'; const sb = document.querySelector('#lobby .sub'); if (sb) sb.innerHTML = 'Sebellion 연합 — Seobuly · Jiolle · Kaengjibe · Disan Bay · Simone · Kualpsd · Chigakeren · Agaton · Sebellion Capital · Ironhaven.<br>돈만 있으면 뭐든 할 수 있다 — 40명이 절대적인 무언가를 두고 겨룬다.'; const ld = document.querySelector('#loading .logo'); if (ld) ld.textContent = 'ABSOLUTE THING'; } catch (e) { }
+try { const L = document.querySelector('#lobby .logo'); if (L) L.innerHTML = 'REPTILIAN ATTACK<small>렙틸리언 어택 · 파충류의 도시</small>'; const sb = document.querySelector('#lobby .sub'); if (sb) sb.innerHTML = '서불리 시티는 렙틸리언의 지배 아래 있다.<br>식량과 은신처를 지키고, 인간을 선동해 팩션을 키우고, 23개 구역을 점령해 서버를 지배하라.'; const ld = document.querySelector('#loading .logo'); if (ld) ld.textContent = 'REPTILIAN ATTACK'; } catch (e) { }
 if (window.__SBC) Object.assign(window.__SBC, { ABS, HIRE, HIREHOST, NET40, FARE, CRIMEX });
 LIFE2.reg({ key: 'wealthPhone', phone() { return { ic: '', t: '재벌 랭킹', p: 0, d: `순자산 ${WEALTH.fmt(WEALTH.nw)} · ${WEALTH.TIERS[WEALTH.tier][1]}`, fn: () => setTimeout(() => WEALTH.open(), 30) }; } });
 
@@ -24003,7 +24146,16 @@ MNPC = {
   const ap0 = M.addPax; M.addPax = function (c) {
     const R = this.ride; const n0 = R ? R.pax.length : 0; const r = ap0.apply(this, arguments); if (!R) return r;
     try { const st = R.L.trains[R.k].s_; R._dw = st.st + ':' + (st.ei ?? 0); } catch (e) { } // 탄 역에서 바로 내리지 않게
-    for (const p of R.pax.slice(n0)) if (Math.random() > RIDE.f() * 0.9) { p.car.g.remove(p.ch.root); if (p.ch.nameTag) { disposeSprite(p.ch.nameTag); p.ch.nameTag = null; } Character.all.delete(p.ch); R.pax.splice(R.pax.indexOf(p), 1); } // 새벽엔 빈 열차, 출퇴근엔 붐빈다
+    // 시간대·플랫폼 혼잡에 맞게 최소 인원 유지 (0명 열차 금지: 심야만 희박)
+    const wantMin = Math.max(1, Math.round(2 * Math.min(1.2, RIDE.f())));
+    const extras = R.pax.slice(n0);
+    for (const p of extras) {
+      if (R.pax.length <= wantMin) break;
+      if (Math.random() > RIDE.f() * 0.95) {
+        p.car.g.remove(p.ch.root); if (p.ch.nameTag) { disposeSprite(p.ch.nameTag); p.ch.nameTag = null; } Character.all.delete(p.ch); R.pax.splice(R.pax.indexOf(p), 1);
+      }
+    }
+    if (R.pax.length < wantMin) { try { ap0.call(this, c); } catch (e) { } }
     for (const p of R.pax.slice(n0)) { MNPC.reg(p, true); const pos = p.ch.root.position; p.stops = 1 + Math.floor(Math.random() * 4); p.spd = rnd(1.1, 1.5);
       if (Math.random() < 0.3) { p.sit = false; p.seat = null; pos.z = rnd(-0.4, 0.4); p.ch.root.rotation.y = Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2; }
       else { p.sit = true; const sd = pos.z > 0 ? 1 : 0, used = new Set(R.pax.filter(q => q !== p && q.seat != null).map(q => q.seat)); let bi = -1, bd = 1e9; for (let i = 0; i < SEATX.length; i++) { const d = Math.abs(SEATX[i] - pos.x); if (d < bd && !used.has(i * 2 + sd)) { bd = d; bi = i; } } if (bi < 0) { p.sit = false; p.seat = null; pos.z = rnd(-0.4, 0.4); } else { p.seat = bi * 2 + sd; pos.x = SEATX[bi]; } } }
@@ -25901,7 +26053,7 @@ if (window.__SBC) Object.assign(window.__SBC, { balI4: true });
   // 단기 운행(○○행 회차): 긴 노선 열차 0번은 중간역에서 회차
   METRO.applyShortTurns = function () {
     for (const L of this.LINES) {
-      if (L.S.length < 6 || L.NT < 2) continue;
+      if (L.loop || L.S.length < 6 || L.NT < 2) continue;
       const mid = Math.floor(L.S.length / 2);
       L.shortAt = mid;
       try { this.mkShortSeq(L, mid); } catch (e) { console.warn('shortSeq', L.n, e); }
@@ -25929,13 +26081,25 @@ if (window.__SBC) Object.assign(window.__SBC, { balI4: true });
     for (const e of seq) if (e.k === 'trev') e.d += extra;
     let t = 0; for (const e of seq) { e.t0 = t; t += e.d; }
     L.seqShort = seq; L.PShort = t;
+    // 단기 주기도 첨두 배차에 맞춤
+    const want = 150 * Math.max(2, L.NT);
+    if (L.PShort > 30) {
+      const sc = want / L.PShort;
+      if (sc > 0.35 && sc < 2.8) {
+        for (const e of L.seqShort) e.d *= sc;
+        t = 0; for (const e of L.seqShort) { e.t0 = t; t += e.d; } L.PShort = t;
+      }
+    }
   };
 
   const _state0 = METRO.state;
   METRO.state = function (L, k, o = {}) {
     // 열차 0번 + 단기 시간표가 있으면 그걸 쓴다
     if (L.seqShort && L.PShort && k === 0) {
-      const P = L.PShort; const tau = (((this.clock() + k * P / Math.max(1, L.NT)) % P) + P) % P;
+      const P = L.PShort; const act = Math.max(1, this.activeNT(L) || L.NT);
+      const h = (G.time || 0) % 24;
+      if (h >= 0.5 && h < 5.5) { o.hide = true; o.e = L.seqShort[0]; o.path = null; o.L = L; return o; }
+      const tau = (((this.clock() + k * P / act) % P) + P) % P;
       let e = L.seqShort[0], ei = 0;
       for (let i = 0; i < L.seqShort.length; i++) { const q = L.seqShort[i]; if (tau >= q.t0 && tau < q.t0 + q.d) { e = q; ei = i; break; } }
       const el = tau - e.t0; o.e = e; o.ei = ei; o.el = el; o.left = e.d - el; o.tau = tau; o.L = L;
@@ -25943,7 +26107,9 @@ if (window.__SBC) Object.assign(window.__SBC, { balI4: true });
       else if (e.k === 'run') { o.path = e.path; o.s = this.runS(e.path.L, el); o.st = -1; o.dir = e.dir; o.open = 0; o.turn = false; }
       else { o.path = e.path; o.s = e.k === 'trev' ? e.path.L : this.runS(e.path.L, el); o.st = e.st; o.dir = e.st === 0 ? 1 : -1; o.open = 0; o.turn = true; }
       o.hide = false;
-      const termI = o.dir > 0 ? (L.shortAt != null ? L.shortAt : L.S.length - 1) : 0;
+      let termI = o.dir > 0 ? (L.shortAt != null ? L.shortAt : L.S.length - 1) : 0;
+      // 회차역 정차·회차 중이면 반대 기점 행선
+      if ((e.k === 'dwell' || e.k === 'trev') && e.st === L.shortAt && (o.dir > 0 || e.k === 'trev')) { termI = 0; o.dir = -1; }
       o.to = L.S[termI] || L.S[0]; o.dest = o.to ? (o.to.n + '행') : '';
       return o;
     }
@@ -25952,10 +26118,26 @@ if (window.__SBC) Object.assign(window.__SBC, { balI4: true });
 
   // 고가 궤도 · 교각 (2·9호선). 도로와 만나면 고가(육교)로 건너고, grade 구간만 건널목.
   METRO.buildElevated = function () {
-    if (this.elevG) { try { scene.remove(this.elevG); } catch (e) { } this.elevG = null; }
+    if (this.elevG) { try { scene.remove(this.elevG); this.elevG.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } catch (e) { } this.elevG = null; }
     const mb = new MB(), gl = new MB();
-    const Y = LAND + this.EY;
-    const deck = C(0x4a4e56), pier = C(0x6a6e76), rail = C(0x9aa0a8), glow = C(0xffe2a0);
+    const deck = C(0x8a9098), girder = C(0x6a7078), pierC = C(0x9aa0a8), rail = C(0x3a3e46), parapet = C(0xc8ccd2), cat = C(0x4a4e56);
+    const placePier = (mx, mz, tx, tz, y, gy) => {
+      // 인도 한가운데·차선 한가운데 피하고 도로 가장자리/중앙분리대 쪽
+      let px = mx, pz = mz;
+      try {
+        const rd = typeof roadDistAt === 'function' ? roadDistAt(mx, mz) : 99;
+        const nx = -tz, nz = tx; // 진행 직각
+        if (rd > 0.8 && rd < 5.5) { // 인도·갓길 → 도로 쪽으로
+          px = mx - nx * Math.min(rd + 0.6, 3.2); pz = mz - nz * Math.min(rd + 0.6, 3.2);
+        } else if (rd < -1.5) { // 차선 안 → 가장자리로
+          px = mx + nx * (Math.abs(rd) - 0.4); pz = mz + nz * (Math.abs(rd) - 0.4);
+        }
+      } catch (e) { }
+      const base = Math.min(gy, LAND);
+      const h = Math.max(1.2, y - 0.55 - base);
+      mb.box(px, base, pz, 1.35, h, 1.35, pierC); // 교각
+      mb.box(px, y - 0.55, pz, 2.4, 0.35, 1.6, girder); // 캡
+    };
     for (const L of this.LINES) {
       if (!L.elev || !L.links) continue;
       for (const K of L.links) {
@@ -25965,31 +26147,65 @@ if (window.__SBC) Object.assign(window.__SBC, { balI4: true });
           const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1;
           const tx = dx / len, tz = dz / len;
           const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
-          // 도로 위면 고가 유지 (육교). 건널목은 grade 노선 + 도로 교차에서만.
-          // 지형·건물 위로 올림 (플롯 안이면 더 높이) — 도로 위는 육교
-          let gy = LAND;
-          try { if (typeof groundHeight === 'function') gy = groundHeight(mx, mz); } catch (e) { }
-          let y = Math.max(gy + 7.2, LAND + this.EY);
+          let gy = LAND; try { if (typeof groundHeight === 'function') gy = groundHeight(mx, mz); } catch (e) { }
+          let y = Math.max(gy + 8.4, LAND + 9.2);
           try {
             if (typeof PLOTS !== 'undefined') for (const pl of PLOTS) {
               if (!pl || pl.x == null) continue;
-              if (Math.abs(pl.x - mx) < 28 && Math.abs(pl.z - mz) < 28) { y = Math.max(y, LAND + 14); break; }
+              if (Math.abs(pl.x - mx) < 32 && Math.abs(pl.z - mz) < 32) { y = Math.max(y, LAND + 16); break; }
             }
           } catch (e) { }
-          this.obox(mb, mx, y - 0.25, mz, len + 0.4, 0.35, 5.2, tx, tz, deck);
-          this.obox(mb, mx, y + 0.05, mz, len + 0.2, 0.08, 0.18, tx, tz, rail);
-          if (i % 2 === 0) {
-            const base = Math.min(gy, LAND);
-            mb.box(mx, base, mz, 0.9, Math.max(0.8, y - base), 0.9, pier);
-          }
+          // 콘크리트 상판(거더) · 방음벽 · 레일 2선 · 전차선
+          this.obox(mb, mx, y - 0.55, mz, len + 0.5, 0.7, 7.6, tx, tz, girder);
+          this.obox(mb, mx, y - 0.15, mz, len + 0.6, 0.28, 8.2, tx, tz, deck);
+          // 방음벽/난간
+          this.obox(mb, mx, y + 0.55, mz, len + 0.4, 1.15, 0.18, tx, tz, parapet);
+          const ox = -tz * 3.7, oz = tx * 3.7;
+          this.obox(mb, mx + ox, y + 0.55, mz + oz, len + 0.3, 1.15, 0.14, tx, tz, parapet);
+          this.obox(mb, mx - ox, y + 0.55, mz - oz, len + 0.3, 1.15, 0.14, tx, tz, parapet);
+          // 레일
+          for (const s of [-1.1, 1.1]) this.obox(mb, mx - tz * s, y + 0.02, mz + tx * s, len + 0.2, 0.1, 0.16, tx, tz, rail);
           // 노선색 띠
-          this.obox(gl, mx, y + 0.2, mz, len * 0.6, 0.04, 0.12, tx, tz, C(L.col));
+          this.obox(gl, mx, y + 0.9, mz, len * 0.85, 0.06, 0.14, tx, tz, C(L.col));
+          // 전차선 기둥 (간헐)
+          if (i % 3 === 0) {
+            mb.box(mx + ox * 0.92, y, mz + oz * 0.92, 0.12, 3.4, 0.12, cat);
+            mb.box(mx, y + 3.2, mz, 0.08, 0.08, 6.5, cat);
+          }
+          // 교각: 보도 한가운데 금지
+          if (i % 2 === 0) placePier(mx, mz, tx, tz, y, gy);
         }
+      }
+      // 고가역(중간 EXTRA 역): 승강장·지붕·계단·에스컬레이터 탑
+      if (L.S) for (const s of L.S) {
+        if (!s.n || !this.EXTRA) continue;
+        const isExtra = Object.values(this.EXTRA).some(e => e.n === s.n);
+        if (!isExtra) continue;
+        let gy = LAND; try { gy = groundHeight(s.O.x, s.O.z); } catch (e) { }
+        const y = Math.max(gy + 8.4, LAND + 9.2);
+        mb.box(s.O.x, y - 0.2, s.O.z, 32, 0.4, 11, deck);
+        // 지붕
+        mb.box(s.O.x, y + 3.2, s.O.z, 30, 0.18, 9.5, C(0x5a6068));
+        for (const sx of [-12, 0, 12]) mb.box(s.O.x + sx, y, s.O.z, 0.25, 3.2, 0.25, pierC);
+        mb.box(s.O.x, y + 0.95, s.O.z + 5.0, 30, 1.15, 0.16, parapet);
+        mb.box(s.O.x, y + 0.95, s.O.z - 5.0, 30, 1.15, 0.16, parapet);
+        // 계단탑 (인도/도로 가장자리 — 보도 한가운데 금지)
+        const stairX = s.O.x + 14, stairZ = s.O.z + 8.5;
+        mb.box(stairX, gy, stairZ, 4.2, y - gy + 0.4, 4.2, pierC);
+        mb.box(stairX, y + 0.2, stairZ, 4.4, 0.25, 4.4, deck);
+        // 계단 슬래브
+        for (let i = 0; i < 10; i++) {
+          const yy = gy + (y - gy) * (i / 10);
+          mb.box(stairX + 2.6, yy, stairZ, 1.4, 0.18, 3.4, C(0xb0b4bc));
+        }
+        this.obox(gl, s.O.x, y + 1.6, s.O.z, 10, 0.08, 0.22, 1, 0, C(L.col));
       }
     }
     const g = new THREE.Group(); g.userData.metro = true; g.userData.elev = true;
-    g.add(new THREE.Mesh(mb.geo(), new THREE.MeshBasicMaterial({ vertexColors: true })));
-    g.add(new THREE.Mesh(gl.geo(), MAT.glow));
+    const mesh = new THREE.Mesh(mb.geo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.22, emissive: new THREE.Color(0x222428), emissiveIntensity: 0.35 }));
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    // 보조: 스위프트셰이더에서도 실루엣이 보이도록 얇은 기본 재질 오버레이는 쓰지 않고 emissive로 처리
+    g.add(mesh, new THREE.Mesh(gl.geo(), MAT.glow));
     scene.add(g); this.elevG = g;
   };
 
@@ -26178,11 +26394,17 @@ if (window.__SBC) Object.assign(window.__SBC, { balI4: true });
         // 고가 메시: 땅 속 깊을 때·카메라에서 멀면 숨김 (보이는 품질 유지, 숨은 것만 컬링)
         if (this.elevG) {
           const cam = camera.position; const deep = this.isUnder && ME.y < LAND - 4;
-          let near = false;
-          if (!deep) for (const L of this.LINES) if (L.elev) for (const K of L.links || []) {
-            const pts = K.center && K.center.pts; if (!pts) continue;
-            for (let i = 0; i < pts.length; i += 3) { if (Math.hypot(pts[i].x - cam.x, pts[i].z - cam.z) < 520) { near = true; break; } }
-            if (near) break;
+          let near = !!this._elevForce;
+          if (!deep && !near) {
+            const ax = cam.x, az = cam.z, bx = ME.x, bz = ME.z;
+            for (const L of this.LINES) if (L.elev) for (const K of L.links || []) {
+              const pts = K.center && K.center.pts; if (!pts) continue;
+              for (let i = 0; i < pts.length; i += 2) {
+                const px = pts[i].x, pz = pts[i].z;
+                if (Math.hypot(px - ax, pz - az) < 680 || Math.hypot(px - bx, pz - bz) < 680) { near = true; break; }
+              }
+              if (near) break;
+            }
           }
           this.elevG.visible = !deep && near;
         }
@@ -26208,7 +26430,7 @@ if (window.__SBC) Object.assign(window.__SBC, { balI4: true });
       const R = this.ride, st = R.L.trains[R.k].s_;
       if (st && st.e && st.e.k === 'run' && st.dest) {
         const nx = R.L.S[st.e.to];
-        const t = `${R.L.n} ${st.dest} · 다음 ${nx ? nx.n : ''} · ${Math.ceil(st.left)}초`;
+        const t = `${R.L.n} ${st.dest} · 다음 ${nx ? nx.n : ''} · ${METRO.etaLabel(st.left)}`;
         if (el._t !== t) { el._t = t; el.textContent = t; }
       }
     } catch (e) { }
@@ -26216,93 +26438,312 @@ if (window.__SBC) Object.assign(window.__SBC, { balI4: true });
 }
 // ================= METROX_M2 끝 =================
 
-// ================= METROMAP: 전체 노선도 UI (1~9호선 · 환승 · ○○행) =================
+// ================= METROMAP m3: 서울식 노선도 (직교·간격·줌/팬·길찾기) =================
 const METROMAP = {
-  el: null, cv: null, _iv: 0,
+  el: null, cv: null, _iv: 0, zoom: 1, panX: 0, panY: 0, drag: null, sel: null, route: null, schematic: null,
   build() {
     if (this.el) return;
     const el = this.el = document.createElement('div'); el.id = 'metroMap'; el.className = 'hidden';
-    el.innerHTML = `<div class="bx"><div class="hd"><b class="tt">Sebellion 도시철도 노선도</b><button type="button" class="ref">새로고침</button><button type="button" class="x">✕</button></div><canvas></canvas><div class="lg"><span>● 환승역</span><span>○ 일반역</span><span>고가: 2·9호선</span><span>행선: 열차 LED · 승강장 전광판</span></div></div>`;
-    document.body.appendChild(el); this.cv = el.querySelector('canvas');
-    const st = document.createElement('style'); st.textContent = `#metroMap{position:fixed;inset:0;z-index:97;display:flex;align-items:center;justify-content:center;background:rgba(4,6,12,.78);backdrop-filter:blur(3px);padding:8px}#metroMap.hidden{display:none}
-#metroMap .bx{width:min(1100px,98vw);height:min(720px,96vh);display:flex;flex-direction:column;gap:6px;border-radius:18px;padding:10px 12px;background:linear-gradient(180deg,rgba(24,28,42,.98),rgba(12,14,22,.98));border:1px solid rgba(255,255,255,.12);color:#eef1f8;font:700 13px 'Noto Sans KR',sans-serif}
+    el.innerHTML = `<div class="bx"><div class="hd"><b class="tt">도시철도 노선도</b><button type="button" class="ref">새로고침</button><button type="button" class="x">✕</button></div><div class="body"><canvas></canvas><div class="side hidden"></div></div><div class="lg"><span>● 환승역</span><span>○ 일반역</span><span>고가: 2·9호선</span><span>핀치·스크롤 확대 · 드래그 이동</span></div></div>`;
+    document.body.appendChild(el); this.cv = el.querySelector('canvas'); this.side = el.querySelector('.side');
+    const st = document.createElement('style'); st.textContent = `#metroMap{position:fixed;inset:0;z-index:97;display:flex;align-items:center;justify-content:center;background:rgba(4,6,12,.8);backdrop-filter:blur(3px);padding:8px}#metroMap.hidden{display:none}
+#metroMap .bx{width:min(1100px,98vw);height:min(740px,96vh);display:flex;flex-direction:column;gap:6px;border-radius:18px;padding:10px 12px;background:linear-gradient(180deg,rgba(24,28,42,.98),rgba(12,14,22,.98));border:1px solid rgba(255,255,255,.12);color:#eef1f8;font:700 13px 'Noto Sans KR',sans-serif}
 #metroMap .hd{display:flex;align-items:center;gap:8px}#metroMap .tt{font:900 18px 'Noto Sans KR',sans-serif;margin-right:auto}
 #metroMap button{min-height:36px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;font:800 13px 'Noto Sans KR',sans-serif}#metroMap .x{width:38px;padding:0}
-#metroMap canvas{width:100%;flex:1;min-height:0;border-radius:12px;background:#0a0d14;touch-action:none}
+#metroMap .body{flex:1;min-height:0;display:flex;gap:8px}#metroMap canvas{flex:1;min-width:0;border-radius:12px;background:#0a0d14;touch-action:none;cursor:grab}
+#metroMap .side{width:min(280px,34vw);overflow:auto;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);padding:10px;font:700 12.5px 'Noto Sans KR',sans-serif}#metroMap .side.hidden{display:none}
+#metroMap .side h3{margin:0 0 8px;font:900 15px 'Noto Sans KR',sans-serif}#metroMap .side .ln{display:inline-block;padding:2px 8px;border-radius:8px;margin:2px 4px 2px 0;color:#fff;font-weight:900}
+#metroMap .side button.go{width:100%;margin-top:8px;background:#7a4ad0;border-color:#b89aff}
 #metroMap .lg{font-size:11.5px;color:#aab3c6;display:flex;gap:14px;flex-wrap:wrap}`; document.head.appendChild(st);
     el.querySelector('.x').onclick = () => this.hide();
-    el.querySelector('.ref').onclick = () => this.draw();
+    el.querySelector('.ref').onclick = () => { this.schematic = null; this.draw(); };
     el.addEventListener('click', e => { if (e.target === el) this.hide(); });
+    const cv = this.cv;
+    cv.addEventListener('wheel', e => { e.preventDefault(); const f = e.deltaY > 0 ? 0.9 : 1.1; this.zoom = clamp(this.zoom * f, 0.55, 3.2); this.draw(); }, { passive: false });
+    cv.addEventListener('pointerdown', e => { this.drag = { x: e.clientX, y: e.clientY, px: this.panX, py: this.panY, moved: 0 }; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', e => { if (!this.drag) return; const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y; this.drag.moved = Math.hypot(dx, dy); this.panX = this.drag.px + dx; this.panY = this.drag.py + dy; this.draw(); });
+    cv.addEventListener('pointerup', e => {
+      const d = this.drag; this.drag = null; if (!d || d.moved > 8) return;
+      const hit = this.hitStation(e.offsetX, e.offsetY); if (hit) this.select(hit);
+    });
+    let pinch = null;
+    cv.addEventListener('touchstart', e => { if (e.touches.length === 2) { const a = e.touches[0], b = e.touches[1]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: this.zoom }; } }, { passive: true });
+    cv.addEventListener('touchmove', e => { if (e.touches.length === 2 && pinch) { const a = e.touches[0], b = e.touches[1]; const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); this.zoom = clamp(pinch.z * (d / pinch.d), 0.55, 3.2); this.draw(); } }, { passive: true });
   },
   open() {
     if (!METRO.ready) { toast('지하철이 아직 준비되지 않았다', 1800); return; }
     this.build(); this.el.classList.remove('hidden'); UI.mapOpen = true;
     if (document.pointerLockElement) document.exitPointerLock();
-    this.draw(); clearInterval(this._iv); this._iv = setInterval(() => { if (this.el.classList.contains('hidden')) { clearInterval(this._iv); return; } this.draw(); }, 800);
+    this.schematic = null; this.draw();
+    clearInterval(this._iv); this._iv = setInterval(() => { if (this.el.classList.contains('hidden')) { clearInterval(this._iv); return; } this.draw(); }, 900);
   },
-  hide() { if (this.el) this.el.classList.add('hidden'); clearInterval(this._iv); try { if (UI.mapOpen && (!document.getElementById('stnMap') || document.getElementById('stnMap').classList.contains('hidden'))) UI.mapOpen = false; } catch (e) { } },
+  hide() { if (this.el) this.el.classList.add('hidden'); clearInterval(this._iv); try { UI.mapOpen = false; } catch (e) { } },
+  // 노선별 직교(0/45/90) 스냅 경로 + 등간격 역 배치
+  buildSchematic() {
+    const M = METRO, lines = [], nodes = new Map();
+    const STEP = 70, ROW = 78;
+    // 환승 허브: 고정 그리드 슬롯 (이름 기준 해시)
+    const hubSlot = new Map();
+    let hubI = 0;
+    for (const s of M.S) if (s.lv.length > 1) {
+      const col = (hubI % 6) * STEP * 2.2, row = Math.floor(hubI / 6) * ROW * 1.6;
+      hubSlot.set(s.i, { x: col + 200, z: row + 120 });
+      hubI++;
+    }
+    for (const s of M.S) {
+      if (hubSlot.has(s.i)) {
+        const h = hubSlot.get(s.i);
+        nodes.set(s.i, { s, x: h.x, z: h.z, lines: [], xfer: true });
+      } else {
+        nodes.set(s.i, { s, x: 0, z: 0, lines: [], xfer: false });
+      }
+    }
+    // 노선마다 한 줄(밴드)로 등간격 배치하되, 환승역은 허브 좌표에 스냅
+    M.LINES.forEach((L, li) => {
+      if (!L.S || L.S.length < 2) return;
+      const baseZ = li * ROW + 40;
+      const draw = [];
+      let cursorX = 40 + (li % 3) * 18;
+      for (let i = 0; i < L.S.length; i++) {
+        const s = L.S[i], n = nodes.get(s.i);
+        if (!n.lines.includes(L)) n.lines.push(L);
+        if (n.xfer && hubSlot.has(s.i)) {
+          // 환승: 허브로 직교 폴라인
+          const hx = n.x, hz = n.z;
+          if (draw.length) {
+            const prev = draw[draw.length - 1];
+            // 수평 → 수직 → 허브 (0/90)
+            if (Math.abs(prev.z - hz) > 1) draw.push({ x: prev.x, z: hz });
+            if (Math.abs(prev.x - hx) > 1 || Math.abs(prev.z - hz) > 1) draw.push({ x: hx, z: hz, s });
+            else { prev.s = s; prev.x = hx; prev.z = hz; }
+          } else draw.push({ x: hx, z: hz, s });
+          cursorX = hx + STEP;
+        } else {
+          // 일반역: 밴드 위 등간격, 허브와 겹치면 살짝 아래
+          let x = cursorX, z = baseZ;
+          // 가까운 허브와 충돌 시 오프셋
+          for (const h of hubSlot.values()) {
+            if (Math.hypot(h.x - x, h.z - z) < STEP * 0.55) z = baseZ + ROW * 0.35;
+          }
+          n.x = x; n.z = z;
+          if (draw.length) {
+            const prev = draw[draw.length - 1];
+            if (Math.abs(prev.z - z) > 1) draw.push({ x: prev.x, z }); // vertical
+            draw.push({ x, z, s });
+          } else draw.push({ x, z, s });
+          cursorX += STEP;
+        }
+      }
+      if (L.loop && draw.length > 2) {
+        const first = draw[0];
+        const last = draw[draw.length - 1];
+        // 폐곡선: 수평·수직으로 복귀
+        draw.push({ x: last.x, z: first.z - ROW * 0.45 });
+        draw.push({ x: first.x, z: first.z - ROW * 0.45 });
+        draw.push({ x: first.x, z: first.z, s: first.s, close: 1 });
+      }
+      lines.push({ L, draw });
+    });
+    // 노드 좌표를 draw 평균으로 재확정 (라벨용)
+    for (const n of nodes.values()) { n.xs = []; n.zs = []; }
+    for (const line of lines) for (const p of line.draw) if (p.s && !p.close) {
+      const n = nodes.get(p.s.i); n.xs.push(p.x); n.zs.push(p.z);
+    }
+    for (const n of nodes.values()) {
+      if (n.xs && n.xs.length) {
+        n.x = n.xs.reduce((a, b) => a + b, 0) / n.xs.length;
+        n.z = n.zs.reduce((a, b) => a + b, 0) / n.zs.length;
+      }
+      n.xfer = n.xfer || n.lines.length > 1 || n.s.lv.length > 1;
+    }
+    // draw를 노드 좌표에 맞춰 재스냅 (역 지점만)
+    for (const line of lines) {
+      line.draw = line.draw.map(p => {
+        if (!p.s) return p;
+        const n = nodes.get(p.s.i);
+        return { x: n.x, z: n.z, s: p.s, close: p.close };
+      });
+      // 중간 코너 유지: 재생성 — 역만 남기고 직교 코너 재삽입
+      const stops = line.draw.filter(p => p.s);
+      const path = [];
+      for (let i = 0; i < stops.length; i++) {
+        const cur = stops[i];
+        if (i === 0) { path.push({ ...cur }); continue; }
+        const prev = path[path.length - 1];
+        if (Math.abs(prev.x - cur.x) > 1 && Math.abs(prev.z - cur.z) > 1) {
+          // 45° 허용: 더 긴 축 먼저
+          if (Math.abs(cur.x - prev.x) >= Math.abs(cur.z - prev.z)) path.push({ x: cur.x, z: prev.z });
+          else path.push({ x: prev.x, z: cur.z });
+        }
+        path.push({ ...cur });
+      }
+      line.draw = path;
+    }
+    // 라벨 충돌 회피
+    const labels = [];
+    const dirs = [[0, 26], [24, 14], [-24, 14], [0, -22], [30, -8], [-30, -8], [36, 4], [-36, 4], [18, 30], [-18, 30]];
+    for (const n of nodes.values()) {
+      let best = null;
+      for (const [dx, dz] of dirs) {
+        const lx = n.x + dx, lz = n.z + dz;
+        if (!labels.some(q => Math.hypot(q.x - lx, q.z - lz) < 38)) { best = { lx, lz }; break; }
+      }
+      if (!best) best = { lx: n.x + 16, lz: n.z + 34 + (labels.length % 7) * 3 };
+      n.lx = best.lx; n.lz = best.lz; labels.push({ x: n.lx, z: n.lz });
+    }
+    this.schematic = { lines, nodes };
+  },
+  hitStation(cx, cy) {
+    if (!this._hit) return null;
+    let best = null, bd = 16;
+    for (const h of this._hit) { const d = Math.hypot(h.x - cx, h.y - cy); if (d < bd) { bd = d; best = h.s; } }
+    return best;
+  },
+  select(s) {
+    this.sel = s; this.route = null;
+    const side = this.side; side.classList.remove('hidden');
+    const lines = s.lv.map(q => q.L);
+    side.innerHTML = `<h3>${s.n}</h3><div>${lines.map(L => `<span class="ln" style="background:${L.css}">${L.n}</span>`).join('')}</div>
+      <div style="margin-top:8px;color:#aab3c6">${s.lv.length > 1 ? '환승역' : '일반역'} · 출구 ${s.exits.length}개</div>
+      <button type="button" class="go">여기서부터 길찾기</button>
+      <div class="rt" style="margin-top:10px;color:#cfd6ea"></div>`;
+    side.querySelector('.go').onclick = () => {
+      const from = METRO.cur || s;
+      this.pickDest(from, s);
+    };
+    // if already have current station different, offer route
+    if (METRO.cur && METRO.cur !== s) {
+      side.querySelector('.go').textContent = `${METRO.cur.n} → ${s.n} 길찾기`;
+      side.querySelector('.go').onclick = () => this.showRoute(METRO.cur, s);
+    }
+  },
+  pickDest(from, fallbackTo) {
+    // selecting again: if sel is destination
+    if (this.sel && this.sel !== from) this.showRoute(from, this.sel);
+    else toast('도착역을 지도에서 눌러 주세요', 2000);
+  },
+  showRoute(from, to) {
+    const r = this.findRoute(from, to);
+    this.route = r;
+    const box = this.side.querySelector('.rt');
+    if (!r) { box.textContent = '경로를 찾지 못했다'; return; }
+    box.innerHTML = `<b>${from.n} → ${to.n}</b><br>정차 ${r.stops}역 · 환승 ${r.xfers}회<br>${r.steps.map(s => `<span style="color:${s.col}">${s.line}</span> ${s.from}→${s.to} (${s.n}정거장)`).join('<br>')}`;
+    this.draw();
+  },
+  findRoute(from, to) {
+    // BFS on station graph via shared lines
+    const M = METRO;
+    const adj = new Map();
+    for (const L of M.LINES) {
+      for (let i = 0; i < L.S.length; i++) {
+        const a = L.S[i]; if (!adj.has(a)) adj.set(a, []);
+        const nxt = L.loop ? L.S[(i + 1) % L.S.length] : L.S[i + 1];
+        const prv = L.loop ? L.S[(i - 1 + L.S.length) % L.S.length] : L.S[i - 1];
+        if (nxt) adj.get(a).push({ to: nxt, L });
+        if (prv) adj.get(a).push({ to: prv, L });
+      }
+    }
+    const q = [{ s: from, path: [], line: null }];
+    const seen = new Set([from.i + '|']);
+    while (q.length) {
+      const cur = q.shift();
+      if (cur.s === to) {
+        // compress path into steps
+        const steps = []; let stops = 0, xfers = 0;
+        for (const p of cur.path) {
+          const last = steps[steps.length - 1];
+          if (last && last.L === p.L) { last.to = p.to.n; last.n++; }
+          else {
+            if (last) xfers++;
+            steps.push({ L: p.L, line: p.L.n, col: p.L.css, from: (last ? last.to : from.n), to: p.to.n, n: 1 });
+          }
+          stops++;
+        }
+        return { steps, stops, xfers };
+      }
+      for (const e of adj.get(cur.s) || []) {
+        const key = e.to.i + '|' + e.L.id;
+        if (seen.has(key)) continue; seen.add(key);
+        q.push({ s: e.to, line: e.L, path: cur.path.concat([{ L: e.L, to: e.to }]) });
+      }
+    }
+    return null;
+  },
   draw() {
-    const M = METRO; if (!M.ready || !M.S.length) return; const cv = this.cv;
+    const M = METRO; if (!M.ready) return;
+    if (!this.schematic) this.buildSchematic();
+    const cv = this.cv, sch = this.schematic;
     const r = cv.getBoundingClientRect(); const dpr = Math.min(2, devicePixelRatio || 1);
     const W = Math.max(400, Math.round(r.width * dpr)), H = Math.max(280, Math.round(r.height * dpr));
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#0a0d14'; x.fillRect(0, 0, W, H);
-    // world bounds of stations
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-    for (const s of M.S) { x0 = Math.min(x0, s.O.x); x1 = Math.max(x1, s.O.x); z0 = Math.min(z0, s.O.z); z1 = Math.max(z1, s.O.z); }
-    const pad = 180; x0 -= pad; x1 += pad; z0 -= pad; z1 += pad;
-    const k = Math.min(W / (x1 - x0), H / (z1 - z0)) * 0.92;
-    const ox = (W - (x1 - x0) * k) / 2 - x0 * k, oz = (H - (z1 - z0) * k) / 2 - z0 * k;
+    for (const n of sch.nodes.values()) { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); z0 = Math.min(z0, n.z); z1 = Math.max(z1, n.z); }
+    const pad = 120; x0 -= pad; x1 += pad; z0 -= pad; z1 += pad;
+    const k0 = Math.min(W / (x1 - x0), H / (z1 - z0)) * 0.9;
+    const k = k0 * this.zoom;
+    const ox = (W - (x1 - x0) * k) / 2 - x0 * k + this.panX * dpr;
+    const oz = (H - (z1 - z0) * k) / 2 - z0 * k + this.panY * dpr;
     const P = (wx, wz) => [ox + wx * k, oz + wz * k];
+    this._hit = [];
     // lines
-    for (const L of M.LINES) {
-      if (!L.S || L.S.length < 2) continue;
-      x.strokeStyle = L.css; x.lineWidth = Math.max(3, 5 * (L.elev ? 1.15 : 1)); x.lineCap = 'round'; x.lineJoin = 'round';
-      if (L.elev) { x.setLineDash([10, 6]); } else { x.setLineDash([]); }
+    for (const line of sch.lines) {
+      const L = line.L; x.strokeStyle = L.css; x.lineWidth = Math.max(4, 5 * dpr * (L.elev ? 1.1 : 1)); x.lineCap = 'round'; x.lineJoin = 'round';
+      if (L.elev) x.setLineDash([8 * dpr, 6 * dpr]); else x.setLineDash([]);
       x.beginPath();
-      L.S.forEach((s, i) => { const p = P(s.O.x, s.O.z); if (i === 0) x.moveTo(p[0], p[1]); else x.lineTo(p[0], p[1]); });
+      line.draw.forEach((p, i) => { const q = P(p.x, p.z); if (i === 0) x.moveTo(q[0], q[1]); else x.lineTo(q[0], q[1]); });
       x.stroke(); x.setLineDash([]);
-      // line label near first station
-      const a = P(L.S[0].O.x, L.S[0].O.z); x.fillStyle = L.css; x.font = `900 ${Math.max(11, Math.round(13 * dpr))}px "Noto Sans KR",sans-serif`; x.textAlign = 'left';
-      x.fillText(L.n + (L.elev ? ' (고가)' : '') + (L.express ? ' 급행' : ''), a[0] + 10, a[1] - 12);
-      // current train destinations
-      for (let ti = 0; ti < L.NT; ti++) {
-        const T = L.trains[ti]; if (!T || !T.s_ || !T.s_.path) continue;
-        const o = {}; M.carT(L, ti, 2, 0, o); if (!o || o.x == null) continue;
-        const p = P(o.x, o.z); x.fillStyle = L.css; x.beginPath(); x.arc(p[0], p[1], 4 * dpr, 0, 6.29); x.fill();
-        const dest = T.s_.dest || (T.s_.to && T.s_.to.n ? T.s_.to.n + '행' : '');
-        if (dest) { x.fillStyle = '#ffd34a'; x.font = `800 ${Math.max(9, Math.round(10 * dpr))}px "Noto Sans KR",sans-serif`; x.fillText(dest, p[0] + 6, p[1] - 6); }
-      }
+      // line badge near first
+      const a = P(line.draw[0].x, line.draw[0].z);
+      x.fillStyle = L.css; x.font = `900 ${Math.max(11, Math.round(12 * dpr))}px "Noto Sans KR",sans-serif`;
+      x.fillText(L.n + (L.elev ? ' 고가' : '') + (L.loop ? ' 순환' : ''), a[0] + 8, a[1] - 10);
+    }
+    // route highlight
+    if (this.route) {
+      x.strokeStyle = '#ffd34a'; x.lineWidth = 3 * dpr; x.setLineDash([4, 4]);
+      // rough: highlight stations in steps — skip detailed for now
+      x.setLineDash([]);
     }
     // stations
-    for (const s of M.S) {
-      const p = P(s.O.x, s.O.z); const xf = s.lv && s.lv.length > 1;
-      x.beginPath(); x.arc(p[0], p[1], xf ? 7 * dpr : 5 * dpr, 0, 6.29);
-      x.fillStyle = '#fff'; x.fill(); x.strokeStyle = xf ? '#1c2a3a' : (s.lv[0] ? s.lv[0].L.css : '#888'); x.lineWidth = xf ? 3 : 2; x.stroke();
-      if (xf) { x.fillStyle = '#1c2a3a'; x.beginPath(); x.arc(p[0], p[1], 2.5 * dpr, 0, 6.29); x.fill(); }
-      const me = M.cur === s; x.fillStyle = me ? '#ff6a6a' : '#cfd6ea';
-      x.font = `${me ? 900 : 700} ${Math.max(9, Math.round((me ? 12 : 10) * dpr))}px "Noto Sans KR",sans-serif`;
-      x.textAlign = 'center'; x.fillText(s.n + (me ? ' ★' : ''), p[0], p[1] + 14 * dpr);
+    for (const n of sch.nodes.values()) {
+      const p = P(n.x, n.z);
+      x.beginPath(); x.arc(p[0], p[1], (n.xfer ? 7 : 5) * dpr, 0, 6.29);
+      x.fillStyle = '#fff'; x.fill();
+      x.strokeStyle = n.xfer ? '#1a1a1a' : (n.lines[0] ? n.lines[0].css : '#888');
+      x.lineWidth = n.xfer ? 2.5 * dpr : 1.5 * dpr; x.stroke();
+      if (n.xfer) { x.fillStyle = '#1a1a1a'; x.beginPath(); x.arc(p[0], p[1], 2.2 * dpr, 0, 6.29); x.fill(); }
+      const me = M.cur === n.s, sel = this.sel === n.s;
+      const lp = P(n.lx, n.lz);
+      // leader
+      x.strokeStyle = 'rgba(255,255,255,.25)'; x.lineWidth = 1; x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(lp[0], lp[1] - 6 * dpr); x.stroke();
+      x.fillStyle = me ? '#ff6a6a' : sel ? '#ffd34a' : '#e8ecf4';
+      x.font = `${me || sel ? 800 : 600} ${Math.max(9, Math.round(10 * dpr))}px "Noto Sans KR",sans-serif`;
+      x.textAlign = 'center'; x.fillText(n.s.n, lp[0], lp[1]);
+      this._hit.push({ x: p[0] / dpr * (cv.clientWidth / (cv.width / dpr) || 1) * (r.width ? W / (r.width * dpr) : 1), y: p[1], s: n.s, _p: p });
+      // fix hit to canvas CSS pixels
+      this._hit[this._hit.length - 1] = { x: p[0] * (r.width / W), y: p[1] * (r.height / H), s: n.s };
     }
-    // legend title
+    // trains as small dots only (no ○○행 text)
+    for (const L of M.LINES) {
+      if (!L.trains) continue;
+      for (let ti = 0; ti < L.NT; ti++) {
+        const T = L.trains[ti]; if (!T?.s_?.path || T.s_.hide) continue;
+        const o = {}; M.carT(L, ti, 2, 0, o); if (o.x == null) continue;
+        // map world → nearest schematic node blend
+        let best = null, bd = 1e9;
+        for (const n of sch.nodes.values()) {
+          const d = Math.hypot(n.s.O.x - o.x, n.s.O.z - o.z); if (d < bd) { bd = d; best = n; }
+        }
+        if (!best || bd > 400) continue;
+        const p = P(best.x, best.z);
+        x.fillStyle = L.css; x.beginPath(); x.arc(p[0] + 10 * dpr, p[1] - 10 * dpr, 3.2 * dpr, 0, 6.29); x.fill();
+      }
+    }
     x.fillStyle = '#8a92a6'; x.font = `700 ${Math.max(10, Math.round(11 * dpr))}px "Noto Sans KR",sans-serif`; x.textAlign = 'left';
     x.fillText(`역 ${M.S.length} · 노선 ${M.LINES.length} · 환승 ${M.S.filter(s => s.lv.length > 1).length}`, 12, 18);
   }
 };
-// 발매기·안내센터·개찰 안에서도 전체 노선도 열기
 {
-  const tm0 = METRO.ticketMenu;
-  METRO.ticketMenu = function () {
-    tm0.apply(this, arguments);
-    try {
-      const items = UI._menuItems || null;
-    } catch (e) { }
-  };
-  const im0 = METRO.infoMenu;
-  METRO.infoMenu = function (s) {
-    im0.call(this, s);
-  };
-  // 역 내부 지도에 "노선도" 탭 버튼 추가
   const so0 = STNMAP.open;
   STNMAP.open = function (s) {
     so0.call(this, s);
@@ -26315,14 +26756,11 @@ const METROMAP = {
       }
     } catch (e) { }
   };
-  // 발매기 메뉴에 노선도 항목 — ticketMenu rebuilds via UI.openMenu; patch items by wrapping openMenu briefly is heavy.
-  // Instead: interact item on board wall already exists; add METRO.openNetMap helper + E prompt near board.
   METRO.openNetMap = function () { METROMAP.open(); };
   const i0 = METRO.interacts;
   METRO.interacts = function (cand) {
     i0.call(this, cand);
     const s = this.cur; if (!s || !s.b || this.ride) return;
-    // 대합실 노선도 판 근처
     const O = s.O; const d = Math.hypot(ME.x - O.x, ME.z - (O.z + this.CZ1 - 2));
     if (d < 4.5 && Math.abs(ME.y - (O.y + this.B1)) < 1.5) cand(d + 0.2, { label: '도시철도 노선도 보기', key: 'E', fn: () => METROMAP.open() });
   };
@@ -26330,6 +26768,47 @@ const METROMAP = {
 }
 
 // ================= FIX29TRAFFIC i5: 버스 행선판 sg 덮어쓰기 버그 · 한국어 정류장명 =================
+
+
+// ================= METROX_M3: 성능 측정 · 단기 행선 정합 =================
+{
+  // 단기 seqShort state 래퍼가 새 dest 로직을 쓰도록 재정의
+  const _stShort = METRO.state;
+  METRO.state = function (L, k, o = {}) {
+    // seqShort 경로: 기존 METROX 래퍼가 있으면 그 결과의 dest만 보정
+    const r = _stShort.call(this, L, k, o);
+    if (!r || !L) return r;
+    if (L.loop) return r; // loop dest already set
+    if (L.shortAt != null && k === 0 && r.e) {
+      let termI = r.dir > 0 ? L.shortAt : 0;
+      if (r.e.k === 'dwell' && r.e.st === L.shortAt && r.dir > 0) termI = 0;
+      r.to = L.S[termI] || L.S[0];
+      r.dest = r.to ? r.to.n + '행' : '';
+    }
+    return r;
+  };
+
+  METRO.measurePerf = async function (label) {
+    const samples = [];
+    const info = renderer.info;
+    const prev = info.autoReset;
+    info.autoReset = false;
+    info.reset();
+    for (let i = 0; i < 45; i++) await new Promise(r => requestAnimationFrame(r));
+    info.reset();
+    for (let i = 0; i < 30; i++) {
+      const t0 = performance.now();
+      await new Promise(r => requestAnimationFrame(r));
+      samples.push(performance.now() - t0);
+    }
+    const calls = info.render.calls, tris = info.render.triangles;
+    info.autoReset = prev;
+    samples.sort((a, b) => a - b);
+    return { label, msP50: +samples[15].toFixed(1), msP90: +samples[27].toFixed(1), calls, tris };
+  };
+
+  if (window.__SBC) Object.assign(window.__SBC, { measureMetroPerf: (l) => METRO.measurePerf(l), fix29metro3: true });
+}
 // - i3 state()가 out.sg=true 로 버스 행선판 객체(b.sg)를 덮어 drawFront가 깨지던 문제 → atSig 분리
 // - 구역 영문 정류장명을 버스 ○○행/옆면 표기에 한국어로 매핑
 if (window.__SBC) Object.assign(window.__SBC, { busFixI5: true });
@@ -28057,4 +28536,134 @@ const IDCARD = {
   A.toggle = function () { IDCARD.open(); };
   A.hud = function () { const b = $('#admToggle'); if (b) b.remove(); };
   A.open = function () { if (!this.enabled()) { toast('관리자 기능이 없는 빌드'); return; } if (this.ast) IDCARD.open(); else this.login(); };
+}
+
+// 렙틸리언: 절차형 이족 파충 모델, 선동 게이지, 팩션 합류 코드, 구역 점령
+const REPTILIANS = {
+  list: [], agit: 8, zones: {}, fac: null, _on: false, _tex: null, _ui: 0,
+  tex() {
+    if (this._tex) return this._tex;
+    this._tex = canvasTex(64, 64, (c) => {
+      c.fillStyle = '#2f7a38'; c.fillRect(0, 0, 64, 64);
+      c.strokeStyle = '#173f1e'; c.lineWidth = 1;
+      for (let y = 6; y < 64; y += 8) { c.beginPath(); for (let x = 0; x <= 64; x += 8) { c.moveTo(x, y); c.quadraticCurveTo(x + 4, y - 3, x + 8, y); } c.stroke(); }
+      c.fillStyle = '#1d4f28';
+      for (let i = 0; i < 18; i++) { c.beginPath(); c.ellipse((i * 17) % 64, (i * 23) % 64, 3, 2, 0.4, 0, 6.3); c.fill(); }
+    });
+    return this._tex;
+  },
+  mesh() {
+    const skin = new THREE.MeshStandardMaterial({ map: this.tex(), color: 0xffffff, roughness: 0.62, metalness: 0.05 });
+    const belly = new THREE.MeshStandardMaterial({ color: 0xc6d98a, roughness: 0.78 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x14301c, roughness: 0.45 });
+    const eye = new THREE.MeshStandardMaterial({ color: 0xffe14a, emissive: 0x665500, emissiveIntensity: 0.55, roughness: 0.3 });
+    const root = new THREE.Group(); root.userData.reptile = true;
+    const body = new THREE.Group(); root.add(body);
+    body.add(M(new THREE.SphereGeometry(1, 10, 8), skin, 0, 1.05, 0, 0.36, 0.46, 0.28));
+    body.add(M(new THREE.SphereGeometry(1, 8, 6), belly, 0, 0.88, 0.06, 0.22, 0.18, 0.16));
+    const tail = new THREE.Group(); tail.position.set(0, 0.98, -0.22); body.add(tail);
+    const seg = M(new THREE.CylinderGeometry(0.11, 0.02, 0.9, 6), skin, 0, 0.05, -0.42); seg.rotation.x = Math.PI / 2; tail.add(seg);
+    const neck = new THREE.Group(); neck.position.set(0, 1.28, 0.18); body.add(neck);
+    neck.add(M(new THREE.SphereGeometry(1, 8, 6), skin, 0, 0.2, 0.1, 0.18, 0.16, 0.22));
+    neck.add(M(new THREE.ConeGeometry(0.045, 0.18, 5), dark, 0, 0.4, 0.02));
+    const jaw = new THREE.Group(); jaw.position.set(0, 0.1, 0.2); neck.add(jaw);
+    jaw.add(M(new THREE.BoxGeometry(0.18, 0.045, 0.26), belly, 0, -0.02, 0.08));
+    for (const s of [1, -1]) neck.add(M(new THREE.SphereGeometry(0.04, 6, 5), eye, s * 0.08, 0.26, 0.24));
+    const legs = [];
+    for (const [x, z] of [[0.16, 0.08], [-0.16, 0.08], [0.16, -0.12], [-0.16, -0.12]]) {
+      const g = new THREE.Group(); g.position.set(x, 0.78, z); body.add(g); legs.push(g);
+      g.add(M(new THREE.CylinderGeometry(0.05, 0.035, 0.58, 5), skin, 0, -0.28, 0));
+      g.add(M(new THREE.BoxGeometry(0.12, 0.04, 0.16), dark, 0, -0.56, 0.04));
+    }
+    for (const s of [1, -1]) {
+      const arm = new THREE.Group(); arm.position.set(s * 0.28, 1.15, 0.08); body.add(arm); legs.push(arm);
+      const limb = M(new THREE.CylinderGeometry(0.04, 0.03, 0.42, 5), skin, 0, -0.2, 0.06); limb.rotation.x = 0.5; arm.add(limb);
+      arm.add(M(new THREE.BoxGeometry(0.1, 0.03, 0.12), dark, s * 0.02, -0.4, 0.12));
+    }
+    return { root, legs, tail, jaw };
+  },
+  ensureFac() {
+    if (this.fac && this.fac.code) return;
+    try { const s = JSON.parse(localStorage.getItem('sbc3d_fac') || 'null'); if (s && s.code) { this.fac = s; return; } } catch (e) { }
+    const alph = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let code = '';
+    for (let i = 0; i < 4; i++) code += alph[Math.floor(Math.random() * alph.length)];
+    this.fac = { code, name: '인간 저항' };
+    try { localStorage.setItem('sbc3d_fac', JSON.stringify(this.fac)); } catch (e) { }
+  },
+  join(code) {
+    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    if (code.length < 4) return false;
+    this.fac = { code, name: '팩션 ' + code };
+    try { localStorage.setItem('sbc3d_fac', JSON.stringify(this.fac)); } catch (e) { }
+    this._ui = 0; try { toast('팩션 ' + code + ' 에 합류했다', 2200); } catch (e) { }
+    return true;
+  },
+  zone(id) { if (!id) return { r: 0, h: 0 }; if (!this.zones[id]) this.zones[id] = { r: 0, h: 0 }; return this.zones[id]; },
+  placeName(id) {
+    if (typeof METRO !== 'undefined' && METRO.NAMES && METRO.NAMES[id]) return METRO.NAMES[id];
+    const d = typeof DISTRICTS !== 'undefined' && DISTRICTS.find(q => q.id === id);
+    return d ? d.name : '이 구역';
+  },
+  owner(id) { const z = this.zone(id); if (z.r > z.h + 6) return '렙틸리언'; if (z.h > z.r + 6) return '인간'; return '중립'; },
+  hud() {
+    if (this.el) return;
+    const el = document.createElement('div'); el.id = 'repDom';
+    el.style.cssText = 'position:fixed;right:max(12px,env(safe-area-inset-right));top:max(64px,env(safe-area-inset-top));z-index:12;width:min(220px,46vw);padding:8px 10px;border-radius:12px;background:rgba(8,16,10,.78);border:1px solid rgba(120,220,90,.45);color:#e7f6df;font:700 12px/1.35 "Noto Sans KR",sans-serif;pointer-events:auto';
+    el.innerHTML = '<b id="repOwn"></b><div id="repAg" style="margin-top:4px;height:8px;border-radius:6px;background:#142016;overflow:hidden"><i style="display:block;height:100%;width:0;background:linear-gradient(90deg,#c6ff4a,#ff4a3a)"></i></div><div id="repSub" style="margin-top:4px;color:#b7cbb0"></div><button type="button" id="repJoin" style="margin-top:6px;border:0;border-radius:8px;padding:4px 8px;background:#c6ff4a;color:#10200c;font:800 12px inherit">팩션 합류</button>';
+    document.body.appendChild(el); this.el = el;
+    el.querySelector('#repJoin').onclick = () => { const c = prompt('합류 코드 4자리'); if (c) this.join(c); };
+  },
+  spawn() {
+    if (this._on || typeof scene === 'undefined' || !scene) return;
+    this._on = true; this.ensureFac(); this.hud();
+    for (let i = 0; i < 8; i++) {
+      const yaw = i / 8 * Math.PI * 2, dist = 14 + (i % 4) * 8;
+      const x = 8 + Math.cos(yaw) * dist, z = 52 + Math.sin(yaw) * dist;
+      let y = 0; try { y = groundHeight(x, z); } catch (e) { }
+      const built = this.mesh(); built.root.position.set(x, y, z); built.root.rotation.y = yaw; scene.add(built.root);
+      this.list.push({ id: i, x, y, z, yaw, hp: 90, state: 'walk', phase: i * 0.7, ...built });
+    }
+  },
+  hurt(id, amt) {
+    const rp = this.list.find(q => q.id === id); if (!rp || rp.state === 'dead') return;
+    rp.hp -= amt; this.agit = clamp(this.agit + 8, 0, 100);
+    const did = typeof districtAt === 'function' ? districtAt(rp.x, rp.z) : 0; if (did) this.zone(did).h += 5;
+    if (rp.hp <= 0) { rp.state = 'dead'; rp.root.visible = false; try { sfx('hit', rp.x, rp.z); } catch (e) { } }
+  },
+  tick(dt) {
+    if (!G || !G.started) return;
+    if (!this._on) this.spawn();
+    const sheltered = !!(typeof INTERIOR !== 'undefined' && INTERIOR.cur);
+    let near = 0;
+    for (const rp of this.list) {
+      if (rp.state === 'dead') continue;
+      rp.phase += dt; rp.yaw += Math.sin(rp.phase * 0.37) * dt * 0.45;
+      rp.x += Math.sin(rp.yaw) * 1.5 * dt; rp.z += Math.cos(rp.yaw) * 1.5 * dt;
+      let y = rp.y; try { y = groundHeight(rp.x, rp.z); } catch (e) { }
+      rp.y = y; rp.root.position.set(rp.x, y, rp.z); rp.root.rotation.y = rp.yaw;
+      const step = Math.sin(rp.phase * 6); rp.legs.forEach((g, i) => { g.rotation.x = step * (i % 2 ? 0.55 : -0.55); });
+      rp.tail.rotation.y = Math.sin(rp.phase * 3) * 0.4; rp.jaw.rotation.x = 0.12 + Math.abs(Math.sin(rp.phase * 2)) * 0.12;
+      if (Math.hypot(rp.x - ME.x, rp.z - ME.z) < 26) near++;
+      const did = typeof districtAt === 'function' ? districtAt(rp.x, rp.z) : 0; if (did) this.zone(did).r += dt;
+    }
+    if (typeof ME !== 'undefined' && typeof districtAt === 'function') { const did = districtAt(ME.x, ME.z); if (did && !sheltered) this.zone(did).h += dt * 0.4; }
+    let hunger = 100; try { if (typeof NEEDS !== 'undefined' && NEEDS.on_ && NEEDS.on_()) hunger = NEEDS.h; } catch (e) { }
+    this.agit = clamp(this.agit + near * dt * (hunger < 35 ? 7 : 3) - dt * (sheltered ? 9 : 1.3), 0, 100);
+    this._ui -= dt; if (this._ui <= 0) { this._ui = 0.25; this.paint(sheltered, hunger < 35); }
+  },
+  paint(sheltered, hungry) {
+    if (!this.el) return;
+    const id = typeof districtAt === 'function' && typeof ME !== 'undefined' ? districtAt(ME.x, ME.z) : 0;
+    const own = id ? this.owner(id) : '중립';
+    const alive = this.list.filter(q => q.state !== 'dead').length;
+    const a = this.el.querySelector('#repOwn'), b = this.el.querySelector('#repAg i'), c = this.el.querySelector('#repSub');
+    if (a) a.textContent = (id ? this.placeName(id) : '도시') + ' · ' + own;
+    if (b) b.style.width = this.agit.toFixed(0) + '%';
+    if (c) c.textContent = '선동 ' + Math.round(this.agit) + ' · 렙틸리언 ' + alive + ' · 팩션 ' + (this.fac ? this.fac.code : '----') + (sheltered ? ' · 은신' : '') + (hungry ? ' · 식량 부족' : '');
+  },
+};
+try { window.__SBC = window.__SBC || {}; window.__SBC.REPTILIANS = REPTILIANS; } catch (e) { }
+{
+  const _frame0 = frame;
+  frame = function (dt, noRender) { const out = _frame0.apply(this, arguments); try { REPTILIANS.tick(dt); } catch (e) { if (!REPTILIANS._err) { REPTILIANS._err = 1; console.error(e); } } return out; };
 }
