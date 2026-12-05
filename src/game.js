@@ -11110,7 +11110,7 @@ function leaveServer() {
 }
 function saveGame() {
   if (!G.started) return;
-  let o; try { o = { name: ME.name, outfit: WARDROBE.base || (ADMIN.on && ADMIN.prev ? ADMIN.prev.outfit : ME.outfit), ...WARDROBE.save(), ...LIFE2.save(), money: Math.floor(ADMIN.on && ADMIN.prev ? ADMIN.prev.money : ME.money), debt: Math.max(0, Math.floor(ME.debt || 0)), weapons: ME.weapons, ammo: ME.ammo, mag: ME.mag, inv: ME.inv, skills: ME.skills, garage: ME.garage, homePlot: ME.homePlot, kills: ME.kills, job: JOBS.id, rec: Math.ceil(JOBS.record), law: LAW.save(), card: CARD.bal, phone: PHONE.id, ...CAREER.save(), ...CSN.save(), ...REP.save(), ...SYS.save(), life: LIFE.save(), keys: HOUSE.keys(), carKeys: CARKEY.list(), ...QUEST.save() }; } catch (e) { return; }
+  let o; try { o = { world: 'seoul1', name: ME.name, outfit: WARDROBE.base || (ADMIN.on && ADMIN.prev ? ADMIN.prev.outfit : ME.outfit), ...WARDROBE.save(), ...LIFE2.save(), money: Math.floor(ADMIN.on && ADMIN.prev ? ADMIN.prev.money : ME.money), debt: Math.max(0, Math.floor(ME.debt || 0)), weapons: ME.weapons, ammo: ME.ammo, mag: ME.mag, inv: ME.inv, skills: ME.skills, garage: ME.garage, homePlot: ME.homePlot, kills: ME.kills, job: JOBS.id, rec: Math.ceil(JOBS.record), law: LAW.save(), card: CARD.bal, phone: PHONE.id, ...CAREER.save(), ...CSN.save(), ...REP.save(), ...SYS.save(), life: LIFE.save(), keys: HOUSE.keys(), carKeys: CARKEY.list(), ...QUEST.save() }; } catch (e) { return; }
   try { const a = anchorOf(ME); if (isFinite(a.x + a.z) && !ME.dead) o.pos = { x: Math.round(a.x * 10) / 10, z: Math.round(a.z * 10) / 10, yaw: Math.round((ME.yaw || 0) * 100) / 100 }; } catch (e) { }
   if (ACCT.on) { ACCT.data = o; ACCT.push(o); return; } // 로그인: 서버에 저장
   if (NET.wsMode && NET.pOn) { NET.pData = o; PSAVE.push(o); return; } // 서버 방 손님: 서버에 저장 (방장·이 기기에 저장하지 않는다)
@@ -11257,10 +11257,12 @@ async function loadWorld() {
   for (const p of PLOTS) syncPlotVisual(p);
   if (G.isHost) { loadPlots(); ECON.load(); }
   // player
-  const sv = loadSave(); if (sv) { Object.assign(ME, { money: sv.money ?? 3000, debt: Math.max(0, Number(sv.debt) || 0), weapons: sv.weapons || { fist: 1 }, ammo: sv.ammo || {}, mag: sv.mag || {}, inv: Object.assign(ME.inv, sv.inv || {}), skills: Object.assign(ME.skills, sv.skills || {}), garage: sv.garage || [], homePlot: sv.homePlot ?? null, kills: sv.kills || 0, keys: Array.isArray(sv.keys) ? sv.keys.map(Number) : [] }); } // 집 열쇠는 죽어도 남는다
+  const sv = loadSave(); let _mig = -1; if (sv && sv.world !== 'seoul1') { /* 예전 서불리 세이브 → 서울나라로 이사: 돈·옷·직업·무기는 그대로, 옛 지도의 집 열쇠·스폰·위치만 정리 (집 1채당 ₩50,000 보상) */ _mig = Array.isArray(sv.keys) ? sv.keys.length : 0; sv.money = (sv.money ?? 3000) + _mig * 50000; sv.keys = []; sv.homePlot = null; delete sv.pos; sv.world = 'seoul1'; }
+  if (sv) { Object.assign(ME, { money: sv.money ?? 3000, debt: Math.max(0, Number(sv.debt) || 0), weapons: sv.weapons || { fist: 1 }, ammo: sv.ammo || {}, mag: sv.mag || {}, inv: Object.assign(ME.inv, sv.inv || {}), skills: Object.assign(ME.skills, sv.skills || {}), garage: sv.garage || [], homePlot: sv.homePlot ?? null, kills: sv.kills || 0, keys: Array.isArray(sv.keys) ? sv.keys.map(Number) : [] }); } // 집 열쇠는 죽어도 남는다
   if (!sv && !ME.weapons.axe) { ME.weapons.axe = 1; } // 처음 시작할 때만 도끼 지급 (사망으로 잃은 건 돌려주지 않는다)
   JOBS.load(sv); QUEST.load(sv); CARD.load(sv); PHONE.load(sv); CAREER.load(sv); CSN.load(sv); REP.load(sv); SYS.load(sv); LIFE.load(sv); CARKEY.load(sv); LIFE2.load(sv); WARDROBE.base = Object.assign({}, ME.outfit); WARDROBE.load(sv); ME.outfit = WARDROBE.outfit(); // 로비 외형 = 기본 옷, 그 위에 산 옷
   ME.char = new Character(ME.outfit); scene.add(ME.char.root); ME.char.setName(null);
+  if (_mig >= 0) setTimeout(() => { try { toast(`서울나라로 이사 왔다! 예전 저장(돈·옷·직업·무기)은 그대로${_mig ? ` · 옛 집 ${_mig}채는 ₩${(_mig * 50000).toLocaleString()}으로 보상` : ''}`, 7000); } catch (e) { } }, 9000);
   const sx = G.isHost ? 10 : -10; ME.x = SEOUL.RES.capitol.x + sx; ME.z = SEOUL.RES.capitol.z + 17; ME.y = groundHeight(ME.x, ME.z); ME.yaw = Math.PI; CAM.yaw = Math.PI; if (NET.wsMode && sv && sv.pos) PSAVE.restorePos(sv.pos); // 서버 방: 마지막 위치에서 이어서
   setLoad(1, '완료!'); await tick();
   // warm up: compile shaders
@@ -20514,7 +20516,7 @@ const PSAVE = {
   // 마지막 위치: 물·건물 안·지도 밖이면 기본 위치
   restorePos(p) {
     try {
-      const x = +p.x, z = +p.z; if (!isFinite(x + z) || Math.abs(x) > 3500 || Math.abs(z) > 3500) return;
+      const x = +p.x, z = +p.z; if (!isFinite(x + z) || Math.abs(x) > 3500 || Math.abs(z) > 3500 || !SEOUL.guAt(x, z)) return;
       if (terrainH(x, z) < LAND - 1 || poolAt(x, z)) return; const r = resolveCircle(x, z, 0.4, groundHeight(x, z), 1.7); if (r.hit) return;
       ME.x = x; ME.z = z; ME.y = groundHeight(x, z); if (isFinite(+p.yaw)) { ME.yaw = +p.yaw; CAM.yaw = +p.yaw; }
     } catch (e) { }
