@@ -19,6 +19,11 @@ _one = os.path.join(src, 'game.js')
 if os.path.exists(_one):
     _pick = {'game.js': _one}; print('src/game.js 하나로 빌드 (00_~99_ 파일은 쓰지 않음)')
 js = '\n'.join(open(_pick[b], encoding='utf-8').read() for b in sorted(_pick))
+# ---- 복작복작 미니서울: 실제 서울 데이터(src/seoul_data.js)를 게임 코드 안 표시 자리에 넣는다 ----
+_sd = os.path.join(src, 'seoul_data.js')
+if '/*__SEOUL_DATA__*/' in js:
+    if not os.path.exists(_sd): raise SystemExit('src/seoul_data.js 가 없습니다 (tools/seoul/step*.py 로 만드세요)')
+    js = js.replace('/*__SEOUL_DATA__*/', open(_sd, encoding='utf-8').read(), 1)
 
 # ================= 빌드 검사: 주석에 먹힌 코드 찾기 =================
 # "코드; // 설명 const x = 1; foo();" 처럼 한 줄 뒤쪽 주석 안에 코드가 들어가면 그 코드는 조용히 죽는다
