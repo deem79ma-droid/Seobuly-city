@@ -1421,7 +1421,7 @@ function buildRoads() {
     const a = NODES[e.a], b = NODES[e.b]; const dx = (b.x - a.x) / e.len, dz = (b.z - a.z) / e.len; const px = -dz, pz = dx;
     const s0 = nodeSize[a.id] / 2, s1 = e.len - nodeSize[b.id] / 2; if (s1 <= s0) continue;
     const mb = e.w >= 14 ? mbMain : mbLocal; const hw = e.w / 2;
-    const steps = Math.max(1, Math.ceil((s1 - s0) / (e.bridge ? 4 : 12)));
+    const steps = Math.max(1, Math.ceil((s1 - s0) / (e.bridge ? 8 : 36))); /* 1:1: 도로 조각을 길게 (삼각형·메모리 1/3) */
     for (let i = 0; i < steps; i++) {
       const t0 = s0 + (s1 - s0) * i / steps, t1 = s0 + (s1 - s0) * (i + 1) / steps;
       const ax = a.x + dx * t0, az = a.z + dz * t0, bx = a.x + dx * t1, bz = a.z + dz * t1;
@@ -1444,7 +1444,7 @@ function buildRoads() {
     mbPlain.quad([n.x - s, y, n.z + s], [n.x + s, y, n.z + s], [n.x + s, y, n.z - s], [n.x - s, y, n.z - s], C(0xffffff), n.x / 10, n.z / 10, (n.x + 2 * s) / 10, (n.z - 2 * s) / 10);
   }
   for (const [mb, mat] of [[mbMain, MAT.roadMain], [mbLocal, MAT.roadLocal], [mbPlain, MAT.roadPlain], [mbWhite, MAT.white]]) {
-    const g = mb.geo(); g.deleteAttribute('color'); const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; scene.add(mesh);
+    const g = mb.geo(true); g.deleteAttribute('color'); const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; scene.add(mesh);
   }
   // grass mask under roads (all)
 }
@@ -11304,6 +11304,10 @@ function initThree() {
   }
   addEventListener('resize', onResize);
 }
+// 메모리 감시 (크롬 계열): 한도의 80%를 넘으면 탭이 죽기 전에 안내
+if (typeof performance !== 'undefined' && performance.memory && !window.__memWatch) window.__memWatch = setInterval(() => { try { const m = performance.memory; if (m.usedJSHeapSize > m.jsHeapSizeLimit * 0.8 && !document.getElementById('fatalBox')) fatalMsg('기기 메모리가 거의 다 찼어요', '그래픽 품질을 <b>낮음</b>으로 하고 다른 탭·앱을 닫은 뒤 다시 열어 주세요.'); } catch (e) { } }, 3000);
+// 소프트웨어 렌더링(그래픽 가속 꺼짐 · 오래된 GPU)이면 낮음으로 시작
+function SOFT_GL() { try { const c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl'); if (!g) return true; const e = g.getExtension('WEBGL_debug_renderer_info'); const r = e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : ''; const lose = g.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); return /swiftshader|llvmpipe|software|basic render/i.test(r); } catch (e) { return false; } }
 // 치명적 오류 안내 (빈 화면 대신)
 function fatalMsg(title, body, err) {
   try { let d = document.getElementById('fatalBox'); if (!d) { d = document.createElement('div'); d.id = 'fatalBox'; d.style.cssText = 'position:fixed;inset:0;z-index:99995;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(10,16,26,.96);color:#fff;font:600 16px/1.5 system-ui,sans-serif;text-align:center;padding:24px'; document.body.appendChild(d); }
@@ -11312,7 +11316,7 @@ function fatalMsg(title, body, err) {
 // ---------- lobby ----------
 let preview = null, lobbyOutfit = null;
 function initLobby() {
-  const sv = loadSave(); let q = 1; try { const s = localStorage.getItem('sbc3d_q2'); if (s !== null) q = +s; else if (IS_TOUCH || (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4) q = 0; /* 1:1 서울: 기본은 보통, 폰·저사양은 낮음 (예전 '최고' 설정은 무시하고 다시 고름) */ } catch (e) { }
+  const sv = loadSave(); let q = 1; try { const s = localStorage.getItem('sbc3d_q2'); if (s !== null) q = +s; else if (IS_TOUCH || (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4 || SOFT_GL()) q = 0; /* 1:1 서울: 기본은 보통, 폰·저사양은 낮음 (예전 '최고' 설정은 무시하고 다시 고름) */ } catch (e) { }
   $('#qualIn').value = q; { const nameEl = $('#nameIn'); if (nameEl && document.activeElement !== nameEl && nameEl.dataset.user !== '1') nameEl.value = sv?.name || ('시민' + Math.floor(Math.random() * 900 + 100)); if (nameEl && !nameEl._lockName) { nameEl._lockName = 1; nameEl.addEventListener('input', () => { nameEl.dataset.user = '1'; }); } }
   lobbyOutfit = sv?.outfit || randomOutfit(); const rc = URLP.get('room'); if (rc) $('#codeIn').value = rc.toUpperCase();
   const cv = $('#preview'); const pr = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); pr.setPixelRatio(Math.min(2, devicePixelRatio)); pr.outputColorSpace = THREE.SRGBColorSpace; pr.toneMapping = THREE.ACESFilmicToneMapping; pr.toneMappingExposure = 1.0;
