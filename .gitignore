@@ -8,3 +8,6 @@ __pycache__/
 # wrangler 로컬 시험 데이터 (올리지 않음)
 server/.wrangler/
 .wrangler/
+
+seoul/
+app.*.mjs
