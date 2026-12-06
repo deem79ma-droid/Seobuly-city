@@ -734,7 +734,7 @@ const PRISONS = [];
 
 // ================= BUILD WORLD =================
 async function buildWorld(progress) {
-  wrng = mulberry32(20261009); const _p0 = progress; let _pt = performance.now(), _pn = 'start'; progress = (f, t) => { const n = performance.now(); if (G.debug || location.search.includes('debug=1')) console.info('[world]', _pn, Math.round(n - _pt) + 'ms'); _pt = n; _pn = t; _p0(f, t); };
+  wrng = mulberry32(20261009); const _p0 = progress; let _pt = performance.now(), _pn = 'start'; progress = (f, t) => { const n = performance.now(); if (G.debug || location.search.includes('debug=1')) console.info('[world]', _pn, Math.round(n - _pt) + 'ms', 'heap', (performance.memory ? performance.memory.usedJSHeapSize / 1e6 | 0 : '?') + 'MB'); _pt = n; _pn = t; _p0(f, t); };
   progress(0.02, '서울 도로망 불러오는 중…'); buildRoadGraph();
   await tick(); progress(0.06, '북한산 · 남산 · 관악산 지형 만드는 중…'); buildHeightmap();
   await tick(); progress(0.18, '재질 생성 중…'); buildMaterials();
@@ -21679,7 +21679,8 @@ const METRO = {
     mb.quad(c[4], c[5], c[6], c[7], col); mb.quad(c[3], c[2], c[1], c[0], col); mb.quad(c[0], c[1], c[5], c[4], col); mb.quad(c[1], c[2], c[6], c[5], col); mb.quad(c[2], c[3], c[7], c[6], col); mb.quad(c[3], c[0], c[4], c[7], col);
   },
   buildTunnels() {
-    const mb = new MB(), gl = new MB(); const CW = C(0x3a3c40), CF = C(0x56524c), CC = C(0x2a2c30), CR = C(0x9aa0a8), CS = C(0x6a5a48), CL = C(0xffe2a0); const W = this.TO + 2.6;
+    // 1:1 서울: 지하철 터널은 전 노선(수백 km)을 한 번에 만들면 메모리가 터진다 → 조각(≈280m)으로 나눠 플레이어 가까이 갈 때만 만든다 (tunnelTick)
+    let mb = new MB(), gl = new MB(); const jobs = []; const CW = C(0x3a3c40), CF = C(0x56524c), CC = C(0x2a2c30), CR = C(0x9aa0a8), CS = C(0x6a5a48), CL = C(0xffe2a0); const W = this.TO + 2.6;
     const tube = (P, s0, s1, y0, lanes = true) => { const step = 7; const a = {}, b = {};
       for (let s = s0; s < s1; s += step) {
         const e = Math.min(s1, s + step); this.at(P, (s + e) / 2, a); const len = e - s + 0.25, tx = a.tx, tz = a.tz, nx = -tz, nz = tx;
@@ -21691,14 +21692,19 @@ const METRO = {
       } };
     for (const L of this.LINES) {
       const y0 = LAND + (L.depth || (L.id === 1 ? this.B2 : this.B3)) - 1.6;
-      for (const K of L.links) tube(K.center, this.TX, K.center.L - this.TX, y0);
-      for (const ti in L.tail) { const T = L.tail[ti]; const cp = this.mkPath([{ x: T.cx, z: T.cz }, { x: T.cx + T.hT * (this.TEND + 2), z: T.cz }]); tube(cp, this.TX, this.TEND, y0);
+      for (const K of L.links) { const s0 = this.TX, s1 = K.center.L - this.TX; for (let a0 = s0; a0 < s1; a0 += 280) { const a1 = Math.min(s1, a0 + 280); const mid = {}; this.at(K.center, (a0 + a1) / 2, mid); jobs.push({ x: mid.x, z: mid.z, r: (a1 - a0) / 2, run: () => tube(K.center, a0, a1, y0) }); } }
+      for (const ti in L.tail) { const T = L.tail[ti]; jobs.push({ x: T.cx + T.hT * this.TEND / 2, z: T.cz, r: this.TEND / 2 + 30, run: () => { const cp = this.mkPath([{ x: T.cx, z: T.cz }, { x: T.cx + T.hT * (this.TEND + 2), z: T.cz }]); tube(cp, this.TX, this.TEND, y0);
         // 건넘선 (선로 바꾸는 곳) · 끝 막이
         const P = T.inn, o = {}; for (let s = 0; s < P.L; s += 1.2) { this.at(P, s, o); const nx = -o.tz, nz = o.tx; for (const r of [0.72, -0.72]) this.obox(mb, o.x + nx * r, y0 + 0.42, o.z + nz * r, 1.3, 0.15, 0.07, o.tx, o.tz, CR); if (Math.round(s / 1.2) % 2 === 0) this.obox(mb, o.x, y0 + 0.3, o.z, 0.22, 0.12, 2.6, o.tx, o.tz, CS); }
         this.obox(mb, T.cx + T.hT * this.TEND, y0, T.cz, 0.4, 6.4, W * 2, 1, 0, C(0x15161a)); for (const lo of [this.TO, -this.TO]) { this.obox(mb, T.cx + T.hT * (this.TEND - 1.2), y0 + 0.3, T.cz + lo, 0.6, 1.0, 2.4, 1, 0, C(0xd8b020)); this.obox(gl, T.cx + T.hT * (this.TEND - 1.55), y0 + 1.0, T.cz + lo, 0.05, 0.25, 0.25, 1, 0, C(0xff3a2a)); }
-      }
+      } }); }
     }
-    const g = new THREE.Group(); g.userData.metro = true; const m = new THREE.Mesh(mb.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); g.add(m, new THREE.Mesh(gl.geo(), MAT.glow)); g.visible = false; scene.add(g); this.tunG = g;
+    const g = new THREE.Group(); g.userData.metro = true; g.visible = false; scene.add(g); this.tunG = g; this.tunJobs = jobs; const tm = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    this.tunBuild = (j) => { mb = new MB(); gl = new MB(); j.run(); const grp = new THREE.Group(); const m1 = new THREE.Mesh(mb.geo(true), tm), m2 = new THREE.Mesh(gl.geo(true), MAT.glow); grp.add(m1, m2); g.add(grp); j.grp = grp; mb = gl = null; };
+  },
+  tunnelTick(force) {
+    if (!this.tunJobs || !this.tunG) return; const px = ME.x, pz = ME.z, R = this.ride ? 520 : 360; const t0 = performance.now(); let n = 0;
+    for (const j of this.tunJobs) { const d = Math.hypot(j.x - px, j.z - pz) - j.r; if (d < R) { if (!j.grp && (force || (n < 4 && performance.now() - t0 < 8))) { try { this.tunBuild(j); } catch (e) { console.warn('tunnel', e); j.grp = new THREE.Group(); } n++; } } else if (j.grp && d > R + 200) { for (const m of j.grp.children) m.geometry.dispose(); this.tunG.remove(j.grp); j.grp = null; } }
   },
   // ---------- 열차 (5량 · 안을 걸어 다닐 수 있다 · 노선 색) ----------
   trainGeo(LC) {
@@ -21948,7 +21954,7 @@ const METRO = {
     { let near = null, nd = 240; for (const s of this.S) if (s.b) for (const e of s.exits) { const d = Math.hypot(ax - (e.hole.x0 + e.hole.x1) / 2, az - (e.hole.z0 + e.hole.z1) / 2); if (d < nd) { nd = d; near = e; } } this.clipTo(near); }
     const und = this.under(); if (this.isUnder && !und && !this.ride) { this.paid = false; this.evade = false; } this.isUnder = und;
     { const deep = und && (this.ride || ME.y < LAND - 3); try { if (grassMesh) grassMesh.visible = !und; if (terrainMesh) terrainMesh.visible = !deep; } catch (e) { } } // 땅 밑에서는 잔디·지형을 그리지 않는다
-    if (this.tunG) this.tunG.visible = und;
+    if (this.tunG) { this.tunG.visible = und; if (und || ME.y < LAND + 4) { this._tt = (this._tt || 0) - dt; if (this._tt <= 0) { this._tt = 0.25; this.tunnelTick(); } } }
     this.trainVis(und);
     for (const s of this.S) if (s.b) this.stationTick(s, dt, s === this.cur);
     if (this.ride) this.rideTick(dt);
