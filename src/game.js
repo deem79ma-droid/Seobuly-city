@@ -664,8 +664,9 @@ function makeSignTex(text, sub, bg, fg = '#fff', w = 512, h = 128) {
 }
 function addSign(text, sub, bg, x, y, z, w, h, faceYaw, fg) {
   const t = makeSignTex(text, sub, bg, fg); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: true }));
-  m.position.set(x, y, z); m.rotation.y = faceYaw; scene.add(m); m.matrixAutoUpdate = false; m.updateMatrix(); return m;
+  m.position.set(x, y, z); m.rotation.y = faceYaw; scene.add(m); m.matrixAutoUpdate = false; m.updateMatrix(); SIGNS.push([m, Math.max(280, w * 30)]); return m;
 }
+const SIGNS = []; // 1:1 서울: 간판은 가까운 것만 그린다 (그리기 호출 줄이기)
 // face side helpers: side 'n'(-z),'s'(+z),'e'(+x),'w'(-x)
 const SIDE_YAW = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 };
 const SIDE_VEC = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] };
@@ -806,6 +807,8 @@ const CITYSTREAM = {
     if (typeof camera === 'undefined' || !camera) return; const V = (Q().view || 1600), x = camera.position.x, z = camera.position.z, hi = camera.position.y > 150 ? 1.6 : 1;
     const FW = V * 1.25 * hi, FL = V * 2.4 * hi;
     for (const m of WORLD_MESHES) { const b = m.geometry.boundingSphere; if (!b) continue; if (m._tall === undefined) { const bb = m.geometry.boundingBox; m._tall = bb ? bb.max.y > 140 : false; } const d = Math.hypot(b.center.x - x, b.center.z - z) - b.radius; const v = d < (m._tall ? FW * 2.5 : FW); if (m.visible !== v) m.visible = v; }
+    for (const [m, r] of SIGNS) { const v = Math.hypot(m.position.x - x, m.position.z - z) < r * hi; if (m.visible !== v && (m.visible || m._sc)) { m.visible = v; m._sc = !v; } }
+    if (typeof vehicles !== 'undefined') for (const v of vehicles.values()) { if (!v.isParked || v.driver || !v.mesh || (typeof ME !== 'undefined' && ME.vehicle === v)) { if (v.mesh && v._sc) { v.mesh.visible = true; v._sc = false; } continue; } const show = Math.hypot(v.x - x, v.z - z) < 320; if (!show && v.mesh.visible) { v.mesh.visible = false; v._sc = true; } else if (show && v._sc) { v.mesh.visible = true; v._sc = false; } }
     for (const im of this.lodTiles.values()) { const b = im.boundingSphere; if (!b) continue; const d = Math.hypot(b.center.x - x, b.center.z - z) - b.radius; const v = d < FL; if (im.visible !== v) im.visible = v; }
   },
   drop(t) {
@@ -1804,7 +1807,7 @@ const _signTexCache = new Map();
 function addSignC(text, sub, bg, x, y, z, w, h, yaw, fg, twoSided) {
   const k = text + '|' + sub + '|' + bg + '|' + fg; let M = _signTexCache.get(k);
   if (!M) { M = new THREE.MeshBasicMaterial({ map: makeSignTex(text, sub, bg, fg || '#fff', 384, 96), toneMapped: true, side: twoSided ? THREE.DoubleSide : THREE.FrontSide }); _signTexCache.set(k, M); }
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M); m.position.set(x, y, z); m.rotation.y = yaw; scene.add(m); m.matrixAutoUpdate = false; m.updateMatrix(); return m;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M); m.position.set(x, y, z); m.rotation.y = yaw; scene.add(m); m.matrixAutoUpdate = false; m.updateMatrix(); SIGNS.push([m, Math.max(280, w * 30)]); return m;
 }
 // 기울어진 상자 (a→b 방향, 반폭 hw, 높이 y0~y1)
 function obox(m, ax, az, bx, bz, hw, y0a, y1a, y0b, y1b, col, opt = {}) {
