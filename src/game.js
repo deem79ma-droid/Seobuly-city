@@ -186,11 +186,11 @@ const MUSIC = {
 // @v 2026101802
 
 // ================= WORLD: 서울나라 (실제 서울 지형 · 도로 · 구 경계) =================
-// 가로 1:8 축척(실제 8m = 게임 1m), 높이는 실제 표고를 1/3.2로 줄였다. 원본 데이터는 tools/README_DATA.md 참고.
+// 가로·세로·높이 모두 실제 크기 1:1 (게임 1m = 실제 1m, 약 40km × 36km). 건물은 플레이어 주변만 상세히 짓고(CITYSTREAM) 먼 곳은 상자 실루엣으로 그린다. 원본 데이터는 tools/README_DATA.md 참고.
 /*__SEOUL_DATA__*/
 const LAND = 2;
 const SD = SEOUL_DATA;
-const HM = { x0: SD.X0, z0: SD.Z0, x1: SD.X1, z1: SD.Z1, res: 5 };
+const HM = { x0: SD.X0, z0: SD.Z0, x1: SD.X1, z1: SD.Z1, res: SD.WAT.res || 20 };
 HM.W = (HM.x1 - HM.x0) / HM.res + 1; HM.H = (HM.z1 - HM.z0) / HM.res + 1;
 let hmData, roadDistF, grassMask;
 function _rleDecode(d, n) { const a = new Uint8Array(n); let p = 0; for (let i = 0; i < d.length; i += 2) { a.fill(d[i], p, p + d[i + 1]); p += d[i + 1]; } return a; }
@@ -200,7 +200,7 @@ const SEOUL = (() => {
   S.CAP = S.GU.find(g => g.t === 'cap');
   S.gr = SD.GUR; S.guR = _rleDecode(SD.GUR.d, SD.GUR.w * SD.GUR.h);
   { const b = atob(SD.DEM.b64); S.dem = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) S.dem[i] = b.charCodeAt(i); }
-  S.wat = _rleDecode(SD.WAT.d, SD.WAT.w * SD.WAT.h); // HM 칸과 같은 격자 (5m)
+  S.wat = _rleDecode(SD.WAT.d, SD.WAT.w * SD.WAT.h); // HM 칸과 같은 격자 (20m)
   // 물 안쪽 거리 (칸) — 강둑 경사용 (2패스 거리 변환)
   { const W = SD.WAT.w, H = SD.WAT.h, D = new Float32Array(W * H);
     for (let k = 0; k < W * H; k++) D[k] = S.wat[k] ? 99 : 0;
@@ -211,13 +211,13 @@ const SEOUL = (() => {
   S.guAt = (x, z) => { const k = S.guIdx(x, z); return k ? S.GU[k - 1] : null; };
   S.demM = (x, z) => { const d = SD.DEM, fx = clamp((x - SD.X0) / d.res, 0, d.w - 1.001), fz = clamp((z - SD.Z0) / d.res, 0, d.h - 1.001); const i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, A = S.dem, w = d.w;
     return (lerp(lerp(A[j * w + i], A[j * w + i + 1], tx), lerp(A[(j + 1) * w + i], A[(j + 1) * w + i + 1], tx), tz)) * d.k; };
-  S.water = (x, z) => { const i = Math.round((x - SD.X0) / 5), j = Math.round((z - SD.Z0) / 5); if (i < 0 || j < 0 || i >= SD.WAT.w || j >= SD.WAT.h) return false; return S.wat[j * SD.WAT.w + i] === 1; };
-  S.hillH = (x, z) => Math.max(0, S.demM(x, z) - 28) / 3.2; // 게임 높이 (도심 평지 위로 솟는 부분)
+  S.water = (x, z) => { const i = Math.round((x - SD.X0) / SD.WAT.res), j = Math.round((z - SD.Z0) / SD.WAT.res); if (i < 0 || j < 0 || i >= SD.WAT.w || j >= SD.WAT.h) return false; return S.wat[j * SD.WAT.w + i] === 1; };
+  S.hillH = (x, z) => Math.max(0, S.demM(x, z) - 28); // 게임 높이 = 실제 표고 (도심 평지 위로 솟는 부분, 1:1)
   S.LM = {}; for (const [k, n, x, z] of SD.LM) S.LM[k] = { k, n, x, z };
   S.RES = {}; for (const [k, x, z, hx, hz] of SD.RES) S.RES[k] = { k, x, z, hx, hz, x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz };
   S.inRes = (x, z, pad = 0) => { for (const k in S.RES) { const r = S.RES[k]; if (x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad) return r; } return null; };
   // 도심 업무지구 (높은 빌딩이 모이는 곳): 강남역·테헤란로·삼성, 여의도, 광화문·종로·을지로, 잠실, 용산, 마곡, 상암
-  S.CBD = [['gnst', 1, 150], ['coex', 0.95, 140], ['ifc', 1, 120], ['cityhall', 0.9, 150], ['lotte', 0.8, 110], ['seoulst', 0.6, 90], ['hongdae', 0.45, 90], ['botanic', 0.45, 90], ['wcs', 0.4, 80], ['gocheok', 0.35, 90]];
+  S.CBD = [['gnst', 1, 1200], ['coex', 0.95, 1100], ['ifc', 1, 950], ['cityhall', 0.9, 1200], ['lotte', 0.8, 900], ['seoulst', 0.6, 700], ['hongdae', 0.45, 700], ['botanic', 0.45, 700], ['wcs', 0.4, 650], ['gocheok', 0.35, 700]];
   S.cbd = (x, z) => { let v = 0; for (const [k, a, r] of S.CBD) { const L = S.LM[k]; if (!L) continue; const d = Math.hypot(x - L.x, z - L.z); v = Math.max(v, a * Math.exp(-(d * d) / (2 * r * r))); } const g = S.guAt(x, z); return clamp(v + (g ? (g.t === 'cap' ? 0.25 : g.t === 'metro' ? 0.12 : 0) : 0), 0, 1); };
   // 동 이름 (가까운 동 중심) — 칸 색인
   S.DONG = SD.DONG.map(([n, x, z]) => ({ n, x, z, g: 0 })); for (const d of S.DONG) d.g = S.guIdx(d.x, d.z);
@@ -529,7 +529,7 @@ const _col = new THREE.Color();
 function C(hex, mul = 1) { const c = new THREE.Color(hex); c.multiplyScalar(mul); return c; }
 function CS(r, g, b) { return new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace); }
 // per-chunk builders so frustum culling works
-const CHUNK = 260; const chunkMB = new Map();
+const CHUNK = 420; const chunkMB = new Map();
 // 건물 교체용 '헛돌리기': 원래 건물을 만드는 척만 해서 랜덤 순서·건물 번호를 그대로 유지한다 (집 열쇠 번호가 안 바뀌게)
 let GEN_DRY = false; const DRY_MB = new Proxy({}, { get: () => () => { } });
 function mbAt(mat, x, z) { if (GEN_DRY) return DRY_MB; const k = mat + '|' + Math.floor(x / CHUNK) + ',' + Math.floor(z / CHUNK); let m = chunkMB.get(k); if (!m) { m = new MB(); m.mat = mat; chunkMB.set(k, m); } return m; }
@@ -555,6 +555,7 @@ function gridInsert(c) {
     const k = i * 100000 + j; let a = colGrid.get(k); if (!a) { a = []; colGrid.set(k, a); } a.push(c);
   }
 }
+function gridRemove(c) { for (let i = Math.floor(c.x0 / COL_CELL); i <= Math.floor(c.x1 / COL_CELL); i++) for (let j = Math.floor(c.z0 / COL_CELL); j <= Math.floor(c.z1 / COL_CELL); j++) { const a = colGrid.get(i * 100000 + j); if (a) { const ix = a.indexOf(c); if (ix >= 0) a.splice(ix, 1); } } }
 function removeCollider(c) {
   const k = COLLIDERS.lastIndexOf(c); if (k >= 0) COLLIDERS.splice(k, 1);
   for (let i = Math.floor(c.x0 / COL_CELL); i <= Math.floor(c.x1 / COL_CELL); i++) for (let j = Math.floor(c.z0 / COL_CELL); j <= Math.floor(c.z1 / COL_CELL); j++) {
@@ -704,7 +705,7 @@ const PRISONS = [];
 
 // ================= BUILD WORLD =================
 async function buildWorld(progress) {
-  wrng = mulberry32(20261009);
+  wrng = mulberry32(20261009); const _p0 = progress; let _pt = performance.now(), _pn = 'start'; progress = (f, t) => { const n = performance.now(); if (G.debug || location.search.includes('debug=1')) console.info('[world]', _pn, Math.round(n - _pt) + 'ms'); _pt = n; _pn = t; _p0(f, t); };
   progress(0.02, '서울 도로망 불러오는 중…'); buildRoadGraph();
   await tick(); progress(0.06, '북한산 · 남산 · 관악산 지형 만드는 중…'); buildHeightmap();
   await tick(); progress(0.18, '재질 생성 중…'); buildMaterials();
@@ -714,8 +715,7 @@ async function buildWorld(progress) {
   await tick(); progress(0.52, '용산 · 강서 · 서초 시설 짓는 중…'); buildJobWorld();
   await tick(); progress(0.55, '경복궁 · N서울타워 · 롯데월드타워 세우는 중…'); try { buildSeoulLandmarks(); } catch (e) { console.warn('landmarks', e); } try { buildSeoulSigns(); } catch (e) { console.warn('signs', e); }
   await tick(); progress(0.58, '지형 메쉬 생성 중…'); buildTerrainMesh(); buildWater();
-  await tick(); progress(0.68, '나무 심는 중…'); genTrees(); buildStreetProps(); buildCityDetail();
-  flushMB();
+  await tick(); progress(0.68, '나무 심는 중…'); { const _T = (n, f) => { const t = performance.now(); f(); if (location.search.includes('debug=1')) console.info('[world] ·' + n, Math.round(performance.now() - t) + 'ms'); }; _T('trees', genTrees); _T('props', buildStreetProps); _T('detail', buildCityDetail); _T('flush', () => flushMB()); }
   await tick(); progress(0.78, '하늘 생성 중…');
 }
 const tick = () => new Promise(r => setTimeout(r, 0));
@@ -724,6 +724,99 @@ function blockSideTouch(lot, blk) {
   const s = []; const e = 1;
   if (lot.z1 >= blk.iz1 - e) s.push('s'); if (lot.z0 <= blk.iz0 + e) s.push('n'); if (lot.x1 >= blk.ix1 - e) s.push('e'); if (lot.x0 <= blk.ix0 + e) s.push('w'); return s;
 }
+// ================= 1:1 서울 스트리밍 =================
+// 실제 크기 서울(약 40km × 36km)은 블록이 6만 개라 한 번에 다 지을 수 없다.
+// · 가까운 칸(400m 타일): 상세 건물 + 충돌을 짓고, 멀어지면 치운다
+// · 먼 곳: 2km 슈퍼타일마다 건물 상자 하나씩 그리는 InstancedMesh (스카이라인 · 거리감)
+// · 시설·집·땅·공원·핵심 동네 블록은 처음부터 다 지어 둔다 (집 번호·시설 위치가 모두에게 같게)
+const CITYSTREAM = {
+  T: 400, R_IN: 900, R_OUT: 1250, LT: 2000, tiles: new Map(), lodTiles: new Map(), live: new Set(), list: [], _t: 0, nBuilt: 0,
+  key(i, j) { return i * 100000 + j; },
+  init(list) {
+    this.list = list;
+    for (const b of list) {
+      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2; const i = Math.floor(cx / this.T), j = Math.floor(cz / this.T), k = this.key(i, j);
+      let t = this.tiles.get(k); if (!t) { t = { i, j, k, cx: (i + 0.5) * this.T, cz: (j + 0.5) * this.T, blocks: [], live: null }; this.tiles.set(k, t); } t.blocks.push(b); b.tile = t;
+      b.plan = this.plan(b);
+    }
+    this.buildLOD();
+  },
+  // 블록 하나의 건물 계획 (자리마다 같은 결과 — 시드 = 블록 좌표)
+  plan(b) {
+    const r = mulberry32((hash2(Math.round(b.x0), Math.round(b.z0)) * 4294967296) | 0); const R = (a, c) => a + (c - a) * r(); const P = a => a[Math.floor(r() * a.length)];
+    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2; const cbd = SEOUL.cbd(cx, cz); const tier = b.gu ? b.gu.t : 'reg';
+    const iw = b.ix1 - b.ix0, id = b.iz1 - b.iz0; const out = [];
+    // 아파트 단지 (서울 주거지의 대표 풍경): 판상형 동 여러 개
+    const aptP = cbd > 0.45 ? 0.05 : tier === 'reg' ? 0.42 : 0.3;
+    if (iw > 50 && id > 50 && r() < aptP) {
+      const along = iw >= id; const n = Math.max(2, Math.floor((along ? id : iw) / 34)); const h = R(36, 75);
+      for (let k = 0; k < n; k++) { const t = (k + 0.5) / n; const w = along ? iw - 14 : 13, d = along ? 13 : id - 14;
+        out.push({ x: along ? cx : b.ix0 + iw * t, z: along ? b.iz0 + id * t : cz, w, d, h: h * R(0.85, 1.1), s: 'apt', c: P(PALETTE.apt) }); }
+      return out;
+    }
+    const nx = clamp(Math.round(iw / 32), 1, 4), nz = clamp(Math.round(id / 32), 1, 4);
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const edge = i === 0 || j === 0 || i === nx - 1 || j === nz - 1;
+      const lw = iw / nx, ld = id / nz; const x = b.ix0 + lw * (i + 0.5), z = b.iz0 + ld * (j + 0.5);
+      const w = lw - R(3, 7), d = ld - R(3, 7); if (w < 6 || d < 6) continue;
+      let h, s;
+      if (cbd > 0.35 && edge && r() < 0.35 + cbd * 0.5) { h = R(30, 40 + cbd * 190); s = r() < 0.6 ? 'glass' : 'office'; }
+      else if (!edge) { h = R(7, 14); s = r() < 0.6 ? 'house' : 'brick'; }
+      else { h = R(10, tier === 'reg' ? 26 : 38); s = r() < 0.45 ? 'brick' : r() < 0.6 ? 'office' : 'apt'; }
+      out.push({ x, z, w, d, h, s, c: P(PALETTE[s] || PALETTE.office), shop: edge && s !== 'house' && h < 60 && r() < 0.55 });
+    }
+    return out;
+  },
+  // ---- 먼 곳: 인스턴스 상자 ----
+  buildLOD() {
+    const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff }); this.lodMat = mat;
+    const groups = new Map();
+    for (const b of this.list) for (const q of b.plan) { if (q.h < 9) continue; const k = this.key(Math.floor(q.x / this.LT), Math.floor(q.z / this.LT)); let g = groups.get(k); if (!g) { g = []; groups.set(k, g); } g.push([b, q]); }
+    const m4 = new THREE.Matrix4(), c = new THREE.Color();
+    for (const [k, arr] of groups) {
+      const im = new THREE.InstancedMesh(geo, mat, arr.length); im.matrixAutoUpdate = false; im.castShadow = false; im.receiveShadow = false;
+      arr.forEach(([b, q], n) => { m4.makeScale(q.w, q.h, q.d); m4.setPosition(q.x, LAND - 0.2, q.z); im.setMatrixAt(n, m4); c.setHex(q.c).multiplyScalar(q.s === 'glass' ? 0.8 : 0.92); im.setColorAt(n, c); (b.lod = b.lod || []).push([im, n, q]); q.m = m4.clone(); });
+      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); scene.add(im); this.lodTiles.set(k, im);
+    }
+  },
+  lodHide(t, hide) { const z = new THREE.Matrix4().makeScale(0, 0, 0); const dirty = new Set(); for (const b of t.blocks) if (b.lod) for (const [im, n, q] of b.lod) { im.setMatrixAt(n, hide ? z : q.m); dirty.add(im); } for (const im of dirty) im.instanceMatrix.needsUpdate = true; },
+  // ---- 가까운 곳: 상세 건물 ----
+  build(t) {
+    const mbs = {}; const get = s => mbs[s] || (mbs[s] = new MB()); const cols = [];
+    for (const b of t.blocks) {
+      const slab = b.gu && b.gu.t === 'cap' ? C(0xd2cfc8) : C(0xc9c6c0);
+      get('concrete').box((b.x0 + b.x1) / 2, LAND - 0.5, (b.z0 + b.z1) / 2, b.x1 - b.x0, 0.66, b.z1 - b.z0, slab, null, { topUV: 6 });
+      for (const q of b.plan) {
+        const col = C(q.c), y0 = LAND - 0.2; let yb = y0;
+        if (q.shop) { get('shop').box(q.x, y0, q.z, q.w + 0.4, 4.4, q.d + 0.4, C(0xffffff), BAY.shop, { noTop: true }); yb = y0 + 4.4; }
+        const st = MAT[q.s] ? q.s : 'office';
+        get(st).box(q.x, yb, q.z, q.w, q.h - (yb - y0), q.d, col, BAY[st], { topCol: col.clone().multiplyScalar(0.55) });
+        get('plain').box(q.x, y0 + q.h, q.z, q.w + 0.6, 0.7, q.d + 0.6, col.clone().multiplyScalar(0.7));
+        if (q.h > 30) { get('metalPlain').box(q.x, y0 + q.h + 0.7, q.z, q.w * 0.3, 2.4, q.d * 0.3, C(0x8a9098)); }
+        const c2 = { x0: q.x - q.w / 2 - 0.2, z0: q.z - q.d / 2 - 0.2, x1: q.x + q.w / 2 + 0.2, z1: q.z + q.d / 2 + 0.2, y0: -50, y1: y0 + q.h + 0.7, type: 'bld', ref: null, stamp: 0, circle: false, stream: true }; gridInsert(c2); cols.push(c2); // 격자에만 (COLLIDERS 배열 X — 치울 때 빠르게)
+      }
+    }
+    const meshes = [];
+    for (const s in mbs) { const m = mbs[s]; if (m.empty || !MAT[s]) continue; const mesh = new THREE.Mesh(m.geo(), MAT[s]); mesh.castShadow = s !== 'glow'; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); scene.add(mesh); meshes.push(mesh); }
+    t.live = { meshes, cols }; this.live.add(t); this.lodHide(t, true); this.nBuilt++;
+  },
+  drop(t) {
+    if (!t.live) return; for (const m of t.live.meshes) { scene.remove(m); m.geometry.dispose(); } for (const c of t.live.cols) gridRemove(c);
+    t.live = null; this.live.delete(t); this.lodHide(t, false);
+  },
+  // 플레이어(카메라) 주변 타일을 짓고 먼 타일은 치운다. 한 번에 1~2칸씩 (끊김 방지)
+  update(all, fx, fz) {
+    if (!this.tiles.size) return; if (fx === undefined) { if (typeof camera === 'undefined' || !camera) return; fx = camera.position.x; fz = camera.position.z; }
+    const px = fx, pz = fz; const want = [];
+    const r = Math.ceil(this.R_IN / this.T) + 1, i0 = Math.floor(px / this.T), j0 = Math.floor(pz / this.T);
+    for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j++) { const t = this.tiles.get(this.key(i, j)); if (!t || t.live) continue; const d = Math.hypot(t.cx - px, t.cz - pz); if (d < this.R_IN) want.push([d, t]); }
+    want.sort((a, b) => a[0] - b[0]);
+    const t0 = performance.now(); for (const [, t] of want) { this.build(t); if (!all && performance.now() - t0 > 6) break; }
+    for (const t of [...this.live]) if (Math.hypot(t.cx - px, t.cz - pz) > this.R_OUT) this.drop(t);
+  },
+};
+
 function genBlocks() {
   const SW = 4.5; const BL = SD.BLOCKS; const byGu = new Map();
   for (let i = 0; i < BL.length; i += 5) {
@@ -748,6 +841,7 @@ function genBlocks() {
     if (['광진구'].includes(g.n)) facs.push('zoo'); // 서울어린이대공원
     if (['송파구', '마포구', '노원구', '강동구', '양천구'].includes(g.n)) facs.push('pool');
     if (['중구', '영등포구', '강북구', '구로구'].includes(g.n)) facs.push('gun');
+    for (let k = Math.floor(list.length / 700); k > 0; k--) facs.push('food', 'clothes', 'pcbang', k % 2 ? 'hospital' : 'gym'); // 1:1 — 구가 넓어서 가게도 더
     facs.length = Math.min(facs.length, Math.max(3, Math.floor(list.length * 0.45)));
     for (const f of facs) {
       const lm = REAL[f + '@' + g.n]; let b = null;
@@ -763,7 +857,13 @@ function genBlocks() {
     if (g.t === 'reg' && list.length > 14) { const b = free(); if (b) b.use = 'court'; }
     if (['구로구', '금천구', '성동구'].includes(g.n)) { const b = free(); if (b) b.use = 'factoryblock'; } // 구로디지털단지 · 가산 · 성수 공장지대
   }
+  // 1:1: 시설·땅·공원 블록과 핵심 동네(국회·강남역·코엑스·홍대·명동·시청·여의도·잠실·이태원·성수·가로수길) 블록만 처음부터 상세히 짓는다.
+  // 나머지 수만 개 블록은 CITYSTREAM이 플레이어 주변에서만 짓고 치운다 (먼 곳은 상자 실루엣)
+  const CORE = [['capitol', 520], ['gnst', 380], ['coex', 340], ['hongdae', 340], ['myeongdong', 320], ['cityhall', 320], ['ghm', 260], ['ifc', 320], ['lotte', 300], ['jamsil', 260], ['itaewon', 300], ['seongsu', 300], ['garosu', 280]].map(([k, r]) => [SEOUL.LM[k] || SEOUL.RES[k], r]).filter(a => a[0]);
+  const isCore = (b) => { const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2; for (const [L, r] of CORE) if (Math.hypot(cx - L.x, cz - L.z) < r) return true; return false; };
+  const STREAM = [];
   for (const b of BLOCKS) {
+    if (b.use === 'normal' && !isCore(b)) { b.streamed = true; markGrass(b.x0 - 1, b.z0 - 1, b.x1 + 1, b.z1 + 1, 0); STREAM.push(b); continue; }
     const slabCol = b.gu && b.gu.t === 'cap' ? C(0xd2cfc8) : C(0xc9c6c0);
     mbAt('concrete', b.x0, b.z0).box((b.x0 + b.x1) / 2, LAND - 0.5, (b.z0 + b.z1) / 2, b.x1 - b.x0, 0.66, b.z1 - b.z0, slabCol, null, { topUV: 6 });
     markGrass(b.x0 - 1, b.z0 - 1, b.x1 + 1, b.z1 + 1, 0);
@@ -776,6 +876,7 @@ function genBlocks() {
     }
     try { fillBlock(b); } catch (e) { console.warn('block', e); }
   }
+  CITYSTREAM.init(STREAM);
 }
 function lotFront(lot) { // prefer side facing nearer to block outer: just choose first of preference order
   for (const s of ['s', 'e', 'n', 'w']) if (lot.sides.includes(s)) return s; return 's';
@@ -851,7 +952,7 @@ function buildLotBuilding(lot, side, R, b) {
     buildLotBuilding(lot, side, '__seo', b); return;
   }
   if (R === '__seo') {
-    const dc = Math.hypot(cx - 760, cz) / 520; const hMax = lerp(175, 38, clamp(dc, 0, 1));
+    const hMax = lerp(38, 190, SEOUL.cbd(cx, cz));
     const h = Math.max(16, wr(0.35, 1) * hMax); const style = wrng() < 0.6 ? 'glass' : 'office';
     const col = C(wpick(PALETTE[style]));
     const w = lw - wr(3, 8), d = ld - wr(3, 8);
@@ -1848,19 +1949,20 @@ function buildSeoulLandmarks() {
   }
   // N서울타워 (남산 꼭대기)
   { const L = LM.ntower; const y = terrainH(L.x, L.z); const m = mbAt('plain', L.x, L.z), gw = mbAt('glow', L.x, L.z);
-    m.cyl(L.x, y - 1, L.z, 9, 6, C(0xdcd8d0), 24); m.cyl(L.x, y + 5, L.z, 2.6, 52, C(0xeeeae4), 16, 2.0); m.cyl(L.x, y + 57, L.z, 4.5, 3, C(0xcfcac2), 20, 7.5); m.cyl(L.x, y + 60, L.z, 7.5, 6, C(0x7c8a96), 24, 7.5); m.cyl(L.x, y + 66, L.z, 7.5, 2, C(0xcfcac2), 24, 3.5);
-    gw.cyl(L.x, y + 62.5, L.z, 7.7, 0.5, CS(1, 0.35, 0.6), 24); for (let k = 0; k < 6; k++) m.cyl(L.x, y + 68 + k * 5, L.z, 1.1 - k * 0.12, 5, k % 2 ? C(0xd03030) : C(0xf0f0f0), 10, 1.0 - k * 0.12);
-    gw.cyl(L.x, y + 98, L.z, 0.4, 1, CS(1, 0.2, 0.2), 8); addCircleCollider(L.x, L.z, 9, 'bld', null, y + 100);
-    addSignC('N서울타워', '남산 · 용산구 용산동2가', '#1b2a4a', L.x, y + 3, L.z + 9.1, 7, 1.8, 0); peakStone({ x: L.x + 14, z: L.z + 6, n: '남산' }, '해발 262m');
-    for (let i = 0; i < 30; i++) { const a = i / 30 * TAU; const px = L.x + Math.cos(a) * 13, pz = L.z + Math.sin(a) * 13; m.box(px, terrainH(px, pz), pz, 1.4, 1.1, 0.2, i % 3 ? CS(0.9, 0.3, 0.4) : CS(0.95, 0.75, 0.3)); } // 사랑의 자물쇠
+    // 실제 높이 236.7m (전망대 ~135m)
+    m.cyl(L.x, y - 1, L.z, 14, 8, C(0xdcd8d0), 24); m.cyl(L.x, y + 7, L.z, 5.5, 120, C(0xeeeae4), 16, 4.2); m.cyl(L.x, y + 127, L.z, 7, 5, C(0xcfcac2), 20, 13); m.cyl(L.x, y + 132, L.z, 13, 12, C(0x7c8a96), 24, 13); m.cyl(L.x, y + 144, L.z, 13, 4, C(0xcfcac2), 24, 6);
+    gw.cyl(L.x, y + 137, L.z, 13.3, 0.8, CS(1, 0.35, 0.6), 24); for (let k = 0; k < 6; k++) m.cyl(L.x, y + 148 + k * 14.5, L.z, 2.4 - k * 0.3, 14.5, k % 2 ? C(0xd03030) : C(0xf0f0f0), 10, 2.1 - k * 0.3);
+    gw.cyl(L.x, y + 235, L.z, 0.6, 2, CS(1, 0.2, 0.2), 8); addCircleCollider(L.x, L.z, 14, 'bld', null, y + 237);
+    addSignC('N서울타워', '남산 · 용산구 용산동2가 · 236.7m', '#1b2a4a', L.x, y + 3, L.z + 14.1, 9, 2.2, 0); peakStone({ x: L.x + 22, z: L.z + 8, n: '남산' }, '해발 262m');
+    for (let i = 0; i < 30; i++) { const a = i / 30 * TAU; const px = L.x + Math.cos(a) * 19, pz = L.z + Math.sin(a) * 19; m.box(px, terrainH(px, pz), pz, 1.4, 1.1, 0.2, i % 3 ? CS(0.9, 0.3, 0.4) : CS(0.95, 0.75, 0.3)); } // 사랑의 자물쇠
   }
-  // 롯데월드타워 (555m → 222) + 롯데월드몰
+  // 롯데월드타워 (실제 555m) + 롯데월드몰
   { const R = RS.lotte, y = groundHeight(R.x, R.z), m = mbAt('glassPlain', R.x, R.z), gl = C(0xc6d2da);
-    let w = 30, h0 = y; const st = 10; for (let k = 0; k < st; k++) { const w1 = 30 - (k + 1) * 1.9; taper(m, R.x, h0, R.z, w, w, w1, w1, 20, gl, false); h0 += 20; w = w1; }
-    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) taper(m, R.x + sx * w * 0.25, h0, R.z + sz * w * 0.25, w * 0.42, w * 0.42, 0.6, 0.6, 22, gl, false);
-    mbAt('glow', R.x, R.z).cyl(R.x, h0 + 18, R.z, 1.2, 1.6, CS(1, 0.9, 0.6), 8); addCollider(R.x - 15, R.z - 15, R.x + 15, R.z + 15, h0 + 22, 'bld');
-    const mall = mbAt('plain', R.x, R.z); mall.box(R.x - 48, y, R.z + 8, 54, 14, 36, C(0xd8d2c6)); addCollider(R.x - 75, R.z - 10, R.x - 21, R.z + 26, y + 14);
-    addSignC('LOTTE WORLD TOWER', '롯데월드타워 · 송파구 신천동 · 123층', '#1a1a1a', R.x, y + 5, R.z + 15.1, 12, 2.6, 0, '#e8d8a0');
+    let w = 68, h0 = y; const st = 10; for (let k = 0; k < st; k++) { const w1 = 68 - (k + 1) * 4.3; taper(m, R.x, h0, R.z, w, w, w1, w1, 50, gl, false); h0 += 50; w = w1; }
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) taper(m, R.x + sx * w * 0.25, h0, R.z + sz * w * 0.25, w * 0.42, w * 0.42, 1.2, 1.2, 55, gl, false);
+    mbAt('glow', R.x, R.z).cyl(R.x, h0 + 48, R.z, 2.4, 3, CS(1, 0.9, 0.6), 8); addCollider(R.x - 34, R.z - 34, R.x + 34, R.z + 34, h0 + 55, 'bld');
+    const mall = mbAt('plain', R.x, R.z); mall.box(R.x - 100, y, R.z + 8, 90, 24, 60, C(0xd8d2c6)); addCollider(R.x - 145, R.z - 22, R.x - 55, R.z + 38, y + 24);
+    addSignC('LOTTE WORLD TOWER', '롯데월드타워 · 송파구 신천동 · 123층 555m', '#1a1a1a', R.x, y + 5, R.z + 34.1, 16, 3.2, 0, '#e8d8a0');
   }
   // 석촌호수 매직아일랜드 성 (롯데월드)
   { const x = LAKE.x - 6, z = LAKE.z, y = LAND; const m = mbAt('plain', x, z); m.cyl(x, y - 1.5, z, 7, 2, C(0xb8b0a0), 20);
@@ -1868,8 +1970,8 @@ function buildSeoulLandmarks() {
     addCircleCollider(x, z, 7, 'bld', null, y + 20); addSignC('롯데월드', '매직아일랜드 · 석촌호수', '#c83a78', x, y + 1.6, z + 7.2, 4, 1.1, 0);
   }
   // 63빌딩 (여의도, 금빛 유리)
-  { const R = RS.b63, y = groundHeight(R.x, R.z), m = mbAt('glassPlain', R.x, R.z); taper(m, R.x, y, R.z, 24, 15, 19, 12, 96, C(0xdcb458)); taper(m, R.x, y + 96, R.z, 19, 12, 15, 9, 5, C(0xb89038));
-    addCollider(R.x - 12, R.z - 7.5, R.x + 12, R.z + 7.5, y + 101, 'bld'); addSignC('63빌딩', '63 SQUARE · 영등포구 여의도동', '#5a4010', R.x, y + 4, R.z + 7.6, 9, 2, 0, '#ffe8a0'); }
+  { const R = RS.b63, y = groundHeight(R.x, R.z), m = mbAt('glassPlain', R.x, R.z); taper(m, R.x, y, R.z, 52, 30, 42, 24, 238, C(0xdcb458)); taper(m, R.x, y + 238, R.z, 42, 24, 34, 18, 11, C(0xb89038));
+    addCollider(R.x - 26, R.z - 15, R.x + 26, R.z + 15, y + 249, 'bld'); addSignC('63빌딩', '63 SQUARE · 영등포구 여의도동 · 249m', '#5a4010', R.x, y + 4, R.z + 15.6, 11, 2.4, 0, '#ffe8a0'); }
   // 국회의사당 (돔)
   { const R = RS.assembly, y = groundHeight(R.x, R.z), m = mbAt('plain', R.x, R.z), wc = C(0xe8e6e0);
     m.box(R.x, y - 0.2, R.z, R.hx * 2, 0.3, R.hz * 2, C(0xc8c4b8)); m.box(R.x, y, R.z, 48, 2, 32, wc); m.box(R.x, y + 2, R.z, 44, 12, 28, wc);
@@ -1931,19 +2033,19 @@ function buildSeoulSigns() {
 }
 
 function genTrees() {
-  buildTreeGeos(); const q = Q().trees; const B = SD; let n = 0, CAP = 26000 * Math.max(0.4, q);
+  buildTreeGeos(); const q = Q().trees; const B = SD; let n = 0, CAP = 70000 * Math.max(0.4, q);
   const ok = (x, z) => !SEOUL.water(x, z) && roadDistAt(x, z) > 7 && !insideAnyBlock(x, z) && !SEOUL.inRes(x, z, 4) && isGrassAt(x, z) && Math.hypot(x - LAKE.x, z - LAKE.z) > LAKE.r + 6;
   // 산 (북한산·관악산·남산 ...) 숲: 고도와 산 근처일수록 빽빽하게
-  for (let z = B.Z0 + 10; z < B.Z1 - 10; z += 12) for (let x = B.X0 + 10; x < B.X1 - 10; x += 12) {
-    if (n > CAP) break; const jx = x + (hash2(x, z) - 0.5) * 10, jz = z + (hash2(z, x) - 0.5) * 10;
-    const hill = SEOUL.hillH(jx, jz), g = SEOUL.guAt(jx, jz); const dens = hill > 6 ? 0.55 + Math.min(0.4, hill / 120) : g ? 0 : 0.12;
+  for (let z = B.Z0 + 10; z < B.Z1 - 10; z += 30) for (let x = B.X0 + 10; x < B.X1 - 10; x += 30) {
+    if (n > CAP) break; const jx = x + (hash2(x, z) - 0.5) * 26, jz = z + (hash2(z, x) - 0.5) * 26;
+    const hill = SEOUL.hillH(jx, jz), g = SEOUL.guAt(jx, jz); const dens = hill > 18 ? 0.55 + Math.min(0.4, hill / 380) : g ? 0 : 0.12;
     if (dens <= 0 || hash2(x * 3, z * 7) > dens * q) continue; if (!ok(jx, jz)) continue; const h = terrainH(jx, jz);
-    TREES.push({ type: h > 70 ? (hash2(x, z * 5) < 0.18 ? 'rock' : 'pine') : (hash2(x, z * 3) < 0.25 ? 'birch' : hash2(x * 5, z) < 0.55 ? 'oak' : 'pine'), x: jx, z: jz, s: 0.8 + hash2(x * 11, z * 13) * 0.6 }); n++;
+    TREES.push({ type: h > 220 ? (hash2(x, z * 5) < 0.18 ? 'rock' : 'pine') : (hash2(x, z * 3) < 0.25 ? 'birch' : hash2(x * 5, z) < 0.55 ? 'oak' : 'pine'), x: jx, z: jz, s: 0.8 + hash2(x * 11, z * 13) * 0.6 }); n++;
   }
   // 큰 공원 (서울숲, 올림픽공원, 어린이대공원, 하늘공원, 서울식물원, 남산)
-  for (const [k, r] of [['seoulforest', 45], ['olympic', 60], ['childpark', 40], ['haneul', 40], ['botanic', 40], ['namsan', 55], ['snu', 50]]) { const L = SEOUL.LM[k]; if (!L) continue; for (let i = 0; i < 160 * q; i++) { const a = wr(0, TAU), rr = Math.sqrt(wrng()) * r; const x = L.x + Math.cos(a) * rr, z = L.z + Math.sin(a) * rr; if (!ok(x, z)) continue; TREES.push({ type: wpick(['oak', 'birch', 'pine', 'oak']), x, z, s: wr(0.8, 1.3) }); n++; } }
+  for (const [k, r] of [['seoulforest', 300], ['olympic', 420], ['childpark', 280], ['haneul', 300], ['botanic', 300], ['namsan', 420], ['snu', 380]]) { const L = SEOUL.LM[k]; if (!L) continue; for (let i = 0; i < 900 * q; i++) { const a = wr(0, TAU), rr = Math.sqrt(wrng()) * r; const x = L.x + Math.cos(a) * rr, z = L.z + Math.sin(a) * rr; if (!ok(x, z)) continue; TREES.push({ type: wpick(['oak', 'birch', 'pine', 'oak']), x, z, s: wr(0.8, 1.3) }); n++; } }
   // 시내 가로수·자투리 녹지
-  for (let i = 0; i < 4000 * q; i++) { const x = wr(B.X0, B.X1), z = wr(B.Z0, B.Z1); if (!SEOUL.guAt(x, z) || !ok(x, z)) continue; const rd = roadDistAt(x, z); if (rd > 30 && wrng() < 0.6) continue; TREES.push({ type: wpick(['oak', 'birch', 'bush', 'oak']), x, z, s: wr(0.7, 1.15) }); n++; }
+  for (let i = 0; i < 30000 * q; i++) { const x = wr(B.X0, B.X1), z = wr(B.Z0, B.Z1); if (!SEOUL.guAt(x, z) || !ok(x, z)) continue; const rd = roadDistAt(x, z); if (rd > 30 && wrng() < 0.6) continue; TREES.push({ type: wpick(['oak', 'birch', 'bush', 'oak']), x, z, s: wr(0.7, 1.15) }); n++; }
   return n;
 }
 function buildTreeInstances() {
@@ -1987,7 +2089,7 @@ function buildStreetProps() {
     const a = NODES[e.a], b = NODES[e.b]; const R = e.region || regionAt((a.x + b.x) / 2, (a.z + b.z) / 2);
     const dx = (b.x - a.x) / e.len, dz = (b.z - a.z) / e.len; const px = -dz, pz = dx;
     const city = R === 'seoburi' || R === 'jiolle' || R === 'kaengjibe' || R === 'simone' || R === 'agaton' || R === 'plaza' || R === 'capital' || R === 'ironhaven';
-    const spacing = e.bridge ? 30 : city ? 32 : 60;
+    const spacing = e.bridge ? 40 : city ? (e.w >= 14 ? 44 : 70) : 110;
     for (let t = e.w + 6; t < e.len - e.w - 2; t += spacing) for (const s of [-1, 1]) {
       if (!city && !e.bridge && s > 0) continue;
       const off = e.w / 2 + (e.bridge ? 0.2 : 1.3); const x = a.x + dx * t + px * off * s, z = a.z + dz * t + pz * off * s;
@@ -1995,10 +2097,10 @@ function buildStreetProps() {
       // street trees between lamps
       if (city && !e.bridge && R !== 'kaengjibe' && wrng() < 0.6) { const tt = t + spacing / 2; if (tt < e.len - e.w - 2) { const tx = a.x + dx * tt + px * off * s, tz = a.z + dz * tt + pz * off * s; TREES.push({ type: R === 'simone' ? 'palm' : wpick(['oak', 'birch', 'birch']), x: tx, z: tz, s: wr(0.45, 0.62) }); } }
       // parked cars
-      if (city && !e.bridge && wrng() < 0.09) { const po = e.w / 2 - 1.3; PARKED.push({ x: a.x + dx * (t + 8) + px * po * s, z: a.z + dz * (t + 8) + pz * po * s, yaw: Math.atan2(dx * s, dz * s), region: R }); }
+      if (city && !e.bridge && wrng() < 0.04) { const po = e.w / 2 - 1.3; PARKED.push({ x: a.x + dx * (t + 8) + px * po * s, z: a.z + dz * (t + 8) + pz * po * s, yaw: Math.atan2(dx * s, dz * s), region: R }); }
     }
   }
-  LAMPS.push(...lampPos);
+  for (const l of lampPos) LAMPS.push(l);
   const poleG = new THREE.CylinderGeometry(0.09, 0.13, 7.4, 6).translate(0, 3.7, 0);
   const armG = new THREE.BoxGeometry(0.12, 0.12, 2.2).translate(0, 7.3, 1.0);
   const headG = new THREE.BoxGeometry(0.5, 0.18, 0.9).translate(0, 7.2, 2.0);
@@ -2108,7 +2210,7 @@ function initEnv() {
     x.putImageData(id, 0, 0);
   }, { srgb: false });
   ct.repeat.set(4, 4);
-  ENV.clouds = new THREE.Mesh(new THREE.PlaneGeometry(26000, 26000), new THREE.MeshBasicMaterial({ map: ct, transparent: true, depthWrite: false, fog: false, opacity: 0.8 }));
+  ENV.clouds = new THREE.Mesh(new THREE.PlaneGeometry(70000, 70000), new THREE.MeshBasicMaterial({ map: ct, transparent: true, depthWrite: false, fog: false, opacity: 0.8 }));
   ENV.clouds.rotation.x = Math.PI / 2; ENV.clouds.position.y = 1400; scene.add(ENV.clouds);
   // rain
   const RN = 4000; const rp = new Float32Array(RN * 6); for (let i = 0; i < RN; i++) { const x = rnd(-60, 60), y = rnd(0, 50), z = rnd(-60, 60); rp.set([x, y, z, x + 0.05, y - 0.7, z], i * 6); }
@@ -2240,7 +2342,7 @@ function buildCityDetail() {
     const sx = x + (ax ? L / 2 + 0.6 : out * 0.4), sz = z + (ax ? out * 0.4 : L / 2 + 0.6); m.cyl(sx, y, sz, 0.05, 2.7, steel, 6); m.box(sx, y + 2.3, sz, 0.55, 0.45, 0.06, blue); // 정류장 표지
   };
   for (const b of BLOCKS) {
-    const RG = b.region; if (RG === 'disanbay' || RG === 'sea') continue;
+    const RG = b.region; if (RG === 'disanbay' || RG === 'sea' || b.streamed) continue; // 스트리밍 블록은 인도 소품 생략 (1:1 — 수만 개)
     const y = LAND + 0.06; const sides = [[b.x0, b.z0, b.x1, b.z0, 0, 1], [b.x0, b.z1, b.x1, b.z1, 0, -1], [b.x0, b.z0, b.x0, b.z1, 1, 1], [b.x1, b.z0, b.x1, b.z1, 1, -1]];
     for (const [x0, z0, x1, z1, vert, inw] of sides) {
       const len = vert ? z1 - z0 : x1 - x0; if (len < 14) continue; const ax = !vert; // 인도가 길게 뻗은 방향
@@ -2257,7 +2359,7 @@ function buildCityDetail() {
   // ---- 3) 도로: 맨홀 · 화살표 ----
   if (q >= 2) for (const e of EDGES) {
     if (e.bridge) continue; const a = NODES[e.a], b = NODES[e.b]; const dx = (b.x - a.x) / e.len, dz = (b.z - a.z) / e.len, px = -dz, pz = dx;
-    for (let t = 18 + R(0, 10); t < e.len - 18; t += R(35, 55)) { const o = R(-e.w / 4, e.w / 4), x = a.x + dx * t + px * o, z = a.z + dz * t + pz * o; mbAt('plain', x, z).cyl(x, groundHeight(x, z) + 0.072, z, 0.42, 0.02, C(0x3a3c40), 14); }
+    for (let t = 18 + R(0, 10); t < e.len - 18; t += R(150, 230)) { const o = R(-e.w / 4, e.w / 4), x = a.x + dx * t + px * o, z = a.z + dz * t + pz * o; mbAt('plain', x, z).cyl(x, groundHeight(x, z) + 0.072, z, 0.42, 0.02, C(0x3a3c40), 8); }
     if (e.w >= 14 && e.len > 50) for (const [t, dir] of [[12, 1], [e.len - 12, -1]]) for (const s of [-1, 1]) {
       if (s !== dir) continue; const o = s * e.w / 4, cx = a.x + dx * t + px * o, cz = a.z + dz * t + pz * o, y2 = groundHeight(cx, cz) + 0.082; const m = mbAt('plain', cx, cz), W = C(0xf2f2f2);
       const fx = dx * dir, fz = dz * dir, qx = px * dir, qz = pz * dir; // 화살표 = 몸통 + 머리 (진행 방향)
@@ -6115,7 +6217,7 @@ function explosionDamage(x, y, z, radius, dmg, by) {
 // ================= 서울 시민 60명 (복작복작 미니서울) =================
 // 설정: NPC_CONFIG.count = 60 (이 숫자만 바꾸면 된다). 사람마다 이름 · 직업 · 사는 구 · 자주 가는 곳 · 하루 일과 · 말버릇이 있다.
 // 강남 · 홍대 · 명동 · 여의도에 많이 살고 일한다. 각자 "자기 동네" 근처에 있는 플레이어 곁에 나타난다(돌아다니는 사람은 어디든).
-const NPC_CONFIG = { count: 60, roamShare: 0.3, nearR: 950 };
+const NPC_CONFIG = { count: 60, roamShare: 0.3, nearR: 2600 }; // 1:1 서울: 동네 근처 판정을 넓게
 const NPCSEOUL = (() => {
   // [구, 장소(랜드마크 키 또는 역 이름), 인원, 직업들, 말버릇]
   const SPOTS = [
@@ -9663,13 +9765,18 @@ const UI = {
     }
     zx.putImageData(zd, 0, 0); this.zoneImg = zc;
   },
+  // 미니맵 확대용: 주변 도로를 선으로 다시 그린다 (지도 그림은 20m 칸이라 흐릿)
+  miniRoads(x, px, pz, r) {
+    const c = this._mr; if (!c || Math.hypot(c.x - px, c.z - pz) > 300 || c.r < r) { const R2 = r + 400, L = []; for (const e of EDGES) { const a = NODES[e.a], b = NODES[e.b]; if (Math.min(a.x, b.x) > px + R2 || Math.max(a.x, b.x) < px - R2 || Math.min(a.z, b.z) > pz + R2 || Math.max(a.z, b.z) < pz - R2) continue; L.push(e); } this._mr = { x: px, z: pz, r: r, L }; }
+    x.strokeStyle = '#e8e6e0'; x.lineCap = 'round'; for (const e of this._mr.L) { const a = NODES[e.a], b = NODES[e.b]; x.lineWidth = Math.max(4, e.w); x.beginPath(); x.moveTo(a.x, a.z); x.lineTo(b.x, b.z); x.stroke(); }
+  },
   drawMini() {
-    const cv = $('#mini'); const x = cv.getContext('2d'); const S = cv.width; const cx = S / 2; const scale = (ME.vehicle ? 0.65 : 1.0) * S / 340;
+    const cv = $('#mini'); const x = cv.getContext('2d'); const S = cv.width; const cx = S / 2; const scale = (ME.vehicle ? (Math.abs(ME.vehicle.speed || 0) > 25 ? 0.32 : 0.5) : 1.0) * S / 420;
     const AP = ME.vehicle ? ME.vehicle : anchorOf(ME); const px = AP.x, pz = AP.z; const cy = Math.cos(CAM.yaw), sy = Math.sin(CAM.yaw);
     const a = -cy * scale, c = sy * scale, b = -sy * scale, d = -cy * scale;
     x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, S, S); x.save(); x.beginPath(); x.arc(cx, cx, cx, 0, TAU); x.clip(); x.fillStyle = '#1c3c5c'; x.fillRect(0, 0, S, S);
     x.setTransform(a, b, c, d, cx - (a * px + c * pz), cx - (b * px + d * pz));
-    x.imageSmoothingEnabled = true; x.drawImage(this.worldImg, HM.x0, HM.z0, HM.W * HM.res, HM.H * HM.res);
+    x.imageSmoothingEnabled = true; x.drawImage(this.worldImg, HM.x0, HM.z0, HM.W * HM.res, HM.H * HM.res); this.miniRoads(x, px, pz, cx / scale * 1.5);
     if (this.zoneImg) { x.globalAlpha = 0.55; x.drawImage(this.zoneImg, HM.x0, HM.z0, HM.W * HM.res, HM.H * HM.res); x.globalAlpha = 1; }
     x.setTransform(1, 0, 0, 1, 0, 0);
     const toS = (wx, wz) => { const dx = wx - px, dz = wz - pz; return [cx + a * dx + c * dz, cx + b * dx + d * dz]; };
@@ -9697,7 +9804,7 @@ const UI = {
   initMapZoom() {
     const cv = $('#bigmapC'), box = $('#bigmap'); cv.style.touchAction = 'none'; const M = this.mapZ; const pts = new Map(); let pd = 0, mv = 0;
     const toC = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * cv.width, (e.clientY - r.top) / r.height * cv.height]; };
-    const zoomAt = (f, px, py) => { const w = this.mapToWorld(px, py); const z2 = clamp(M.z * f, 1, 12); const k2 = this._ms.k / M.z * z2; this.setMapZoom(z2, w.x - (px - cv.width / 2) / k2, w.z - (py - cv.height / 2) / k2); };
+    const zoomAt = (f, px, py) => { const w = this.mapToWorld(px, py); const z2 = clamp(M.z * f, 1, 40); const k2 = this._ms.k / M.z * z2; this.setMapZoom(z2, w.x - (px - cv.width / 2) / k2, w.z - (py - cv.height / 2) / k2); };
     cv.addEventListener('wheel', e => { e.preventDefault(); const [px, py] = toC(e); zoomAt(e.deltaY < 0 ? 1.25 : 0.8, px, py); }, { passive: false });
     cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, toC(e)); mv = 0; if (pts.size === 2) { const [a, b] = [...pts.values()]; pd = Math.hypot(a[0] - b[0], a[1] - b[1]); } try { cv.setPointerCapture(e.pointerId); } catch (_) { } });
     cv.addEventListener('pointermove', e => {
@@ -11110,7 +11217,7 @@ function leaveServer() {
 }
 function saveGame() {
   if (!G.started) return;
-  let o; try { o = { world: 'seoul1', name: ME.name, outfit: WARDROBE.base || (ADMIN.on && ADMIN.prev ? ADMIN.prev.outfit : ME.outfit), ...WARDROBE.save(), ...LIFE2.save(), money: Math.floor(ADMIN.on && ADMIN.prev ? ADMIN.prev.money : ME.money), debt: Math.max(0, Math.floor(ME.debt || 0)), weapons: ME.weapons, ammo: ME.ammo, mag: ME.mag, inv: ME.inv, skills: ME.skills, garage: ME.garage, homePlot: ME.homePlot, kills: ME.kills, job: JOBS.id, rec: Math.ceil(JOBS.record), law: LAW.save(), card: CARD.bal, phone: PHONE.id, ...CAREER.save(), ...CSN.save(), ...REP.save(), ...SYS.save(), life: LIFE.save(), keys: HOUSE.keys(), carKeys: CARKEY.list(), ...QUEST.save() }; } catch (e) { return; }
+  let o; try { o = { world: 'seoul1x1', name: ME.name, outfit: WARDROBE.base || (ADMIN.on && ADMIN.prev ? ADMIN.prev.outfit : ME.outfit), ...WARDROBE.save(), ...LIFE2.save(), money: Math.floor(ADMIN.on && ADMIN.prev ? ADMIN.prev.money : ME.money), debt: Math.max(0, Math.floor(ME.debt || 0)), weapons: ME.weapons, ammo: ME.ammo, mag: ME.mag, inv: ME.inv, skills: ME.skills, garage: ME.garage, homePlot: ME.homePlot, kills: ME.kills, job: JOBS.id, rec: Math.ceil(JOBS.record), law: LAW.save(), card: CARD.bal, phone: PHONE.id, ...CAREER.save(), ...CSN.save(), ...REP.save(), ...SYS.save(), life: LIFE.save(), keys: HOUSE.keys(), carKeys: CARKEY.list(), ...QUEST.save() }; } catch (e) { return; }
   try { const a = anchorOf(ME); if (isFinite(a.x + a.z) && !ME.dead) o.pos = { x: Math.round(a.x * 10) / 10, z: Math.round(a.z * 10) / 10, yaw: Math.round((ME.yaw || 0) * 100) / 100 }; } catch (e) { }
   if (ACCT.on) { ACCT.data = o; ACCT.push(o); return; } // 로그인: 서버에 저장
   if (NET.wsMode && NET.pOn) { NET.pData = o; PSAVE.push(o); return; } // 서버 방 손님: 서버에 저장 (방장·이 기기에 저장하지 않는다)
@@ -11257,13 +11364,15 @@ async function loadWorld() {
   for (const p of PLOTS) syncPlotVisual(p);
   if (G.isHost) { loadPlots(); ECON.load(); }
   // player
-  const sv = loadSave(); let _mig = -1; if (sv && sv.world !== 'seoul1') { /* 예전 서불리 세이브 → 서울나라로 이사: 돈·옷·직업·무기는 그대로, 옛 지도의 집 열쇠·스폰·위치만 정리 (집 1채당 ₩50,000 보상) */ _mig = Array.isArray(sv.keys) ? sv.keys.length : 0; sv.money = (sv.money ?? 3000) + _mig * 50000; sv.keys = []; sv.homePlot = null; delete sv.pos; sv.world = 'seoul1'; }
+  const sv = loadSave(); let _mig = -1; if (sv && sv.world === 'seoul1') { /* 1:8 미니서울 → 1:1 실제 크기: 위치는 8배, 건물·땅 번호가 바뀌어 집 열쇠·내 땅은 보상 */ if (sv.pos && isFinite(+sv.pos.x)) { sv.pos.x = +sv.pos.x * 8; sv.pos.z = +sv.pos.z * 8; } _mig = (Array.isArray(sv.keys) ? sv.keys.length : 0) + (sv.homePlot != null ? 1 : 0); sv.money = (sv.money ?? 3000) + _mig * 50000; sv.keys = []; sv.homePlot = null; sv.world = 'seoul1x1'; }
+  if (sv && sv.world !== 'seoul1x1') { /* 예전 서불리 세이브 → 서울나라로 이사: 돈·옷·직업·무기는 그대로, 옛 지도의 집 열쇠·스폰·위치만 정리 (집 1채당 ₩50,000 보상) */ _mig = Array.isArray(sv.keys) ? sv.keys.length : 0; sv.money = (sv.money ?? 3000) + _mig * 50000; sv.keys = []; sv.homePlot = null; delete sv.pos; sv.world = 'seoul1x1'; }
   if (sv) { Object.assign(ME, { money: sv.money ?? 3000, debt: Math.max(0, Number(sv.debt) || 0), weapons: sv.weapons || { fist: 1 }, ammo: sv.ammo || {}, mag: sv.mag || {}, inv: Object.assign(ME.inv, sv.inv || {}), skills: Object.assign(ME.skills, sv.skills || {}), garage: sv.garage || [], homePlot: sv.homePlot ?? null, kills: sv.kills || 0, keys: Array.isArray(sv.keys) ? sv.keys.map(Number) : [] }); } // 집 열쇠는 죽어도 남는다
   if (!sv && !ME.weapons.axe) { ME.weapons.axe = 1; } // 처음 시작할 때만 도끼 지급 (사망으로 잃은 건 돌려주지 않는다)
   JOBS.load(sv); QUEST.load(sv); CARD.load(sv); PHONE.load(sv); CAREER.load(sv); CSN.load(sv); REP.load(sv); SYS.load(sv); LIFE.load(sv); CARKEY.load(sv); LIFE2.load(sv); WARDROBE.base = Object.assign({}, ME.outfit); WARDROBE.load(sv); ME.outfit = WARDROBE.outfit(); // 로비 외형 = 기본 옷, 그 위에 산 옷
   ME.char = new Character(ME.outfit); scene.add(ME.char.root); ME.char.setName(null);
   if (_mig >= 0) setTimeout(() => { try { toast(`서울나라로 이사 왔다! 예전 저장(돈·옷·직업·무기)은 그대로${_mig ? ` · 옛 집 ${_mig}채는 ₩${(_mig * 50000).toLocaleString()}으로 보상` : ''}`, 7000); } catch (e) { } }, 9000);
-  const sx = G.isHost ? 10 : -10; ME.x = SEOUL.RES.capitol.x + sx; ME.z = SEOUL.RES.capitol.z + 17; ME.y = groundHeight(ME.x, ME.z); ME.yaw = Math.PI; CAM.yaw = Math.PI; if (NET.wsMode && sv && sv.pos) PSAVE.restorePos(sv.pos); // 서버 방: 마지막 위치에서 이어서
+  const sx = G.isHost ? 10 : -10; ME.x = SEOUL.RES.capitol.x + sx; ME.z = SEOUL.RES.capitol.z + 17; ME.y = groundHeight(ME.x, ME.z); ME.yaw = Math.PI; CAM.yaw = Math.PI; if (NET.wsMode && sv && sv.pos) { CITYSTREAM.update(true, +sv.pos.x || 0, +sv.pos.z || 0); PSAVE.restorePos(sv.pos); } // 서버 방: 마지막 위치에서 이어서
+  CITYSTREAM.update(true, ME.x, ME.z); if (!CITYSTREAM._iv) CITYSTREAM._iv = setInterval(() => { try { CITYSTREAM.update(false); } catch (e) { console.warn('stream', e); } }, 200); // 1:1 서울: 주변 건물 스트리밍
   setLoad(1, '완료!'); await tick();
   // warm up: compile shaders
   updateEnv(0.01, { x: ME.x, y: ME.y, z: ME.z }); updateCamera(0.016); try { renderer.compile(scene, camera); } catch (e) { }
@@ -11362,7 +11471,7 @@ function frame(dt, noRender) {
 window.addEventListener('error', e => { if (G.started && !G._errShown) { G._errShown = true; toast('' + e.message, 6000); } });
 initLobby();
 // 디버그 창은 내 컴퓨터에서만 (공개 사이트에서 치트 도구로 쓰지 못하게)
-if (DEV && URLP.get("debug")) window.__SBC = { PARKING, PARKING_LOTS, WARDROBE, CLOTH, saveGame, winOpen, leaveServer, FX, TAXI, ROUTE, DISTRICTS, districtAt, SEOUL, BRIDGES, LANDMARK_DBG: () => SEOUL.LM, ACRYPTO, COMFORT, LAW, ADMIN, POLICE, BENCHES, simulate, MAT, ENV, get bloomPass() { return bloomPass; }, G, ME, CAM, PEDS, vehicles, TRAFFIC, ANIMALS, PLOTS, FACILITIES, TREES, EDGES, NODES, BLOCKS, enterVehicle, exitVehicle, toggleVehicle, UI, NET, get camera() { return camera; }, get scene() { return scene; }, get renderer() { return renderer; }, groundHeight, startGame, INP, KEYS, tryAttack, selectWeapon, plotRequest, fastTravel, spawnOwned, setTreeVisible, chopTree, updateCamera, Q, regionAt, COLLIDERS, INTERIOR, BUILDINGS, PRISONS, getBuilding, floorAt, dealDamage, plotFloors, clampFloors, designPrice, MAX_FLOORS, anchorOf, sameSpace, fallDamageFor, meleeResolve, terrainH, hillsAt, DESIGN_FLOORS, BUILD_DESIGNS, applyPlotState, hostPlotRequest };
+if (DEV && URLP.get("debug")) window.__SBC = { CITYSTREAM, BUILDINGS, COLLIDERS, FACADES, LAMPS, WORLD_MESHES, terrainH, PARKING, PARKING_LOTS, WARDROBE, CLOTH, saveGame, winOpen, leaveServer, FX, TAXI, ROUTE, DISTRICTS, districtAt, SEOUL, BRIDGES, LANDMARK_DBG: () => SEOUL.LM, ACRYPTO, COMFORT, LAW, ADMIN, POLICE, BENCHES, simulate, MAT, ENV, get bloomPass() { return bloomPass; }, G, ME, CAM, PEDS, vehicles, TRAFFIC, ANIMALS, PLOTS, FACILITIES, TREES, EDGES, NODES, BLOCKS, enterVehicle, exitVehicle, toggleVehicle, UI, NET, get camera() { return camera; }, get scene() { return scene; }, get renderer() { return renderer; }, groundHeight, startGame, INP, KEYS, tryAttack, selectWeapon, plotRequest, fastTravel, spawnOwned, setTreeVisible, chopTree, updateCamera, Q, regionAt, COLLIDERS, INTERIOR, BUILDINGS, PRISONS, getBuilding, floorAt, dealDamage, plotFloors, clampFloors, designPrice, MAX_FLOORS, anchorOf, sameSpace, fallDamageFor, meleeResolve, terrainH, hillsAt, DESIGN_FLOORS, BUILD_DESIGNS, applyPlotState, hostPlotRequest };
 
 // @v 2026101811
 
@@ -20516,7 +20625,7 @@ const PSAVE = {
   // 마지막 위치: 물·건물 안·지도 밖이면 기본 위치
   restorePos(p) {
     try {
-      const x = +p.x, z = +p.z; if (!isFinite(x + z) || Math.abs(x) > 3500 || Math.abs(z) > 3500 || !SEOUL.guAt(x, z)) return;
+      const x = +p.x, z = +p.z; if (!isFinite(x + z) || Math.abs(x) > 26000 || Math.abs(z) > 26000 || !SEOUL.guAt(x, z)) return;
       if (terrainH(x, z) < LAND - 1 || poolAt(x, z)) return; const r = resolveCircle(x, z, 0.4, groundHeight(x, z), 1.7); if (r.hit) return;
       ME.x = x; ME.z = z; ME.y = groundHeight(x, z); if (isFinite(+p.yaw)) { ME.yaw = +p.yaw; CAM.yaw = +p.yaw; }
     } catch (e) { }
@@ -21348,8 +21457,8 @@ const METRO = {
     const C = P.cum, p = P.pts; let i = 0; if (s <= 0) i = 0; else if (s >= P.L) i = p.length - 2; else { let lo = 0, hi = C.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (C[m] <= s) lo = m; else hi = m; } i = lo; }
     const a = p[i], b = p[i + 1], seg = C[i + 1] - C[i] || 1; const t = (s - C[i]) / seg; const tx = (b.x - a.x) / seg, tz = (b.z - a.z) / seg; out.x = a.x + (b.x - a.x) * t; out.z = a.z + (b.z - a.z) * t; out.tx = tx; out.tz = tz; return out;
   },
-  runT(L) { const vm = 17, a = 1.0; return L >= vm * vm / a ? L / vm + vm / a : 2 * Math.sqrt(L / a); },
-  runS(L, tau) { const vm = 17, a = 1.0; if (L >= vm * vm / a) { const ta = vm / a, T = L / vm + ta; if (tau < ta) return 0.5 * a * tau * tau; if (tau > T - ta) { const r = T - tau; return L - 0.5 * a * r * r; } return 0.5 * a * ta * ta + vm * (tau - ta); } const T = 2 * Math.sqrt(L / a); return tau < T / 2 ? 0.5 * a * tau * tau : L - 0.5 * a * (T - tau) * (T - tau); },
+  runT(L) { const vm = 33, a = 1.1; return L >= vm * vm / a ? L / vm + vm / a : 2 * Math.sqrt(L / a); },
+  runS(L, tau) { const vm = 33, a = 1.1; if (L >= vm * vm / a) { const ta = vm / a, T = L / vm + ta; if (tau < ta) return 0.5 * a * tau * tau; if (tau > T - ta) { const r = T - tau; return L - 0.5 * a * r * r; } return 0.5 * a * ta * ta + vm * (tau - ta); } const T = 2 * Math.sqrt(L / a); return tau < T / 2 ? 0.5 * a * tau * tau : L - 0.5 * a * (T - tau) * (T - tau); },
   // 시간표: 정방향으로 끝까지 → 회차 → 역방향으로 끝까지 → 회차 → 반복 (하루 1440초에 딱 맞춘다)
   schedule(L) {
     if (L.loop) return this.scheduleLoop(L);
