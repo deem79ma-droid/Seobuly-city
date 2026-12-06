@@ -734,7 +734,7 @@ const PRISONS = [];
 
 // ================= BUILD WORLD =================
 async function buildWorld(progress) {
-  wrng = mulberry32(20261009); const _p0 = progress; let _pt = performance.now(), _pn = 'start'; progress = (f, t) => { const n = performance.now(); if (G.debug || location.search.includes('debug=1')) console.info('[world]', _pn, Math.round(n - _pt) + 'ms'); _pt = n; _pn = t; _p0(f, t); };
+  wrng = mulberry32(20261009); const _p0 = progress; let _pt = performance.now(), _pn = 'start'; progress = (f, t) => { const n = performance.now(); if (G.debug || location.search.includes('debug=1')) console.info('[world]', _pn, Math.round(n - _pt) + 'ms', 'heap', (performance.memory ? performance.memory.usedJSHeapSize / 1e6 | 0 : '?') + 'MB'); _pt = n; _pn = t; _p0(f, t); };
   progress(0.02, '서울 도로망 불러오는 중…'); buildRoadGraph();
   await tick(); progress(0.06, '북한산 · 남산 · 관악산 지형 만드는 중…'); buildHeightmap();
   await tick(); progress(0.18, '재질 생성 중…'); buildMaterials();
@@ -1421,7 +1421,7 @@ function buildRoads() {
     const a = NODES[e.a], b = NODES[e.b]; const dx = (b.x - a.x) / e.len, dz = (b.z - a.z) / e.len; const px = -dz, pz = dx;
     const s0 = nodeSize[a.id] / 2, s1 = e.len - nodeSize[b.id] / 2; if (s1 <= s0) continue;
     const mb = e.w >= 14 ? mbMain : mbLocal; const hw = e.w / 2;
-    const steps = Math.max(1, Math.ceil((s1 - s0) / (e.bridge ? 4 : 12)));
+    const steps = Math.max(1, Math.ceil((s1 - s0) / (e.bridge ? 8 : 36))); /* 1:1: 도로 조각을 길게 (삼각형·메모리 1/3) */
     for (let i = 0; i < steps; i++) {
       const t0 = s0 + (s1 - s0) * i / steps, t1 = s0 + (s1 - s0) * (i + 1) / steps;
       const ax = a.x + dx * t0, az = a.z + dz * t0, bx = a.x + dx * t1, bz = a.z + dz * t1;
@@ -1444,7 +1444,7 @@ function buildRoads() {
     mbPlain.quad([n.x - s, y, n.z + s], [n.x + s, y, n.z + s], [n.x + s, y, n.z - s], [n.x - s, y, n.z - s], C(0xffffff), n.x / 10, n.z / 10, (n.x + 2 * s) / 10, (n.z - 2 * s) / 10);
   }
   for (const [mb, mat] of [[mbMain, MAT.roadMain], [mbLocal, MAT.roadLocal], [mbPlain, MAT.roadPlain], [mbWhite, MAT.white]]) {
-    const g = mb.geo(); g.deleteAttribute('color'); const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; scene.add(mesh);
+    const g = mb.geo(true); g.deleteAttribute('color'); const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; scene.add(mesh);
   }
   // grass mask under roads (all)
 }
@@ -11304,6 +11304,10 @@ function initThree() {
   }
   addEventListener('resize', onResize);
 }
+// 메모리 감시 (크롬 계열): 한도의 80%를 넘으면 탭이 죽기 전에 안내
+if (typeof performance !== 'undefined' && performance.memory && !window.__memWatch) window.__memWatch = setInterval(() => { try { const m = performance.memory; if (m.usedJSHeapSize > m.jsHeapSizeLimit * 0.8 && !document.getElementById('fatalBox')) fatalMsg('기기 메모리가 거의 다 찼어요', '그래픽 품질을 <b>낮음</b>으로 하고 다른 탭·앱을 닫은 뒤 다시 열어 주세요.'); } catch (e) { } }, 3000);
+// 소프트웨어 렌더링(그래픽 가속 꺼짐 · 오래된 GPU)이면 낮음으로 시작
+function SOFT_GL() { try { const c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl'); if (!g) return true; const e = g.getExtension('WEBGL_debug_renderer_info'); const r = e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : ''; const lose = g.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); return /swiftshader|llvmpipe|software|basic render/i.test(r); } catch (e) { return false; } }
 // 치명적 오류 안내 (빈 화면 대신)
 function fatalMsg(title, body, err) {
   try { let d = document.getElementById('fatalBox'); if (!d) { d = document.createElement('div'); d.id = 'fatalBox'; d.style.cssText = 'position:fixed;inset:0;z-index:99995;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(10,16,26,.96);color:#fff;font:600 16px/1.5 system-ui,sans-serif;text-align:center;padding:24px'; document.body.appendChild(d); }
@@ -11312,7 +11316,7 @@ function fatalMsg(title, body, err) {
 // ---------- lobby ----------
 let preview = null, lobbyOutfit = null;
 function initLobby() {
-  const sv = loadSave(); let q = 1; try { const s = localStorage.getItem('sbc3d_q2'); if (s !== null) q = +s; else if (IS_TOUCH || (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4) q = 0; /* 1:1 서울: 기본은 보통, 폰·저사양은 낮음 (예전 '최고' 설정은 무시하고 다시 고름) */ } catch (e) { }
+  const sv = loadSave(); let q = 1; try { const s = localStorage.getItem('sbc3d_q2'); if (s !== null) q = +s; else if (IS_TOUCH || (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4 || SOFT_GL()) q = 0; /* 1:1 서울: 기본은 보통, 폰·저사양은 낮음 (예전 '최고' 설정은 무시하고 다시 고름) */ } catch (e) { }
   $('#qualIn').value = q; { const nameEl = $('#nameIn'); if (nameEl && document.activeElement !== nameEl && nameEl.dataset.user !== '1') nameEl.value = sv?.name || ('시민' + Math.floor(Math.random() * 900 + 100)); if (nameEl && !nameEl._lockName) { nameEl._lockName = 1; nameEl.addEventListener('input', () => { nameEl.dataset.user = '1'; }); } }
   lobbyOutfit = sv?.outfit || randomOutfit(); const rc = URLP.get('room'); if (rc) $('#codeIn').value = rc.toUpperCase();
   const cv = $('#preview'); const pr = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); pr.setPixelRatio(Math.min(2, devicePixelRatio)); pr.outputColorSpace = THREE.SRGBColorSpace; pr.toneMapping = THREE.ACESFilmicToneMapping; pr.toneMappingExposure = 1.0;
@@ -21679,7 +21683,8 @@ const METRO = {
     mb.quad(c[4], c[5], c[6], c[7], col); mb.quad(c[3], c[2], c[1], c[0], col); mb.quad(c[0], c[1], c[5], c[4], col); mb.quad(c[1], c[2], c[6], c[5], col); mb.quad(c[2], c[3], c[7], c[6], col); mb.quad(c[3], c[0], c[4], c[7], col);
   },
   buildTunnels() {
-    const mb = new MB(), gl = new MB(); const CW = C(0x3a3c40), CF = C(0x56524c), CC = C(0x2a2c30), CR = C(0x9aa0a8), CS = C(0x6a5a48), CL = C(0xffe2a0); const W = this.TO + 2.6;
+    // 1:1 서울: 지하철 터널은 전 노선(수백 km)을 한 번에 만들면 메모리가 터진다 → 조각(≈280m)으로 나눠 플레이어 가까이 갈 때만 만든다 (tunnelTick)
+    let mb = new MB(), gl = new MB(); const jobs = []; const CW = C(0x3a3c40), CF = C(0x56524c), CC = C(0x2a2c30), CR = C(0x9aa0a8), CS = C(0x6a5a48), CL = C(0xffe2a0); const W = this.TO + 2.6;
     const tube = (P, s0, s1, y0, lanes = true) => { const step = 7; const a = {}, b = {};
       for (let s = s0; s < s1; s += step) {
         const e = Math.min(s1, s + step); this.at(P, (s + e) / 2, a); const len = e - s + 0.25, tx = a.tx, tz = a.tz, nx = -tz, nz = tx;
@@ -21691,14 +21696,19 @@ const METRO = {
       } };
     for (const L of this.LINES) {
       const y0 = LAND + (L.depth || (L.id === 1 ? this.B2 : this.B3)) - 1.6;
-      for (const K of L.links) tube(K.center, this.TX, K.center.L - this.TX, y0);
-      for (const ti in L.tail) { const T = L.tail[ti]; const cp = this.mkPath([{ x: T.cx, z: T.cz }, { x: T.cx + T.hT * (this.TEND + 2), z: T.cz }]); tube(cp, this.TX, this.TEND, y0);
+      for (const K of L.links) { const s0 = this.TX, s1 = K.center.L - this.TX; for (let a0 = s0; a0 < s1; a0 += 280) { const a1 = Math.min(s1, a0 + 280); const mid = {}; this.at(K.center, (a0 + a1) / 2, mid); jobs.push({ x: mid.x, z: mid.z, r: (a1 - a0) / 2, run: () => tube(K.center, a0, a1, y0) }); } }
+      for (const ti in L.tail) { const T = L.tail[ti]; jobs.push({ x: T.cx + T.hT * this.TEND / 2, z: T.cz, r: this.TEND / 2 + 30, run: () => { const cp = this.mkPath([{ x: T.cx, z: T.cz }, { x: T.cx + T.hT * (this.TEND + 2), z: T.cz }]); tube(cp, this.TX, this.TEND, y0);
         // 건넘선 (선로 바꾸는 곳) · 끝 막이
         const P = T.inn, o = {}; for (let s = 0; s < P.L; s += 1.2) { this.at(P, s, o); const nx = -o.tz, nz = o.tx; for (const r of [0.72, -0.72]) this.obox(mb, o.x + nx * r, y0 + 0.42, o.z + nz * r, 1.3, 0.15, 0.07, o.tx, o.tz, CR); if (Math.round(s / 1.2) % 2 === 0) this.obox(mb, o.x, y0 + 0.3, o.z, 0.22, 0.12, 2.6, o.tx, o.tz, CS); }
         this.obox(mb, T.cx + T.hT * this.TEND, y0, T.cz, 0.4, 6.4, W * 2, 1, 0, C(0x15161a)); for (const lo of [this.TO, -this.TO]) { this.obox(mb, T.cx + T.hT * (this.TEND - 1.2), y0 + 0.3, T.cz + lo, 0.6, 1.0, 2.4, 1, 0, C(0xd8b020)); this.obox(gl, T.cx + T.hT * (this.TEND - 1.55), y0 + 1.0, T.cz + lo, 0.05, 0.25, 0.25, 1, 0, C(0xff3a2a)); }
-      }
+      } }); }
     }
-    const g = new THREE.Group(); g.userData.metro = true; const m = new THREE.Mesh(mb.geo(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); g.add(m, new THREE.Mesh(gl.geo(), MAT.glow)); g.visible = false; scene.add(g); this.tunG = g;
+    const g = new THREE.Group(); g.userData.metro = true; g.visible = false; scene.add(g); this.tunG = g; this.tunJobs = jobs; const tm = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    this.tunBuild = (j) => { mb = new MB(); gl = new MB(); j.run(); const grp = new THREE.Group(); const m1 = new THREE.Mesh(mb.geo(true), tm), m2 = new THREE.Mesh(gl.geo(true), MAT.glow); grp.add(m1, m2); g.add(grp); j.grp = grp; mb = gl = null; };
+  },
+  tunnelTick(force) {
+    if (!this.tunJobs || !this.tunG) return; const px = ME.x, pz = ME.z, R = this.ride ? 520 : 360; const t0 = performance.now(); let n = 0;
+    for (const j of this.tunJobs) { const d = Math.hypot(j.x - px, j.z - pz) - j.r; if (d < R) { if (!j.grp && (force || (n < 4 && performance.now() - t0 < 8))) { try { this.tunBuild(j); } catch (e) { console.warn('tunnel', e); j.grp = new THREE.Group(); } n++; } } else if (j.grp && d > R + 200) { for (const m of j.grp.children) m.geometry.dispose(); this.tunG.remove(j.grp); j.grp = null; } }
   },
   // ---------- 열차 (5량 · 안을 걸어 다닐 수 있다 · 노선 색) ----------
   trainGeo(LC) {
@@ -21948,7 +21958,7 @@ const METRO = {
     { let near = null, nd = 240; for (const s of this.S) if (s.b) for (const e of s.exits) { const d = Math.hypot(ax - (e.hole.x0 + e.hole.x1) / 2, az - (e.hole.z0 + e.hole.z1) / 2); if (d < nd) { nd = d; near = e; } } this.clipTo(near); }
     const und = this.under(); if (this.isUnder && !und && !this.ride) { this.paid = false; this.evade = false; } this.isUnder = und;
     { const deep = und && (this.ride || ME.y < LAND - 3); try { if (grassMesh) grassMesh.visible = !und; if (terrainMesh) terrainMesh.visible = !deep; } catch (e) { } } // 땅 밑에서는 잔디·지형을 그리지 않는다
-    if (this.tunG) this.tunG.visible = und;
+    if (this.tunG) { this.tunG.visible = und; if (und || ME.y < LAND + 4) { this._tt = (this._tt || 0) - dt; if (this._tt <= 0) { this._tt = 0.25; this.tunnelTick(); } } }
     this.trainVis(und);
     for (const s of this.S) if (s.b) this.stationTick(s, dt, s === this.cur);
     if (this.ride) this.rideTick(dt);
