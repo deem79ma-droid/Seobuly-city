@@ -778,11 +778,11 @@ const CITYSTREAM = {
     const m4 = new THREE.Matrix4(), c = new THREE.Color();
     for (const [k, arr] of groups) {
       const im = new THREE.InstancedMesh(geo, mat, arr.length); im.matrixAutoUpdate = false; im.castShadow = false; im.receiveShadow = false;
-      arr.forEach(([b, q], n) => { m4.makeScale(q.w, q.h, q.d); m4.setPosition(q.x, LAND - 0.2, q.z); im.setMatrixAt(n, m4); c.setHex(q.c).multiplyScalar(q.s === 'glass' ? 0.8 : 0.92); im.setColorAt(n, c); (b.lod = b.lod || []).push([im, n, q]); q.m = m4.clone(); });
+      arr.forEach(([b, q], n) => { m4.makeScale(q.w, q.h, q.d); m4.setPosition(q.x, LAND - 0.2, q.z); im.setMatrixAt(n, m4); c.setHex(q.c).multiplyScalar(q.s === 'glass' ? 0.8 : 0.92); im.setColorAt(n, c); (b.lod = b.lod || []).push([im, n, q]); });
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); scene.add(im); this.lodTiles.set(k, im);
     }
   },
-  lodHide(t, hide) { const z = new THREE.Matrix4().makeScale(0, 0, 0); const dirty = new Set(); for (const b of t.blocks) if (b.lod) for (const [im, n, q] of b.lod) { im.setMatrixAt(n, hide ? z : q.m); dirty.add(im); } for (const im of dirty) im.instanceMatrix.needsUpdate = true; },
+  lodHide(t, hide) { const z = new THREE.Matrix4().makeScale(0, 0, 0); const dirty = new Set(); const m4 = new THREE.Matrix4(); for (const b of t.blocks) if (b.lod) for (const [im, n, q] of b.lod) { if (hide) im.setMatrixAt(n, z); else { m4.makeScale(q.w, q.h, q.d); m4.setPosition(q.x, LAND - 0.2, q.z); im.setMatrixAt(n, m4); } dirty.add(im); } for (const im of dirty) im.instanceMatrix.needsUpdate = true; },
   // ---- 가까운 곳: 상세 건물 ----
   build(t) {
     const mbs = {}; const get = s => mbs[s] || (mbs[s] = new MB()); const cols = [];
@@ -809,13 +809,18 @@ const CITYSTREAM = {
   },
   // 플레이어(카메라) 주변 타일을 짓고 먼 타일은 치운다. 한 번에 1~2칸씩 (끊김 방지)
   update(all, fx, fz) {
-    if (!this.tiles.size) return; if (fx === undefined) { if (typeof camera === 'undefined' || !camera) return; fx = camera.position.x; fz = camera.position.z; }
-    const px = fx, pz = fz; const want = [];
-    const r = Math.ceil(this.R_IN / this.T) + 1, i0 = Math.floor(px / this.T), j0 = Math.floor(pz / this.T);
-    for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j++) { const t = this.tiles.get(this.key(i, j)); if (!t || t.live) continue; const d = Math.hypot(t.cx - px, t.cz - pz); if (d < this.R_IN) want.push([d, t]); }
-    want.sort((a, b) => a[0] - b[0]);
+    if (!this.tiles.size) return; const C2 = [];
+    if (fx !== undefined) C2.push([fx, fz]);
+    else { // 내 캐릭터(차) 주변 + 카메라가 멀리 있으면(소개 영상·관전) 카메라 주변도
+      if (typeof ME !== 'undefined' && G.started) { const a = ME.vehicle || ME; C2.push([a.x, a.z]); }
+      if (typeof camera !== 'undefined' && camera) { const c = camera.position; if (!C2.length || Math.hypot(c.x - C2[0][0], c.z - C2[0][1]) > 300) C2.push([c.x, c.z]); }
+      if (!C2.length) return; }
+    const want = []; const r = Math.ceil(this.R_IN / this.T) + 1; const dmin = (t) => { let d = 1e9; for (const [x, z] of C2) d = Math.min(d, Math.hypot(t.cx - x, t.cz - z)); return d; };
+    for (const [px, pz] of C2) { const i0 = Math.floor(px / this.T), j0 = Math.floor(pz / this.T);
+      for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j++) { const t = this.tiles.get(this.key(i, j)); if (!t || t.live || t._w) continue; const d = dmin(t); if (d < this.R_IN) { t._w = 1; want.push([d, t]); } } }
+    for (const w of want) w[1]._w = 0; want.sort((a, b) => a[0] - b[0]);
     const t0 = performance.now(); for (const [, t] of want) { this.build(t); if (!all && performance.now() - t0 > 6) break; }
-    for (const t of [...this.live]) if (Math.hypot(t.cx - px, t.cz - pz) > this.R_OUT) this.drop(t);
+    for (const t of [...this.live]) if (dmin(t) > this.R_OUT) this.drop(t);
   },
 };
 
@@ -2091,13 +2096,13 @@ function buildStreetProps() {
     const a = NODES[e.a], b = NODES[e.b]; const R = e.region || regionAt((a.x + b.x) / 2, (a.z + b.z) / 2);
     const dx = (b.x - a.x) / e.len, dz = (b.z - a.z) / e.len; const px = -dz, pz = dx;
     const city = R === 'seoburi' || R === 'jiolle' || R === 'kaengjibe' || R === 'simone' || R === 'agaton' || R === 'plaza' || R === 'capital' || R === 'ironhaven';
-    const spacing = e.bridge ? 40 : city ? (e.w >= 14 ? 44 : 70) : 110;
+    const spacing = e.bridge ? 45 : city ? (e.w >= 14 ? 55 : 90) : 140;
     for (let t = e.w + 6; t < e.len - e.w - 2; t += spacing) for (const s of [-1, 1]) {
       if (!city && !e.bridge && s > 0) continue;
       const off = e.w / 2 + (e.bridge ? 0.2 : 1.3); const x = a.x + dx * t + px * off * s, z = a.z + dz * t + pz * off * s;
       lampPos.push({ x, z, y: groundHeight(x, z) - 0.02, yaw: Math.atan2(-px * s, -pz * s) });
       // street trees between lamps
-      if (city && !e.bridge && R !== 'kaengjibe' && wrng() < 0.6) { const tt = t + spacing / 2; if (tt < e.len - e.w - 2) { const tx = a.x + dx * tt + px * off * s, tz = a.z + dz * tt + pz * off * s; TREES.push({ type: R === 'simone' ? 'palm' : wpick(['oak', 'birch', 'birch']), x: tx, z: tz, s: wr(0.45, 0.62) }); } }
+      if (city && !e.bridge && R !== 'kaengjibe' && wrng() < 0.4) { const tt = t + spacing / 2; if (tt < e.len - e.w - 2) { const tx = a.x + dx * tt + px * off * s, tz = a.z + dz * tt + pz * off * s; TREES.push({ type: R === 'simone' ? 'palm' : wpick(['oak', 'birch', 'birch']), x: tx, z: tz, s: wr(0.45, 0.62) }); } }
       // parked cars
       if (city && !e.bridge && wrng() < 0.04) { const po = e.w / 2 - 1.3; PARKED.push({ x: a.x + dx * (t + 8) + px * po * s, z: a.z + dz * (t + 8) + pz * po * s, yaw: Math.atan2(dx * s, dz * s), region: R }); }
     }
@@ -11399,6 +11404,8 @@ async function loadWorld() {
 }
 function spawnParked() {
   const r = mulberry32(999); const pk = (a) => a[Math.floor(r() * a.length)];
+  // 1:1 서울은 주차 자리가 수천 곳 — 차 모델을 다 만들면 메모리가 넘친다. 자리마다 같은 결과로 약 1,400대만 남긴다 (모든 사람에게 같은 차)
+  if (PARKED.length > 1600) { const keep = 1400 / PARKED.length; const L = PARKED.filter(p => p.display || hash2(Math.round(p.x * 3), Math.round(p.z * 3)) < keep); PARKED.length = 0; for (const p of L) PARKED.push(p); }
   PARKED.forEach((p, i) => {
     const pool = p.display ? ['sports', 'supercar', 'suv', 'sedan', 'superbike', 'bike'] : p.region === 'kaengjibe' ? ['hatch', 'pickup', 'van', 'sedan', 'bike'] : p.region === 'disanbay' ? ['pickup', 'pickup', 'hatch', 'van', 'scooter'] : p.region === 'simone' ? ['sports', 'suv', 'scooter', 'sedan'] : ['sedan', 'hatch', 'suv', 'sedan', 'sports', 'van', 'bike', 'scooter'];
     const model = pk(pool); const col = CAR_COLORS[Math.floor(r() * CAR_COLORS.length)];
