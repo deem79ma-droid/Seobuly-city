@@ -23,7 +23,18 @@ js = '\n'.join(open(_pick[b], encoding='utf-8').read() for b in sorted(_pick))
 _sd = os.path.join(src, 'seoul_data.js')
 if '/*__SEOUL_DATA__*/' in js:
     if not os.path.exists(_sd): raise SystemExit('src/seoul_data.js 가 없습니다 (tools/seoul/step*.py 로 만드세요)')
-    js = js.replace('/*__SEOUL_DATA__*/', open(_sd, encoding='utf-8').read(), 1)
+    # 용량 줄이기: 지도 데이터는 index.html 안에 넣지 않고 seoul/ 폴더의 압축 잘 되는 파일로 따로 내려받는다
+    #   seoul/geo.json  (도로·구·물·역 등, gzip/brotli로 약 1/4)  · seoul/blocks.bin (블록 Int32 ×2 = 0.5m 단위) · seoul/dem.bin (표고 Uint8)
+    import struct as _st, base64 as _b64, hashlib as _hl
+    _txt = open(_sd, encoding='utf-8').read(); _d = json.loads(_txt[_txt.index('{'):_txt.rindex('}') + 1])
+    _bl = _d.pop('BLOCKS'); _blb = _st.pack('<%di' % len(_bl), *[int(round(v * 2)) for v in _bl])
+    _dem = _b64.b64decode(_d['DEM'].pop('b64'))
+    _gj = json.dumps(_d, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    _SEOUL_FILES = {'geo.json': _gj, 'blocks.bin': _blb, 'dem.bin': _dem}
+    _ver = _hl.sha256(_gj + _blb + _dem).hexdigest()[:10]
+    _sizes = {k: len(v) for k, v in _SEOUL_FILES.items()}
+    _loader = open(os.path.join(root, 'src', 'seoul_loader.js'), encoding='utf-8').read().replace('__SEOUL_VER__', _ver).replace('__SEOUL_SIZES__', json.dumps(_sizes))
+    js = js.replace('/*__SEOUL_DATA__*/', _loader, 1)
 
 # ================= 빌드 검사: 주석에 먹힌 코드 찾기 =================
 # "코드; // 설명 const x = 1; foo();" 처럼 한 줄 뒤쪽 주석 안에 코드가 들어가면 그 코드는 조용히 죽는다
@@ -125,7 +136,16 @@ def _minify(code):
     except Exception as e:
         print('압축 생략:', e); return code
 jsm = _minify(js)
-if '/*__JS__*/' in tpl:
+# 용량 줄이기: 게임 코드는 index.html 밖 app.<지문>.mjs 파일로 (브라우저가 따로 캐시 · index.html은 가볍게). 끄기: INLINE_JS=1
+if os.environ.get('INLINE_JS') != '1' and re.search(r'<script type="module">\s*/\*__JS__\*/\s*</script>', tpl):
+    _an = 'app.' + hashlib.sha256(jsm.encode('utf-8')).hexdigest()[:10] + '.mjs'
+    for _old in glob.glob(os.path.join(out_dir, 'app.*.mjs')): os.remove(_old)
+    open(os.path.join(out_dir, _an), 'w', encoding='utf-8').write(jsm)
+    tpl = re.sub(r'<script type="module">\s*/\*__JS__\*/\s*</script>', '<script type="module" src="%s"></script>' % _an, tpl, count=1)
+    jsm = ''
+    print('게임 코드 →', _an, '%d KB' % (os.path.getsize(os.path.join(out_dir, _an)) // 1024))
+if not jsm and '/*__JS__*/' not in tpl: out = tpl
+elif '/*__JS__*/' in tpl:
     out = tpl.replace('/*__JS__*/', jsm, 1)
 elif '/*__GAME_JS__*/' in tpl:
     out = tpl.replace('/*__GAME_JS__*/', jsm, 1)
@@ -245,6 +265,14 @@ for _dn, _ext in (('models', '.glb'), ('music', '.mp3')):  # 3D 모델 · 배경
         for _r, _ds, _fs in os.walk(_md):  # 하위 폴더에 들어가 있어도 찾아서 music/ 바로 아래로 모은다
             for f in _fs:
                 if f.endswith(_ext): shutil.copyfile(os.path.join(_r, f), os.path.join(out_dir, _dn, f))
+
+# ---- 서울 지도 데이터 파일 (index.html 밖, seoul/ 폴더) ----
+if '_SEOUL_FILES' in globals():
+    os.makedirs(os.path.join(out_dir, 'seoul'), exist_ok=True)
+    for _k, _v in _SEOUL_FILES.items():
+        open(os.path.join(out_dir, 'seoul', _k), 'wb').write(_v)
+        if len(_v) > 25 * 1024 * 1024: raise SystemExit('seoul/%s 가 25MB를 넘습니다 (Cloudflare Pages 한도)' % _k)
+    print('seoul/ 데이터:', ', '.join('%s %dKB' % (k, len(v) // 1024) for k, v in _SEOUL_FILES.items()))
 
 if os.environ.get('SKIPCHECK') != '1':  # 선언 안 된 대문자 전역(파일 누락 등) 차단
     _decl = set(re.findall(r'\b(?:const|let|var|class|function)\s+([A-Za-z_$][\w$]*)', js))
