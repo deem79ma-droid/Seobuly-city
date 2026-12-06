@@ -496,6 +496,7 @@ function buildMaterials() {
 }
 
 // ================= MESH BUILDER =================
+function _freeArr() { this.array = null; } // GPU에 올린 뒤 CPU 쪽 정점 배열은 버린다 (메모리 절약 · 정적 도시 메쉬 전용)
 class MB {
   constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; }
   tri(a, b, c, col, ua = [0, 0], ub = [1, 0], uc = [1, 1]) {
@@ -544,11 +545,11 @@ class MB {
       if (cap) this.tri(q0, q1, [x, y + h, z], col, [0.004, 0.996], [0.004, 0.996], [0.004, 0.996]);
     }
   }
-  geo() {
+  geo(free) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
-    g.computeBoundingSphere(); g.computeBoundingBox(); return g;
+    g.computeBoundingSphere(); g.computeBoundingBox(); if (free) { this.p = []; this.n = []; this.uv = []; this.c = []; for (const k in g.attributes) g.attributes[k].onUpload(_freeArr); } return g;
   }
   get empty() { return this.p.length === 0; }
 }
@@ -561,7 +562,7 @@ const CHUNK = 420; const chunkMB = new Map();
 let GEN_DRY = false; const DRY_MB = new Proxy({}, { get: () => () => { } });
 function mbAt(mat, x, z) { if (GEN_DRY) return DRY_MB; const k = mat + '|' + Math.floor(x / CHUNK) + ',' + Math.floor(z / CHUNK); let m = chunkMB.get(k); if (!m) { m = new MB(); m.mat = mat; chunkMB.set(k, m); } return m; }
 function flushMB(castShadow = true) {
-  for (const [k, m] of chunkMB) { if (m.empty) continue; const mesh = new THREE.Mesh(m.geo(), MAT[m.mat]); mesh.castShadow = castShadow && m.mat !== 'glow'; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); scene.add(mesh); WORLD_MESHES.push(mesh); }
+  for (const [k, m] of chunkMB) { if (m.empty) continue; const mesh = new THREE.Mesh(m.geo(true), MAT[m.mat]); mesh.castShadow = castShadow && m.mat !== 'glow'; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); scene.add(mesh); WORLD_MESHES.push(mesh); }
   chunkMB.clear();
 }
 const WORLD_MESHES = [];
@@ -2131,7 +2132,7 @@ function buildStreetProps() {
     const a = NODES[e.a], b = NODES[e.b]; const R = e.region || regionAt((a.x + b.x) / 2, (a.z + b.z) / 2);
     const dx = (b.x - a.x) / e.len, dz = (b.z - a.z) / e.len; const px = -dz, pz = dx;
     const city = R === 'seoburi' || R === 'jiolle' || R === 'kaengjibe' || R === 'simone' || R === 'agaton' || R === 'plaza' || R === 'capital' || R === 'ironhaven';
-    const spacing = e.bridge ? 50 : city ? (e.w >= 14 ? 70 : 160) : 260;
+    const spacing = e.bridge ? 60 : city ? (e.w >= 14 ? 150 : 1e9) : 1e9; /* 1:1: 큰길·다리에만 가로등 */
     for (let t = e.w + 6; t < e.len - e.w - 2; t += spacing) for (const s of [-1, 1]) {
       if (!city && !e.bridge && s > 0) continue;
       const off = e.w / 2 + (e.bridge ? 0.2 : 1.3); const x = a.x + dx * t + px * off * s, z = a.z + dz * t + pz * off * s;
@@ -11464,7 +11465,7 @@ async function loadWorld() {
 function spawnParked() {
   const r = mulberry32(999); const pk = (a) => a[Math.floor(r() * a.length)];
   // 1:1 서울은 주차 자리가 수천 곳 — 차 모델을 다 만들면 메모리가 넘친다. 자리마다 같은 결과로 약 1,400대만 남긴다 (모든 사람에게 같은 차)
-  if (PARKED.length > 1600) { const keep = 1400 / PARKED.length; const L = PARKED.filter(p => p.display || hash2(Math.round(p.x * 3), Math.round(p.z * 3)) < keep); PARKED.length = 0; for (const p of L) PARKED.push(p); }
+  if (PARKED.length > 700) { const keep = 500 / PARKED.length; const L = PARKED.filter(p => p.display || hash2(Math.round(p.x * 3), Math.round(p.z * 3)) < keep); PARKED.length = 0; for (const p of L) PARKED.push(p); }
   PARKED.forEach((p, i) => {
     const pool = p.display ? ['sports', 'supercar', 'suv', 'sedan', 'superbike', 'bike'] : p.region === 'kaengjibe' ? ['hatch', 'pickup', 'van', 'sedan', 'bike'] : p.region === 'disanbay' ? ['pickup', 'pickup', 'hatch', 'van', 'scooter'] : p.region === 'simone' ? ['sports', 'suv', 'scooter', 'sedan'] : ['sedan', 'hatch', 'suv', 'sedan', 'sports', 'van', 'bike', 'scooter'];
     const model = pk(pool); const col = CAR_COLORS[Math.floor(r() * CAR_COLORS.length)];
