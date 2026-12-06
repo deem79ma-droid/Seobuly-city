@@ -4,9 +4,9 @@ from shapely.ops import unary_union, polygonize, nearest_points, substring
 from shapely.strtree import STRtree
 from shapely import contains_xy
 from seoul_geo import *
-B = pickle.load(open(D + 'base.pkl', 'rb')); seoul = B['seoul']; water = B['water']
-roads = pickle.load(open(D + 'roads.pkl', 'rb'))
-Rz = np.load(D + 'rast.npz'); E = Rz['E']; GUI = Rz['GUI']; WAT = Rz['WAT']; RR = 10
+B = pickle.load(open(D1 + 'base.pkl', 'rb')); seoul = B['seoul']; water = B['water']
+roads = pickle.load(open(D1 + 'roads.pkl', 'rb'))
+Rz = np.load(D1 + 'rast.npz'); E = Rz['E']; GUI = Rz['GUI']; WAT = Rz['WAT']; RR = int(Rz['R'])
 def samp(A, x, z):
     i = np.clip(((np.asarray(x) - X0) / RR).round().astype(int), 0, A.shape[1] - 1); j = np.clip(((np.asarray(z) - Z0) / RR).round().astype(int), 0, A.shape[0] - 1)
     return A[j, i]
@@ -17,7 +17,7 @@ def buildable(x, z):
 art = unary_union([q['g'] for q in roads])
 artbuf = art.buffer(16)
 # ---- 동네 골목 격자 (실제 간선도로 사이를 채우는 가상 격자) ----
-SP = 120; OFF = 20
+SP = 200; OFF = 60
 lat = []
 def runs(xs, zs):
     ok = buildable(xs, zs); out = []; s = None
@@ -25,13 +25,13 @@ def runs(xs, zs):
         if v and s is None: s = k
         if (not v or k == len(ok) - 1) and s is not None:
             e = k if v else k - 1
-            if e - s >= 4: out.append(LineString([(xs[s], zs[s]), (xs[e], zs[e])]))
+            if e - s >= 6: out.append(LineString([(xs[s], zs[s]), (xs[e], zs[e])]))
             s = None
     return out
 for gx in np.arange(X0 + OFF, X1, SP):
-    zs = np.arange(Z0, Z1, 5.0); lat += runs(np.full_like(zs, gx), zs)
+    zs = np.arange(Z0, Z1, 10.0); lat += runs(np.full_like(zs, gx), zs)
 for gz in np.arange(Z0 + OFF, Z1, SP):
-    xs = np.arange(X0, X1, 5.0); lat += runs(xs, np.full_like(xs, gz))
+    xs = np.arange(X0, X1, 10.0); lat += runs(xs, np.full_like(xs, gz))
 latU = unary_union(lat); print('lattice lines', len(lat), flush=True)
 # 간선도로에서 쪼갠 뒤, 간선도로와 나란히 겹치는 조각은 버린다
 pieces = latU.difference(art.buffer(0.01)) if False else None
@@ -128,4 +128,4 @@ for i in dang:
         EL.append([i, best, 12, 0, 0, 'gap']); used.add(i); used.add(best); gap += 1
 print('gaps', gap)
 print('nodes', len(NODES), 'edges', len(EL), 'joined', added, 'bridges', sum(e[4] for e in EL))
-pickle.dump({'NODES': NODES, 'EL': EL, 'names': names}, open(D + 'graph.pkl', 'wb'))
+pickle.dump({'NODES': NODES, 'EL': EL, 'names': names}, open(D1 + 'graph.pkl', 'wb'))

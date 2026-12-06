@@ -4,7 +4,7 @@ from shapely.ops import unary_union, linemerge
 from shapely.strtree import STRtree
 from shapely import contains_xy
 from seoul_geo import *
-B = pickle.load(open(D + 'base.pkl', 'rb')); seoul = B['seoul']; water = B['water']
+B = pickle.load(open(D1 + 'base.pkl', 'rb')); seoul = B['seoul']; water = B['water']
 area = seoul.buffer(25)
 rd = json.load(open(D + 'roads.json'))
 W_OF = {'motorway': 20, 'trunk': 18, 'primary': 14}
@@ -19,7 +19,7 @@ for e in rd['elements']:
     if ln.is_empty: continue
     parts = [ln] if ln.geom_type == 'LineString' else [g for g in getattr(ln, 'geoms', []) if g.geom_type == 'LineString']
     for p in parts:
-        p = p.simplify(2.5)
+        p = p.simplify(4)
         if p.length < 6: continue
         ways.append({'g': p, 'n': t.get('name', ''), 'h': h, 'w': W_OF[h], 'br': t.get('bridge') == 'yes'})
 print('raw ways', len(ways))
@@ -39,4 +39,4 @@ for q in ways:
     if inside > 0.5: continue
     kept.append(q); bufs.append(g.buffer(q['w'] * 0.55))
 print('kept', len(kept), 'len', int(sum(q['g'].length for q in kept)))
-pickle.dump(kept, open(D + 'roads.pkl', 'wb'))
+pickle.dump(kept, open(D1 + 'roads.pkl', 'wb'))

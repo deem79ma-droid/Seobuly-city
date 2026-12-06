@@ -61,10 +61,10 @@ const G = {
 };
 let scene, camera, renderer, composer, bloomPass, clock;
 const QUALITY = [
-  { pr: 0.75, shadow: 0, bloom: false, grass: 0, trees: 0.45, view: 900, npcView: 90, lamps: 0, aa: false },
-  { pr: 1.0, shadow: 1024, bloom: false, grass: 7000, trees: 0.7, view: 1300, npcView: 120, lamps: 4, aa: true },
-  { pr: 1.5, shadow: 2048, bloom: true, grass: 16000, trees: 1, view: 1800, npcView: 150, lamps: 6, aa: true },
-  { pr: 2.0, shadow: 4096, bloom: true, grass: 30000, trees: 1, view: 2400, npcView: 180, lamps: 8, aa: true },
+  { pr: 0.75, shadow: 0, bloom: false, grass: 0, trees: 0.45, view: 1100, npcView: 90, lamps: 0, aa: false },
+  { pr: 1.0, shadow: 1024, bloom: false, grass: 7000, trees: 0.7, view: 1600, npcView: 120, lamps: 4, aa: true },
+  { pr: 1.5, shadow: 2048, bloom: true, grass: 16000, trees: 1, view: 2200, npcView: 150, lamps: 6, aa: true },
+  { pr: 2.0, shadow: 4096, bloom: true, grass: 30000, trees: 1, view: 3000, npcView: 180, lamps: 8, aa: true },
 ];
 const Q = () => QUALITY[G.quality];
 // 폰: 보이는 화면은 선명하게 — 높음 이상은 기기 본래 해상도(최대 2배)까지. 블룸·조명·그림자는 PC와 같은 단계 그대로
@@ -800,6 +800,13 @@ const CITYSTREAM = {
     const meshes = [];
     for (const s in mbs) { const m = mbs[s]; if (m.empty || !MAT[s]) continue; const mesh = new THREE.Mesh(m.geo(), MAT[s]); mesh.castShadow = s !== 'glow'; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); scene.add(mesh); meshes.push(mesh); }
     t.live = { meshes, cols }; this.live.add(t); this.lodHide(t, true); this.nBuilt++;
+  },
+  // 거리 컬링: 안개 너머 도시 조각은 아예 안 그린다 (높은 랜드마크 조각은 더 멀리까지)
+  cull() {
+    if (typeof camera === 'undefined' || !camera) return; const V = (Q().view || 1600), x = camera.position.x, z = camera.position.z, hi = camera.position.y > 150 ? 1.6 : 1;
+    const FW = V * 2.3 * hi, FL = V * 3.2 * hi;
+    for (const m of WORLD_MESHES) { const b = m.geometry.boundingSphere; if (!b) continue; if (m._tall === undefined) { const bb = m.geometry.boundingBox; m._tall = bb ? bb.max.y > 140 : false; } const d = Math.hypot(b.center.x - x, b.center.z - z) - b.radius; const v = d < (m._tall ? FW * 2.5 : FW); if (m.visible !== v) m.visible = v; }
+    for (const im of this.lodTiles.values()) { const b = im.boundingSphere; if (!b) continue; const d = Math.hypot(b.center.x - x, b.center.z - z) - b.radius; const v = d < FL; if (im.visible !== v) im.visible = v; }
   },
   drop(t) {
     if (!t.live) return; for (const m of t.live.meshes) { scene.remove(m); m.geometry.dispose(); } for (const c of t.live.cols) gridRemove(c);
@@ -1762,7 +1769,7 @@ function buildWater() {
   waterNormal = canvasTex(S, S, (x) => { const id = x.createImageData(S, S); for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const l = hgt[j * S + ((i + S - 1) % S)], r = hgt[j * S + ((i + 1) % S)], u = hgt[((j + S - 1) % S) * S + i], d = hgt[((j + 1) % S) * S + i]; const nx = (l - r) * 0.5, nz = (u - d) * 0.5, ny = 1; const L = Math.hypot(nx, ny, nz); const o = (j * S + i) * 4; id.data[o] = (nx / L * 0.5 + 0.5) * 255; id.data[o + 1] = (nz / L * 0.5 + 0.5) * 255; id.data[o + 2] = (ny / L * 0.5 + 0.5) * 255; id.data[o + 3] = 255; } x.putImageData(id, 0, 0); }, { srgb: false });
   waterNormal.repeat.set(160, 120);
   const mat = new THREE.MeshStandardMaterial({ color: 0x1a5f7a, roughness: 0.08, metalness: 0.2, normalMap: waterNormal, normalScale: new THREE.Vector2(0.35, 0.35), transparent: true, opacity: 0.88 });
-  waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(9000, 10000), mat); waterMesh.rotation.x = -Math.PI / 2; waterMesh.position.set(400, 0, 0); waterMesh.receiveShadow = true; scene.add(waterMesh);
+  const WW = HM.x1 - HM.x0 + 6000, WH = HM.z1 - HM.z0 + 6000; waterNormal.repeat.set(WW / 56, WH / 56); waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(WW, WH), mat); waterMesh.rotation.x = -Math.PI / 2; waterMesh.position.set((HM.x0 + HM.x1) / 2, 0, (HM.z0 + HM.z1) / 2); /* 1:1 서울 전체 */ waterMesh.receiveShadow = true; scene.add(waterMesh);
 }
 // ================= TREES =================
 const TREE_GEO = {}; let treeMeshes = [];
@@ -6291,7 +6298,7 @@ const NPCSEOUL = (() => {
     kind(p) { return this.get(p.id).kind; },
     homeCount() { const c = {}; for (const q of R) c[q.gu] = (c[q.gu] || 0) + 1; return c; },
     // 이 NPC를 어느 플레이어 근처에 둘지: 돌아다니는 사람은 아무 플레이어, 아니면 자기 동네 근처에 온 플레이어만
-    pickPlayer(p, players) { const q = this.get(p.id); if (q.roam) return players[Math.floor(Math.random() * players.length)]; let best = null, bd = NPC_CONFIG.nearR; for (const pl of players) { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < bd) { bd = d; best = pl; } } return best; },
+    pickPlayer(p, players) { const q = this.get(p.id); if (q.roam) return players[Math.floor(Math.random() * players.length)]; let best = null, bd = NPC_CONFIG.nearR; for (const pl of players) { const d = Math.hypot(pl.x - q.x, pl.z - q.z); if (d < bd) { bd = d; best = pl; } } return best || players[Math.floor(Math.random() * players.length)] || null; }, // 1:1 서울: 동네가 멀어도 놀러 나온 사람처럼 플레이어 근처에 (60명이 늘 주변에)
     lines(p) { const q = this.get(p.id); if (p.job && typeof JOB_LINES !== 'undefined' && JOB_LINES[p.job] && Math.random() < 0.35) return JOB_LINES[p.job]; if (p.kind === 'police' && Math.random() < 0.5) return PED_LINES.police; const g = SEOUL.guAt(p.x, p.z); const gl = g && GU_LINES[g.n]; const r = Math.random(); return r < 0.45 && q.lines.length ? q.lines : r < 0.7 && gl ? gl : GEN; },
   };
 })();
@@ -7667,6 +7674,13 @@ const TAXI = {
   },
   removeCab(v) { if (!v) return; if (ME.vehicle === v) { ME.vehicle = null; ME.seat = null; } v.remove(); },
   removeOwnedBy(id) { for (const v of [...vehicles.values()]) if (v.taxiCab && v.taxiOwner === id) this.removeCab(v); },
+  // ---- 1:1 서울: 택시 '바로 도착' (빠른 이동) — 요금은 실제 경로 거리로, 달리는 시간만 건너뛴다 ----
+  quick(d) {
+    if (ME.jail) { toast('수감 중에는 이동할 수 없다'); return; } if (ME.wanted > 0) { toast('수배 중에는 택시가 안 태워준다'); return; } if (INTERIOR.cur) { toast('건물 밖으로 나가서 택시를 불러주세요'); return; }
+    const a = anchorOf(ME); let P = null; try { P = ROUTE.plan(a.x, a.z, d.x, d.z); } catch (e) { } const len = P ? P.len : Math.hypot(d.x - a.x, d.z - a.z) * 1.35; const fare = this.fareFor(len);
+    if (ME.money < fare) { toast(`요금 ${fmtMoney(fare)}이 부족하다`); return; }
+    ME.money -= fare; if (typeof UI !== 'undefined' && UI.closeMap) UI.closeMap(); quickTravelTo(d.x, d.z, `${d.name} 도착 · 택시 ${(len / 1000).toFixed(1)}km ${fmtMoney(fare)} (약 ${Math.max(1, Math.round(len / 11 / 60))}분 걸릴 거리)`);
+  },
   // ---- 목적지 목록: 16개 구역 + 웨이포인트 + 집 ----
   destinations() {
     let L = DISTRICTS.map(d => ({ ic: d.id + '', name: `${d.id}구역 ${d.name}`, short: d.name, x: d.cx, z: d.cz, district: d.id }));
@@ -7686,6 +7700,7 @@ const TAXI = {
     });
     const extra = [];
     extra.push({ ic: '', t: `인원 ${this.party}명 예약`, p: '', d: this.party > 1 ? `친구 ${this.party - 1}명이 같이 탈 수 있다 · 요금 +${Math.round((this.partyMul() - 1) * 100)}% (내가 낸다)` : '혼자 탄다 · 누르면 1→2→3→4명', stay: true, fn: () => { this.party = this.party % 4 + 1; toast(`${this.party}명 예약 — ${this.party > 1 ? '일행은 택시 옆에서 E로 탈 수 있다' : '혼자 탑승'}`); setTimeout(() => this.openMenu(), 30); return true; } });
+    if (UI.waypoint && !this.cab) extra.push({ ic: '', t: '바로 도착 (지도에 찍은 곳)', p: '', d: '요금은 그대로 내고 가는 시간만 건너뛴다 · 1:1 서울은 넓으니까', fn: () => this.quick({ name: UI.waypoint.label || '지도에 찍은 곳', short: '목적지', x: UI.waypoint.x, z: UI.waypoint.z }) });
     if (this.cab) extra.push({ ic: '', t: '택시 취소', p: '', d: inCab ? '지금까지 요금만 내고 하차' : '호출 취소', fn: () => this.cancel() });
     UI.openMenu(this.cab ? '택시 — 목적지 변경' : '택시 호출', `기본요금 ${fmtMoney(this.BASE)} + 1km당 ${fmtMoney(this.PER_KM)} · AI 기사님이 <b>최단경로</b>로 운전합니다<br><small style="opacity:.75">${this.cab ? '' : '목적지를 고르면 가까운 택시가 데리러 온다 · 길가의 노란 택시에 다가가 E로 바로 잡아도 된다'}</small>`, [...extra, ...items]);
   },
@@ -9402,6 +9417,7 @@ const UI = {
   menuOpen: false, mapOpen: false, waypoint: null, lastRegion: '',
   init() {
     $('#mapClose').onclick = () => this.closeMap();
+    { const b = $('#mapTaxi'); if (b) b.onclick = () => { if (!this.waypoint) { toast('지도를 눌러 갈 곳을 먼저 찍어줘'); return; } TAXI.quick({ name: this.waypoint.label || '지도에 찍은 곳', short: '목적지', x: this.waypoint.x, z: this.waypoint.z }); }; }
     this.initMapZoom();
     $('#bigmapC').addEventListener('click', e => { if (this._mdrag) { this._mdrag = false; return; } const r = e.target.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * e.target.width, y = (e.clientY - r.top) / r.height * e.target.height; const w = this.mapToWorld(x, y); this.waypoint = w; toast('목적지 설정'); this.drawBigMap(); });
     $('#menu').addEventListener('click', e => { if (e.target.id === 'menu') this.closeMenu(); });
@@ -9922,11 +9938,20 @@ function spawnOwned(g, nx, nz) {
   NET.send({ t: 'vspawn', id: v.id, model: g.model, color: g.color, x, z, yaw, owner: ME.id });
   UI.waypoint = { x, z, label: '지도에 찍은 곳' };
 }
+function quickTravelTo(x, z, msg) {
+  INTERIOR.dispose(); INTERIOR.clearRoof(); if (ME.vehicle) exitVehicle(true);
+  let tgt = null; try { const n = ROUTE.nearestOnRoad(x, z); if (n && EDGES[n.e]) { const E0 = EDGES[n.e], A0 = NODES[E0.a]; tgt = { e: n.e, t: clamp(Math.hypot(n.x - A0.x, n.z - A0.z), 2, E0.len - 2) }; } } catch (e) { } if (!tgt) tgt = edgeNearPoint(x, z, 0, 120) || { e: 0, t: 0 };
+  const E = EDGES[tgt.e]; const a = NODES[E.a], b = NODES[E.b]; const dx = (b.x - a.x) / E.len, dz = (b.z - a.z) / E.len;
+  ME.x = a.x + dx * tgt.t + (-dz) * (E.w / 2 + 2.5); ME.z = a.z + dz * tgt.t + dx * (E.w / 2 + 2.5); CITYSTREAM.update(true, ME.x, ME.z); ME.y = groundHeight(ME.x, ME.z) + 0.2; ME.vx = ME.vz = ME.vy = 0;
+  const res = resolveCircle(ME.x, ME.z, 0.35, ME.y, 1.8); ME.x = res.x; ME.z = res.z;
+  const f = $('#dmgFlash'); f.style.transition = 'none'; f.style.background = '#000'; f.style.opacity = 1; setTimeout(() => { f.style.transition = 'opacity .8s'; f.style.opacity = 0; setTimeout(() => f.style.background = '', 900); }, 250);
+  if (msg) toast(msg, 4000); try { saveGame(); } catch (e) { }
+}
 function fastTravel(r) {
   const R = REGIONS[r]; if (ME.jail) { toast('수감 중에는 이동할 수 없다'); return; } INTERIOR.dispose(); INTERIOR.clearRoof(); if (ME.vehicle) exitVehicle(true);
   const tgt = edgeNearPoint(R.cx, R.cz, 0, 120) || { e: 0, t: 0 }; const E = EDGES[tgt.e]; const a = NODES[E.a], b = NODES[E.b]; const dx = (b.x - a.x) / E.len, dz = (b.z - a.z) / E.len;
   ME.x = a.x + dx * tgt.t + (-dz) * (E.w / 2 + 2.5); ME.z = a.z + dz * tgt.t + dx * (E.w / 2 + 2.5); ME.y = groundHeight(ME.x, ME.z) + 0.2; ME.vx = ME.vz = ME.vy = 0;
-  const res = resolveCircle(ME.x, ME.z, 0.35, ME.y, 1.8); ME.x = res.x; ME.z = res.z;
+  CITYSTREAM.update(true, ME.x, ME.z); const res = resolveCircle(ME.x, ME.z, 0.35, ME.y, 1.8); ME.x = res.x; ME.z = res.z;
   const f = $('#dmgFlash'); f.style.transition = 'none'; f.style.background = '#000'; f.style.opacity = 1; setTimeout(() => { f.style.transition = 'opacity .8s'; f.style.opacity = 0; setTimeout(() => f.style.background = '', 900); }, 250);
   toast(`${R.name} 도착`);
 }
@@ -11377,7 +11402,7 @@ async function loadWorld() {
   ME.char = new Character(ME.outfit); scene.add(ME.char.root); ME.char.setName(null);
   if (_mig >= 0) setTimeout(() => { try { toast(`서울나라로 이사 왔다! 예전 저장(돈·옷·직업·무기)은 그대로${_mig ? ` · 옛 집 ${_mig}채는 ₩${(_mig * 50000).toLocaleString()}으로 보상` : ''}`, 7000); } catch (e) { } }, 9000);
   const sx = G.isHost ? 10 : -10; ME.x = SEOUL.RES.capitol.x + sx; ME.z = SEOUL.RES.capitol.z + 17; ME.y = groundHeight(ME.x, ME.z); ME.yaw = Math.PI; CAM.yaw = Math.PI; if (NET.wsMode && sv && sv.pos) { CITYSTREAM.update(true, +sv.pos.x || 0, +sv.pos.z || 0); PSAVE.restorePos(sv.pos); } // 서버 방: 마지막 위치에서 이어서
-  CITYSTREAM.update(true, ME.x, ME.z); if (!CITYSTREAM._iv) CITYSTREAM._iv = setInterval(() => { try { CITYSTREAM.update(false); } catch (e) { console.warn('stream', e); } }, 200); // 1:1 서울: 주변 건물 스트리밍
+  CITYSTREAM.update(true, ME.x, ME.z); if (!CITYSTREAM._iv) CITYSTREAM._iv = setInterval(() => { try { CITYSTREAM.update(false); CITYSTREAM.cull(); } catch (e) { console.warn('stream', e); } }, 200); // 1:1 서울: 주변 건물 스트리밍
   setLoad(1, '완료!'); await tick();
   // warm up: compile shaders
   updateEnv(0.01, { x: ME.x, y: ME.y, z: ME.z }); updateCamera(0.016); try { renderer.compile(scene, camera); } catch (e) { }
@@ -19659,17 +19684,17 @@ const BUS2 = {
   // 정류장에 서 있는 버스 옆에서 E: 타기(요금은 기존 교통카드/현금 결제) · 정류장에 설 때 E: 내리기
   ready: false, L: null, lines: [], buses: [], ride: null, _bT: 0, DW: 9, LAY: 22,
   DEF: [
-    { no: '101', col: 0x2a6ad0, css: '#2a6ad0', D: [7, 9, 1, 4, 3], N: 3, SP: 11 },
-    { no: '102', col: 0x239a4a, css: '#239a4a', D: [12, 10, 1, 5, 6], N: 3, SP: 11 },
-    { no: '103', col: 0xe0861e, css: '#e0861e', D: [14, 9, 2], N: 2, SP: 12 },
-    { no: '9000', col: 0xc8283a, css: '#c8283a', D: [17, 1, 20], N: 2, SP: 16 },
+    { no: '101', col: 0x2a6ad0, css: '#2a6ad0', D: [7, 9, 1, 4, 3], N: 4, SP: 22 },
+    { no: '102', col: 0x239a4a, css: '#239a4a', D: [12, 10, 1, 5, 6], N: 4, SP: 22 },
+    { no: '103', col: 0xe0861e, css: '#e0861e', D: [14, 9, 2], N: 3, SP: 22 },
+    { no: '9000', col: 0xc8283a, css: '#c8283a', D: [17, 1, 20], N: 3, SP: 30 },
   ],
   init() {
     if (this.ready || !MOVE.stops || MOVE.stops.length < 4 || typeof ROUTE === 'undefined') return; this.ready = true;
     const lines = [];
     for (const D of this.DEF) {
       const S = D.D.map(id => MOVE.stops.find(q => q.id === id)).filter(Boolean); if (S.length < 2) continue;
-      const legs = []; let ok = true; const maxLen = (D.SP || 11) >= 15 ? 18000 : 8000; const plan = (a, b) => { let P = null; try { P = ROUTE.plan(a.x, a.z, b.x, b.z); } catch (e) { P = null; } return P && P.pts && P.pts.length >= 2 && P.len < maxLen ? P : null; };
+      const legs = []; let ok = true; const maxLen = (D.SP || 11) >= 15 ? 60000 : 40000; const plan = (a, b) => { let P = null; try { P = ROUTE.plan(a.x, a.z, b.x, b.z); } catch (e) { P = null; } return P && P.pts && P.pts.length >= 2 && P.len < maxLen ? P : null; };
       for (let i = 0; i < S.length - 1 && ok; i++) { const f = plan(S[i], S[i + 1]), b = plan(S[i + 1], S[i]); if (!f || !b) ok = false; else legs.push({ f, b }); }
       if (!ok) continue;
       const L = Object.assign({}, D, { S, segs: [], T: 0 }); const n = S.length; let t = 0; const seg = (o) => { o.t0 = t; t += o.d; L.segs.push(o); };
@@ -19797,12 +19822,12 @@ const BUS2 = {
 // · 정류장은 지역마다 모양이 다르다: 서울 유리 · 광장 넓은 지붕 · 서울 외곽 철골 · 뒷골목 벽돌 · 산림 나무 · 설산 바람막이 · 사막 흙벽 · 섬 초가
 Object.assign(BUS2, {
   DEF: [
-    { no: '271', col: 0x2a6ad0, css: '#2a6ad0', kind: '간선', D: [7, 9, 'pN', 1, 4, 3], N: 3, SP: 11 },
-    { no: '7016', col: 0x239a4a, css: '#239a4a', kind: '지선', D: [11, 12, 10, 1, 5, 6], N: 3, SP: 11 },
-    { no: '6411', col: 0x239a4a, css: '#239a4a', kind: '지선', D: [15, 14, 13, 8, 2], N: 2, SP: 12 },
-    { no: '02', col: 0xe0a81e, css: '#e0a81e', kind: '순환', D: [2, 3, 'sM', 6, 5, 4], N: 2, SP: 11 },
-    { no: '9401', col: 0xc8283a, css: '#c8283a', kind: '광역', D: [19, 17, 1, 20, 21], N: 2, SP: 16 },
-    { no: '9700', col: 0xc8283a, css: '#c8283a', kind: '광역', D: [18, 17, 'pN', 22], N: 2, SP: 16 },
+    { no: '271', col: 0x2a6ad0, css: '#2a6ad0', kind: '간선', D: [7, 9, 'pN', 1, 4, 3], N: 3, SP: 22 },
+    { no: '7016', col: 0x239a4a, css: '#239a4a', kind: '지선', D: [11, 12, 10, 1, 5, 6], N: 3, SP: 22 },
+    { no: '6411', col: 0x239a4a, css: '#239a4a', kind: '지선', D: [15, 14, 13, 8, 2], N: 2, SP: 22 },
+    { no: '02', col: 0xe0a81e, css: '#e0a81e', kind: '순환', D: [2, 3, 'sM', 6, 5, 4], N: 2, SP: 22 },
+    { no: '9401', col: 0xc8283a, css: '#c8283a', kind: '광역', D: [19, 17, 1, 20, 21], N: 2, SP: 30 },
+    { no: '9700', col: 0xc8283a, css: '#c8283a', kind: '광역', D: [18, 17, 'pN', 22], N: 2, SP: 30 },
   ],
   EXTRA: [],
   addStops() {

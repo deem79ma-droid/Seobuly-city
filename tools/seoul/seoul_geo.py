@@ -1,14 +1,15 @@
 # 복작복작 미니서울 — 실제 서울 데이터(OSM·KOSTAT·DEM)를 게임 좌표로 바꾸는 공통 함수
 import math, json, os
 import numpy as np
-S = 8.0                       # 가로 축척 1:8 (실제 8 m = 게임 1 m)
+S = 1.0                       # 가로 축척 1:1 (실제 크기)
 LON0, LAT0 = 126.978, 37.5665 # 서울시청 = 게임 (0,0)
 KX = math.cos(math.radians(LAT0)) * 111320 / S
 KZ = 110950 / S
 def P(lon, lat): return ((lon - LON0) * KX, -(lat - LAT0) * KZ)   # 북쪽 = -z
 def INV(x, z): return (x / KX + LON0, LAT0 - z / KZ)
-X0, X1, Z0, Z1 = -2500, 2450, -2200, 2250   # 게임 지도 범위
-D = os.path.dirname(os.path.abspath(__file__)) + '/../data/'
+X0, X1, Z0, Z1 = -20000, 19600, -17600, 18000   # 게임 지도 범위 (m)
+D = os.path.dirname(os.path.abspath(__file__)) + '/../data/'  # 원본
+D1 = os.path.dirname(os.path.abspath(__file__)) + '/../data1/'  # 1:1 결과
 def dem_sampler():
     big = np.load(D + 'dem_big.npy'); z, X0t, Y0t = map(int, open(D + 'dem_meta.txt').read().split())
     n = 2 ** z

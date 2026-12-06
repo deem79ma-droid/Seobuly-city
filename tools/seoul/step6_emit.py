@@ -4,10 +4,10 @@ from shapely.geometry import Point, mapping
 from shapely import contains_xy
 from shapely.prepared import prep
 from seoul_geo import *
-B = pickle.load(open(D + 'base.pkl', 'rb')); GU = B['GU']; seoul = B['seoul']
+B = pickle.load(open(D1 + 'base.pkl', 'rb')); GU = B['GU']; seoul = B['seoul']
 water = B['water'].buffer(-2.5).buffer(2.5)
-G = pickle.load(open(D + 'graph.pkl', 'rb')); BL = pickle.load(open(D + 'blocks.pkl', 'rb'))
-Rz = np.load(D + 'rast.npz'); GUI = Rz['GUI']
+G = pickle.load(open(D1 + 'graph.pkl', 'rb')); BL = pickle.load(open(D1 + 'blocks.pkl', 'rb'))
+Rz = np.load(D1 + 'rast.npz'); GUI = Rz['GUI']
 dem = dem_sampler()
 out = {'S': S, 'LON0': LON0, 'LAT0': LAT0, 'X0': X0, 'X1': X1, 'Z0': Z0, 'Z1': Z1}
 # ---- 구 (이름 · 중심 · 단순화한 경계) ----
@@ -17,8 +17,8 @@ gus = []
 for k, q in enumerate(GU):
     g = q['g']; c = g.representative_point()
     poly = max(g.geoms, key=lambda p: p.area) if hasattr(g, 'geoms') else g
-    pts = list(poly.simplify(5).exterior.coords)
-    gus.append({'n': q['n'], 't': TIER.get(q['n'], 'reg'), 'cx': round(c.x), 'cz': round(c.y), 'a': round(g.area * 64 / 1e6, 1), 'p': [round(v) for xy in pts for v in xy]})
+    pts = list(poly.simplify(25).exterior.coords)
+    gus.append({'n': q['n'], 't': TIER.get(q['n'], 'reg'), 'cx': round(c.x), 'cz': round(c.y), 'a': round(g.area * S * S / 1e6, 1), 'p': [round(v) for xy in pts for v in xy]})
 out['GU'] = gus
 # 구 래스터 (10m 칸, 행마다 [값,길이] RLE)
 def rle(A):
@@ -31,16 +31,16 @@ def rle(A):
             else: o += [v, n]; v = x; n = 1
         o += [v, n]
     return o
-out['GUR'] = {'res': 10, 'w': int(Rz['W']), 'h': int(Rz['H']), 'd': rle(GUI)}
+out['GUR'] = {'res': int(Rz['R']), 'w': int(Rz['W']), 'h': int(Rz['H']), 'd': rle(GUI)}
 # ---- 높이 (실제 DEM, 20m 칸, 3.5m 단위 uint8) ----
-R2 = 20; W2 = int((X1 - X0) / R2) + 1; H2 = int((Z1 - Z0) / R2) + 1
+R2 = 50; W2 = int((X1 - X0) / R2) + 1; H2 = int((Z1 - Z0) / R2) + 1
 E2 = np.zeros((H2, W2), np.uint8)
 for j in range(H2):
     for i in range(W2):
         lon, lat = INV(X0 + i * R2, Z0 + j * R2); E2[j, i] = max(0, min(255, round(dem(lon, lat) / 3.5)))
 out['DEM'] = {'res': R2, 'w': W2, 'h': H2, 'k': 3.5, 'b64': base64.b64encode(E2.tobytes()).decode()}
 # ---- 물 (한강 · 큰 지천) 5m 칸 RLE ----
-R5 = 5; W5 = int((X1 - X0) / R5) + 1; H5 = int((Z1 - Z0) / R5) + 1
+R5 = 20; W5 = int((X1 - X0) / R5) + 1; H5 = int((Z1 - Z0) / R5) + 1
 xs = X0 + np.arange(W5) * R5; zs = Z0 + np.arange(H5) * R5
 XX, ZZ = np.meshgrid(xs, zs)
 WM = contains_xy(water, XX, ZZ).astype(np.uint8)
@@ -98,7 +98,7 @@ LM = [
  ('severance', '세브란스병원', 126.9408, 37.5622), ('asan', '서울아산병원', 127.1081, 37.5268), ('seveluck', '세븐럭 카지노 (코엑스)', 127.0595, 37.5100),
 ]
 out['LM'] = [[k, n] + [round(v, 1) for v in P(lon, lat)] for k, n, lon, lat in LM]
-out['CGC'] = json.load(open(D + 'cgc.json'))  # 청계천 물길 (OSM)
+out['CGC'] = [[round(v * 8 / S, 1) for v in ln] if isinstance(ln, list) else round(ln * 8 / S, 1) for ln in json.load(open(D + 'cgc.json'))]  # 청계천 물길 (OSM)
 # 랜드마크 높이 (실제 지형, 게임 단위)
-open(D + '../tools/out_seoul_data.js', 'w').write('/* 복작복작 미니서울 — 실제 서울 데이터. tools/step*.py가 만든다. 원본: OpenStreetMap(ODbL) · 통계청 행정구역(southkorea/seoul-maps) · Mapzen Terrarium DEM(SRTM 등) */\nconst SEOUL_DATA = ' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';\n')
-import os; print('bytes', os.path.getsize(D + '../tools/out_seoul_data.js'), 'dongs', len(dongs), 'stations', len(st))
+open(D1 + 'out_seoul_data.js', 'w').write('/* 복작복작 미니서울 — 실제 서울 데이터. tools/step*.py가 만든다. 원본: OpenStreetMap(ODbL) · 통계청 행정구역(southkorea/seoul-maps) · Mapzen Terrarium DEM(SRTM 등) */\nconst SEOUL_DATA = ' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';\n')
+import os; print('bytes', os.path.getsize(D1 + 'out_seoul_data.js'), 'dongs', len(dongs), 'stations', len(st))

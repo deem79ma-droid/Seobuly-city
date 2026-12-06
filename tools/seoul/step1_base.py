@@ -33,4 +33,4 @@ for e in r['elements']:
 water = unary_union(polys).intersection(Polygon([(X0, Z0), (X1, Z0), (X1, Z1), (X0, Z1)]))
 water = water.buffer(0.6).buffer(-0.6)
 print('water area', int(water.area))
-pickle.dump({'GU': GU, 'seoul': seoul, 'water': water}, open(D + 'base.pkl', 'wb'))
+pickle.dump({'GU': GU, 'seoul': seoul, 'water': water}, open(D1 + 'base.pkl', 'wb'))
